@@ -1,0 +1,129 @@
+import { plus } from 'number-precision'
+import ajv from '../../libs/ajv'
+import { TRANSACTION_STATUS } from '../../libs/constants'
+import ServiceBase from '../../libs/serviceBase'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+
+const schema = {
+  type: 'object',
+  required: []
+}
+
+const constraints = ajv.compile(schema)
+
+export default class WithdrawalCallbackService extends ServiceBase {
+  get constraints () {
+    return constraints
+  }
+
+  async run () {
+    // const responseObject = {}
+    try {
+      const {
+        dbModels: { Wallet: WalletModel, PaymentTransaction: PaymentTransactionModel, Currency: CurrencyModel },
+        sequelizeTransaction
+      } = this.context
+
+      const {
+        id: cryptoPayId,
+        // status: withdrawStatus,
+        charged_amount: withdrawAmount
+        // status_text: statusText
+      } = this.args.data
+
+      // const userId = this.args.data.customer_id
+      // const customId = this.args.data.custom_id
+      const paymentStatus = this.args.data.status
+
+      const transaction = await PaymentTransactionModel.findOne({
+        where: { paymentGatewayTxnId: cryptoPayId },
+        transaction: sequelizeTransaction
+      })
+
+      if (!transaction) return { status: 404, message: 'Transaction not found.' }
+
+      const walletInfo = await WalletModel.findOne({
+        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+        where: { id: transaction.sourceWalletId },
+        include: [
+          {
+            attributes: ['code'],
+            model: CurrencyModel,
+            as: 'currency'
+          }
+        ],
+        transaction: sequelizeTransaction
+      })
+
+      if (!walletInfo) return { status: 404, message: 'Wallet not found.' }
+
+      // Handle different payout statuses
+      switch (paymentStatus) {
+        case 'completed':
+          if (transaction.status === TRANSACTION_STATUS.COMPLETED) {
+            return { status: 200, message: 'Transaction already completed...' }
+          }
+          transaction.status = TRANSACTION_STATUS.COMPLETED
+          transaction.comments = 'The withdrawal was successful'
+          await transaction.save({ transaction: sequelizeTransaction })
+          return { status: 200, message: 'Transaction successful.' }
+
+        case 'failed':
+          transaction.status = TRANSACTION_STATUS.FAILED
+          transaction.comments = 'The withdrawal was failed'
+          walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
+          await walletInfo.save({ transaction: sequelizeTransaction })
+          await transaction.save({ transaction: sequelizeTransaction })
+          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+          return { status: 200, message: 'Transaction failed' }
+
+        case 'cancelled':
+          transaction.status = TRANSACTION_STATUS.CANCELLED
+          transaction.comments = 'The withdrawal was cancelled'
+          walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
+          await walletInfo.save({ transaction: sequelizeTransaction })
+          await transaction.save({ transaction: sequelizeTransaction })
+          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+          return { status: 200, message: 'Transaction cancelled.' }
+
+        case 'pending':
+          transaction.status = TRANSACTION_STATUS.PENDING
+          transaction.comments = 'The withdrawal is pending'
+          await transaction.save({ transaction: sequelizeTransaction })
+          return { status: 200, message: 'Transaction is pending.' }
+
+        case 'sent':
+          transaction.status = TRANSACTION_STATUS.SENT
+          transaction.comments = 'The withdrawal is on sent'
+          await transaction.save({ transaction: sequelizeTransaction })
+          return { status: 200, message: 'Transaction is sent.' }
+
+        case 'processing':
+          transaction.status = TRANSACTION_STATUS.PROCESSING
+          transaction.comments = 'The withdrawal is on processing'
+          await transaction.save({ transaction: sequelizeTransaction })
+          return { status: 200, message: 'Transaction is processing.' }
+
+        case 'on_hold':
+          transaction.status = TRANSACTION_STATUS.ON_HOLD
+          transaction.comments = 'The withdrawal is on hold'
+          await transaction.save({ transaction: sequelizeTransaction })
+          return { status: 200, message: 'Transaction is on hold.' }
+
+        case 'refunded':
+          transaction.status = TRANSACTION_STATUS.REFUNDED
+          transaction.comments = 'The withdrawal has been refunded'
+          walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
+          await walletInfo.save({ transaction: sequelizeTransaction })
+          await transaction.save({ transaction: sequelizeTransaction })
+          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+          return { status: 200, message: 'Transaction has been refunded.' }
+
+        default:
+          return { status: 202, message: 'Unknown transaction status.' }
+      }
+    } catch (error) {
+      return this.addError('')
+    }
+  }
+}

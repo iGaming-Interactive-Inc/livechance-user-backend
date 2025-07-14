@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+  <script src="https://cdn.socket.io/4.5.0/socket.io.min.js">
+
+  </script>
+  <!-- <script src="https://cdn.socket.io/4.6.0/socket.io.msgpack.min.js"></script> -->
+
+</head>
+
+<body>
+  <script>
+    const SOCKET_NAMESPACES = {
+      DEMO: '/demo',
+      // COMMON: '/common',
+      WALLET: '/wallet',
+      INTERNAL_CRASH_GAME: '/internal-crash-game',
+      CRASH_GAME: '/crash-game',
+      BLACKJACK_GAME: '/blackJack-game',
+      ROULETTE_GAME: '/roulette-game',
+      DICE_GAME: '/dice-game',
+      ANNOUNCEMENT: '/announcement',
+      // HOST_WALLET: '/host-wallet'
+    }
+
+    const SOCKET_LISTENERS = {
+      WALLET_USER_WALLET_BALANCE: SOCKET_NAMESPACES.WALLET + '/userWalletBalance',
+      CRASH_GAME_ROUND_STARTED: SOCKET_NAMESPACES.CRASH_GAME + '/roundStarted',
+      CRASH_GAME_ROUND_STOPPED: SOCKET_NAMESPACES.CRASH_GAME + '/roundStopped',
+      CRASH_GAME_WAITING_TIMER: SOCKET_NAMESPACES.CRASH_GAME + '/waitingTimer',
+      CRASH_GAME_GRAPH_TIMER: SOCKET_NAMESPACES.CRASH_GAME + '/graphTimer',
+      CRASH_GAME_ROUND_BETTING_ON_HOLD: SOCKET_NAMESPACES.CRASH_GAME + '/roundBettingOnHold',
+      CRASH_GAME_PLACED_BETS: SOCKET_NAMESPACES.CRASH_GAME + '/placedBets',
+      BLACKJACK_GET_BET:SOCKET_NAMESPACES.BLACKJACK_GAME + '/getBets',
+      ROULETTE_GAME_BET: SOCKET_NAMESPACES.ROULETTE_GAME + '/getBets',
+      DICE_GAME_BET: SOCKET_NAMESPACES.DICE_GAME + '/getBets',
+      LIVE_ANNOUNCEMENT: SOCKET_NAMESPACES.ANNOUNCEMENT + '/liveAnnouncement',
+      // HOST_WALLET_USER_WALLET_BALANCE: SOCKET_NAMESPACES.HOST_WALLET + '/hostWalletBalance',
+    }
+
+
+    // a = io('ws://18.195.115.204:8004/internal-crash-game', {
+    //   transports: ['websocket'],
+    //   auth: {
+    //     basicToken: 'Basic dXNlcm5hbWU6cGFzc3dvcmQ='
+    //   }
+    // })
+    // b = io('ws://18.195.115.204:8004/crash-game', {
+    //   transport: ['websocket']
+    // })
+    // c = io('ws://18.195.115.204:8004/', {
+    //   transport: ['websocket']
+    // })
+
+    a = io('ws://localhost:8004/internal-crash-game', {
+      transports: ['websocket'],
+      auth: {
+        basicToken: 'Basic dXNlcm5hbWU6cGFzc3dvcmQ='
+      }
+    })
+    b = io('ws://localhost:8004/crash-game', {
+      transport: ['websocket']
+    })
+
+    c = io('ws://localhost:8004/blackJack-game', {
+      transport: ['websocket']
+    })
+
+    d = io('ws://localhost:8004/roulette-game', {
+      transport: ['websocket']
+    })
+
+    e = io('ws://localhost:8004/dice-game', {
+      transport: ['websocket']
+    })
+
+    announcement = io('ws://localhost:8004/announcement', {
+      transport: ['websocket']
+    })
+    // const demoSocket = io('ws://localhost:8080/demo', {
+    //   transports: ['polling', 'websocket'],
+    //   extraHeaders: {
+    //     "accept-language": "fr-FR" // WARN: this will be ignored in a browser
+    //   }
+    // })
+
+    // d = io('ws://localhost:8004/wallet', {
+    //   transport: ['websocket'],
+    //   auth: {
+    //     authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjEiLCJlbWFpbCI6InVzZXIwNkB5b3BtYWlsLmNvbSIsImlhdCI6MTY3MDk0NTQxNSwiZXhwIjoxNjcxMDMxODE1fQ.01fMZQJdXbU0_pUvtuRTJZff89rrs6pweJR4Fvh5Atg'
+    //   }
+    // })
+
+    // e = io('ws://localhost:8004/wallet', {
+    //   transport: ['websocket'],
+    //   auth: {
+    //     authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjMiLCJlbWFpbCI6InVzZXIwOEB5b3BtYWlsLmNvbSIsImlhdCI6MTY3MTAxNjUyOCwiZXhwIjoxNjcxMTAyOTI4fQ.y-vyj6R44XRwi8A0xqr7JJKzIoGrjmkCu1YrdAoo3EI'
+    //   }
+    // })
+    // f = io('ws://localhost:8004/host-wallet', {
+    //   transport: ['websocket'],
+    //   auth: {
+    //     authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjEiLCJlbWFpbCI6Imhvc3QxQGFmdGVyaG91cnMuY29tIiwiaWF0IjoxNzM1NjM5ODg1LCJleHAiOjE3MzU3MjYyODV9.h39MjC3wpTz5zSmyDBFA0pcJ6dOu8ThQzBAzK58Zgyw'
+    //   }
+    // })
+
+    b.on(SOCKET_LISTENERS.CRASH_GAME_ROUND_STARTED, (data) => console.log(SOCKET_LISTENERS.CRASH_GAME_ROUND_STARTED, data))
+    b.on(SOCKET_LISTENERS.CRASH_GAME_ROUND_STOPPED, (data) => console.log(SOCKET_LISTENERS.CRASH_GAME_ROUND_STOPPED, data))
+    b.on(SOCKET_LISTENERS.CRASH_GAME_WAITING_TIMER, (data) => console.log(SOCKET_LISTENERS.CRASH_GAME_WAITING_TIMER, data))
+    b.on(SOCKET_LISTENERS.CRASH_GAME_GRAPH_TIMER, (data) => console.log(SOCKET_LISTENERS.CRASH_GAME_GRAPH_TIMER, data))
+    b.on(SOCKET_LISTENERS.CRASH_GAME_ROUND_BETTING_ON_HOLD, (data) => console.log(SOCKET_LISTENERS.CRASH_GAME_ROUND_BETTING_ON_HOLD, data))
+    b.on(SOCKET_LISTENERS.CRASH_GAME_PLACED_BETS, (data) => console.log(SOCKET_LISTENERS.CRASH_GAME_PLACED_BETS, data))
+    // d.on(SOCKET_LISTENERS.WALLET_USER_WALLET_BALANCE, (data) => console.log('DDDDDDDDD', SOCKET_LISTENERS.WALLET_USER_WALLET_BALANCE, data))
+    // e.on(SOCKET_LISTENERS.WALLET_USER_WALLET_BALANCE, (data) => console.log('EEEEEEEEE', SOCKET_LISTENERS.WALLET_USER_WALLET_BALANCE, data))
+    c.on(SOCKET_LISTENERS.BLACKJACK_GET_BET, (data) => console.log(SOCKET_LISTENERS.BLACKJACK_GET_BET, data))
+    d.on(SOCKET_LISTENERS.ROULETTE_GAME_BET, (data) => console.log(SOCKET_LISTENERS.ROULETTE_GAME_BET, data))
+    e.on(SOCKET_LISTENERS.DICE_GAME_BET, (data) => console.log(SOCKET_LISTENERS.DICE_GAME_BET, data))
+    announcement.on(SOCKET_LISTENERS.LIVE_ANNOUNCEMENT, (data) => console.log('EEEEEEEEE', SOCKET_LISTENERS.LIVE_ANNOUNCEMENT, data))
+    // f.on(SOCKET_LISTENERS.HOST_WALLET_USER_WALLET_BALANCE, (data) => console.log('EEEEEEEEE', SOCKET_LISTENERS.HOST_WALLET_USER_WALLET_BALANCE, data))
+
+  </script>
+</body>
+
+</html>

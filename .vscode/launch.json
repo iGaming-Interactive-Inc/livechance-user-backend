@@ -1,0 +1,30 @@
+{
+  // Use IntelliSense to learn about possible attributes.
+  // Hover to view descriptions of existing attributes.
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "node",
+      "request": "attach",
+      "name": "Live Chance User Backend",
+      "port": 5632,
+      "remoteRoot": "/home/node/app",
+      "localRoot": "${workspaceFolder}/",
+      "restart": true,
+      "sourceMapPathOverrides": {
+        "/home/node/app/*": "${workspaceFolder}/*"
+      },
+    },
+    {
+      "type": "node",
+      "request": "attach",
+      "name": "Direct",
+      "port": 9229,
+      "restart": true,
+      "sourceMapPathOverrides": {
+        "/home/node/app/*": "${workspaceFolder}/*"
+      },
+    }
+  ]
+}

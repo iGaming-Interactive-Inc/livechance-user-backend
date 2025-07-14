@@ -1,0 +1,54 @@
+import ServiceBase from '../../libs/serviceBase'
+
+export default class GetBetDetails extends ServiceBase {
+  async run () {
+    const {
+      dbModels: { AtomicRouletteBet, LiveStreamMetadata },
+      auth: { id: userId },
+      sequelizeTransaction
+    } = this.context
+    const result = await AtomicRouletteBet.findAll({
+      attributes: [
+        'meetingId',
+        [
+          AtomicRouletteBet.sequelize.fn(
+            'SUM',
+            AtomicRouletteBet.sequelize.col('winning_amount')
+          ),
+          'totalWinAmount'
+        ],
+        [
+          AtomicRouletteBet.sequelize.literal(
+            'COUNT(DISTINCT "AtomicRouletteBet"."user_id")'
+          ),
+          'noOfUsers'
+        ]
+      ],
+      where: {
+        userId
+      },
+      include: [
+        {
+          model: LiveStreamMetadata,
+          as: 'meeting',
+          attributes: ['createdAt', 'updatedAt', 'endTime'],
+          required: false
+        }
+      ],
+      group: ['AtomicRouletteBet.meeting_id', 'meeting.id'],
+      raw: true,
+      transaction: sequelizeTransaction
+    })
+    console.log('Bet details result:', result)
+    // Convert betAmount string to float for clarity
+    const data = result.map(row => ({
+      meetingId: row.meetingId,
+      totalWinAmount: parseFloat(row.totalWinAmount || 0),
+      noOfUsers: parseInt(row.noOfUsers, 10),
+      createdAt: row['meeting.createdAt'],
+      deletedAt: row['meeting.updatedAt'] // If you meant to use 'updatedAt', correct it accordingly
+    }))
+
+    return { data }
+  }
+}
