@@ -6,6 +6,7 @@ import authenticationMiddleWare from '../../../middlewares/authentication.middle
 import requestValidationMiddleware from '../../../middlewares/requestValidation.middleware'
 import responseValidationMiddleware from '../../../middlewares/responseValidation.middleware'
 import { rateLimiterMiddleware } from '../../../middlewares/rateLimiter.middleware'
+import geoBlockMiddleware from '../../../middlewares/geoBlock.middleware'
 
 const postSendVerifyEmailSchemas = {
   bodySchema: {
@@ -599,6 +600,7 @@ userRoutes
   .post(
     rateLimiterMiddleware(20, 15),
     contextMiddleware(true),
+    geoBlockMiddleware,
     requestValidationMiddleware(postSignupSchemas),
     UserController.signup,
     responseValidationMiddleware(postSignupSchemas)
