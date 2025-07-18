@@ -655,3 +655,10 @@ export const InvalidReactionType = {
   description: 'invalid reaction type provided',
   errorCode: 3076
 }
+export const AccessDenied = {
+  name: 'AccessDenied',
+  statusCode: StatusCodes.FORBIDDEN,
+  isOperational: true,
+  description: 'Access denied: Only US users are allowed',
+  errorCode: 3077
+}
