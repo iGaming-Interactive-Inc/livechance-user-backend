@@ -52,6 +52,19 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.STRING,
       defaultValue: DataTypes.UUIDV4,
       allowNull: false
+    },
+    scCoin: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+       defaultValue: {
+        psc: 0,
+        bsc: 0,
+        wsc: 0
+      }
+    },
+    isSweeped: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
     }
   }, {
     sequelize,
@@ -59,26 +72,20 @@ export default (sequelize, DataTypes) => {
     tableName: 'wallets',
     schema: 'public',
     timestamps: true,
-    indexes: [{
-      name: 'index_wallets_on_currency_id',
-      fields: [{
-        name: 'currency_id'
-      }]
-    }, {
-      name: 'index_wallets_on_owner_type_and_owner_id',
-      fields: [{
-        name: 'owner_type'
-      }, {
-        name: 'owner_id'
-      }]
-    }, {
-      name: 'wallets_pkey',
-      unique: true,
-      fields: [{
-        name: 'id'
-
-      }]
-    }
+    indexes: [
+      {
+        name: 'index_wallets_on_currency_id',
+        fields: [{ name: 'currency_id' }]
+      },
+      {
+        name: 'index_wallets_on_owner_type_and_owner_id',
+        fields: [{ name: 'owner_type' }, { name: 'owner_id' }]
+      },
+      {
+        name: 'wallets_pkey',
+        unique: true,
+        fields: [{ name: 'id' }]
+      }
     ]
   })
 

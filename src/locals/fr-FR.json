@@ -81,5 +81,7 @@
 	"WebSiteDownFromAdminEnd": "WebSiteDownFromAdminEnd",
 	"Website is disabled from admin end": "Website is disabled from admin end",
 	"InvalidGameTypeError": "InvalidGameTypeError",
-	"No settings found for the provided game type": "No settings found for the provided game type"
+	"No settings found for the provided game type": "No settings found for the provided game type",
+	"AccessDenied": "AccessDenied",
+	"Access denied: Only US users are allowed": "Access denied: Only US users are allowed"
 }

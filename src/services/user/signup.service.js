@@ -110,22 +110,11 @@ export default class SignupService extends ServiceBase {
       transaction: sequelizeTransaction
     })
 
-    const wallets = currencies.flatMap((currency) => {
-      if (!currency.isFiat) {
-        return currency.network.map((network) => {
-          return {
-            amount: '0',
-            currencyId: currency.id,
-            primary: !!currency.primary,
-            network: network
-          }
-        })
-      } else {
-        return {
-          amount: '0',
-          currencyId: currency.id,
-          primary: !!currency.primary
-        }
+      const wallets = currencies.map((currency) => {
+      return {
+        amount: '0',
+        currencyId: currency.id,
+        primary: currency.primary
       }
     })
 

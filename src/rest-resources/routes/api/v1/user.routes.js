@@ -600,7 +600,7 @@ userRoutes
   .post(
     rateLimiterMiddleware(20, 15),
     contextMiddleware(true),
-    geoBlockMiddleware,
+    // geoBlockMiddleware,
     requestValidationMiddleware(postSignupSchemas),
     UserController.signup,
     responseValidationMiddleware(postSignupSchemas)
