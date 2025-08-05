@@ -83,7 +83,7 @@ export default class GetAllBetsService extends ServiceBase {
         // actioneeType: USER_TYPES.USER
 
       },
-      attributes: ['id', 'actioneeId', 'actioneeType', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId'],
+      attributes: ['id', 'userId', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId'],
       limit: this.args.limit,
       offset: this.args.offset,
       order: [['createdAt', 'DESC']],

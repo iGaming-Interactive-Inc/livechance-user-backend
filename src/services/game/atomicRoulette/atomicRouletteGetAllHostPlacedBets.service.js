@@ -26,7 +26,7 @@ export default class AtomicRouletteGetAllPlacedHostBetsService extends ServiceBa
 
     const bets = await AtomicRouletteBetModel.findAll({
       where: whereCondition,
-      attributes: ['id', 'actioneeType', 'actioneeId', 'gameId', 'roundId', 'betDetails', 'betAmount', 'winningNumber', 'winningAmount', 'result', 'currencyId', 'betType'],
+      attributes: ['id', 'actioneeType', 'userId', 'gameId', 'roundId', 'betDetails', 'betAmount', 'winningNumber', 'winningAmount', 'result', 'currencyId', 'betType'],
       transaction: sequelizeTransaction
     })
 
