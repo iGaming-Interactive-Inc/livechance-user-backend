@@ -903,4 +903,15 @@ userRoutes
     UserController.getDefaultBetSettings,
     responseValidationMiddleware()
   )
+
+userRoutes
+  .route('/toggle-coin')
+  .put(
+    contextMiddleware(true),
+    authenticationMiddleWare,
+    requestValidationMiddleware(),
+    UserController.updateCoin,
+    responseValidationMiddleware()
+  )
+
 export default userRoutes

@@ -67,10 +67,11 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
       }],
       transaction: sequelizeTransaction
     })
-
+    console.log(`user: ${JSON.stringify(user)}`)
     if (!user) return this.addError('NoWalletFoundErrorType')
 
     const userWallet = user.wallets?.length ? user.wallets[0] : null
+    console.log(`userWallet: ${JSON.stringify(userWallet)}`)
 
     const betAmount = betDetails.reduce((totalBetAmount, betDetail) => totalBetAmount + betDetail.amount, 0)
 

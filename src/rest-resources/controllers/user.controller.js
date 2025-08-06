@@ -30,6 +30,7 @@ import CreatePartnerService from '../../services/user/createPartner.service'
 import GenerateZegoTokenService from '../../services/user/generateZegoToken.service'
 import DeafultBetService from '../../services/user/createDefaultBet.service'
 import GetDefaultBetSettingsService from '../../services/user/getAllDefaultBetSettings.service'
+import ToggleCurrencyService from '../../services/user/toggleCurrency.service'
 /**
  * User Controller for handling all the request of /user path
  *
@@ -543,6 +544,23 @@ export default class UserController {
   static async getDefaultBetSettings (req, res, next) {
     try {
       const { result, successful, errors } = await GetDefaultBetSettingsService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  /**
+ * It is responsible for updating the user's profile of the authenticated user
+  * @static
+  * @param {object} req - object contains all the request params sent from the client
+  * @param {object} res - object contains all the response params sent to the client
+  * @param {function} next - function to execute next middleware
+  * @memberof UserController
+ */
+  static async updateCoin (req, res, next) {
+    try {
+      const { result, successful, errors } = await ToggleCurrencyService.execute(req.body, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)
