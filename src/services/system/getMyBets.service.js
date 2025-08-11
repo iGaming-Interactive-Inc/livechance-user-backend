@@ -72,11 +72,11 @@ export default class GetMyBetsService extends ServiceBase {
     const AtomicRouletteBetsDetails = await AtomicRouletteBetModel.findAll({
       ...dbQuery,
       where: {
-        actioneeId: userId,
+        userId: userId,
         result: { [Op.not]: null },
-        actioneeType: USER_TYPES.USER
+        // actioneeType: USER_TYPES.USER
       },
-      attributes: ['id', 'actioneeId', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId'],
+      attributes: ['id', 'userId', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId'],
       include: [
         { model: UserModel, as: 'user', attributes: ['userName'] },
         { model: GameModel, attributes: ['id', 'name'], as: 'game' }
@@ -85,8 +85,8 @@ export default class GetMyBetsService extends ServiceBase {
     })
     const AtomicRouletteBets = AtomicRouletteBetsDetails.map((bet) => ({
       ...bet.get(),
-      userId: bet.actioneeId,
-      actioneeId: undefined
+      userId: bet.userId,
+      // userId: undefined
     }))
 
     const data = [

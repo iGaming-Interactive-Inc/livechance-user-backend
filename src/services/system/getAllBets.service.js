@@ -36,6 +36,7 @@ export default class GetAllBetsService extends ServiceBase {
       }
     } = this.context
 
+    console.log('=-=======AtomicRouletteBet======AtomicRouletteBetModel', AtomicRouletteBetModel)
     const baseDbQuery = {
       where: {
         result: BET_RESULT.WON
@@ -79,7 +80,7 @@ export default class GetAllBetsService extends ServiceBase {
     const dbQuery = {
       where: {
         result: BET_RESULT.WON,
-        actioneeType: USER_TYPES.USER
+        // actioneeType: USER_TYPES.USER
 
       },
       attributes: ['id', 'actioneeId', 'actioneeType', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId'],
@@ -97,8 +98,8 @@ export default class GetAllBetsService extends ServiceBase {
     })
     const AtomicRouletteBets = AtomicRouletteBetsDetails.map((bet) => ({
       ...bet.get(),
-      userId: bet.actioneeId,
-      actioneeId: undefined
+      userId: bet.userId,
+      // actioneeId: undefined
     }))
 
     const data = [
