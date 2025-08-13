@@ -308,6 +308,39 @@ const config = convict({
     }
   },
 
+  vegasSoftware: {
+    baseHost: {
+      doc: 'Vegas Software API base URL',
+      format: String,
+      default: '',
+      env: 'VEGAS_SOFTWARE_BASE_HOST'
+    },
+    apiKey: {
+      doc: 'Vegas Software API key',
+      format: String,
+      default: '',
+      env: 'VEGAS_SOFTWARE_API_KEY'
+    },
+    secretKey: {
+      doc: 'Vegas Software secret key for hash validation',
+      format: String,
+      default: '',
+      env: 'VEGAS_SOFTWARE_SECRET_KEY'
+    },
+    siteId: {
+      doc: 'Vegas Software site ID',
+      format: String,
+      default: '',
+      env: 'VEGAS_SOFTWARE_SITE_ID'
+    },
+    gameLaunchBaseUrl: {
+      doc: 'Vegas Software game launch base URL',
+      format: String,
+      default: '',
+      env: 'VEGAS_SOFTWARE_GAME_LAUNCH_BASE_URL'
+    }
+  },
+
   kyc_verification: {
     base_api_url: {
       format: String,
