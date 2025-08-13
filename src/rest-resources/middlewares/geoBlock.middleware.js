@@ -16,8 +16,9 @@ export default async function geoBlockMiddleware (req, res, next) {
     console.log(response, 'response from Radar API')
     const countryCode = response.data.address.countryCode
     const isProxy = response.data.proxy
-
-    if (countryCode !== 'US' || isProxy) {
+    const allowedCountries = ['US', 'IN']
+    const isAllowed = allowedCountries.includes(countryCode)
+    if (!isAllowed || isProxy) {
       return next(AccessDenied)
     }
 

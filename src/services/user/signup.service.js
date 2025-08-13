@@ -2,8 +2,8 @@ import bcrypt from 'bcrypt'
 import { Op } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 import ajv from '../../libs/ajv'
+import { AFFILIATE_STATUS, SALT_ROUNDS, USER_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
-import { SALT_ROUNDS, AFFILIATE_STATUS, USER_TYPES } from '../../libs/constants'
 // import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
 // import geoip from 'geoip-lite'
 // import jwt from 'jsonwebtoken'
@@ -27,7 +27,6 @@ const schema = {
     country: { type: 'string' },
     countryCode: { type: 'string' }
   },
-  // required: ['email', 'password']
   required: ['email', 'password', 'userName']
 }
 
@@ -50,7 +49,7 @@ export default class SignupService extends ServiceBase {
         User: UserModel,
         UserToken: UserTokenModel,
         Affiliate: AffiliateModel,
-        Currency,
+        Currency: CurrencyModel,
         Wallet: WalletModel
       },
       sequelizeTransaction
@@ -79,9 +78,9 @@ export default class SignupService extends ServiceBase {
 
     const whereCondition = {
       [Op.or]: [
-        // {
-        //   userName: userObj.userName
-        // },
+        {
+          userName: userObj.userName
+        },
         {
           email: userObj.email
         }
@@ -97,85 +96,182 @@ export default class SignupService extends ServiceBase {
     if (user) {
       return this.addError(
         'UserAlreadyExistsErrorType',
-        `email: ${userObj.email} already registered`
+        `email: ${userObj.email} or or username: ${userObj.userName}already registered`
       )
     }
 
-    userObj.encryptedPassword = await bcrypt.hash(
-      this.args.password,
-      SALT_ROUNDS
-    )
-
-    const currencies = await Currency.findAll({
-      transaction: sequelizeTransaction
-    })
-
-      const wallets = currencies.map((currency) => {
-      return {
-        amount: '0',
-        currencyId: currency.id,
-        primary: currency.primary
-      }
-    })
-
-    userObj.wallets = wallets
-
-    const token = uuid()
-    userObj.UserTokens = [
-      {
-        token: token,
-        tokenType: 'email',
-        actioneeType: USER_TYPES.USER
-      }
-    ]
+    // Getting our Password hashed before saving
+   userObj.encryptedPassword = await bcrypt.hash(this.args.password, SALT_ROUNDS)
 
     try {
+      // Referral code check
       if (userObj.referrerCode) {
         const referrerUser = await UserModel.findOne({
           where: { referralCode: userObj.referrerCode },
           paranoid: false,
           transaction: sequelizeTransaction
         })
-
         if (!referrerUser) {
           return this.addError(
             'InvalidReferralCodeErrorType',
-            `User of this referralCode: ${userObj.referrerCode} not found`
+            `User with referralCode: ${userObj.referrerCode} not found`
           )
         }
       }
 
+      // Affiliate code check
       if (userObj.affiliatedBy) {
         const affiliate = await AffiliateModel.findOne({
-          where: {
-            code: userObj.affiliatedBy,
-            status: AFFILIATE_STATUS.ACTIVE
-          },
+          where: { code: userObj.affiliatedBy, status: AFFILIATE_STATUS.ACTIVE },
           paranoid: false,
           transaction: sequelizeTransaction
         })
-
         if (!affiliate) {
           return this.addError(
             'InvalidAffiliateCodeErrorType',
-            `affiliateCode: ${userObj.affiliatedBy} not found`
+            `Affiliate code: ${userObj.affiliatedBy} not found`
           )
         }
       }
 
-      await UserModel.create(userObj, {
+       // Create user first
+      const newUser = await UserModel.create(userObj, {
         attributes: { exclude: ['encryptedPassword'] },
-        include: [
-          {
-            model: WalletModel,
-            as: 'wallets'
-          },
-          {
-            model: UserTokenModel
-          }
-        ],
         transaction: sequelizeTransaction
       })
+
+      // Create wallets AFTER user creation (same as CreateUserService)
+      const currencies = await CurrencyModel.findAll({ transaction: sequelizeTransaction })
+      console.log('✌️currencies --->', currencies);
+      console.log('✌️newUser --->', newUser);
+
+      const walletPromises = currencies.flatMap((currency) => {
+          console.log('✌️currency --->', currency.dataValues);
+          return WalletModel.create({
+            ownerId: newUser.id,
+            ownerType: USER_TYPES.USER,
+            amount: '0',
+            currencyId: currency.dataValues?.id,
+            primary: currency.dataValues?.primary
+          }, { transaction: sequelizeTransaction })
+      })
+
+      await Promise.all(walletPromises)
+
+       // Create verification token
+      const token = uuid()
+      await UserTokenModel.create({
+        userId: newUser.id,
+        token: token,
+        tokenType: 'email',
+        actioneeType: USER_TYPES.USER
+      }, { transaction: sequelizeTransaction })
+
+      return { message: 'User Registered', newUser: newUser.toJSON() }
+
+    } catch (e) {
+      console.log('Signup error:', e)
+      return this.addError('SomethingWentWrongErrorType', 'Signup process failed')
+    }
+  }
+}
+    // console.log('✌️Currency --->', Currency);
+    // const currencies = await CurrencyModel.findAll({
+    //   transaction: sequelizeTransaction
+    // })
+
+    // const wallets = currencies.flatMap((currency) => {
+    //   if (!currency.isFiat) {
+    //     return currency.network.map((network) => {
+    //       return {
+    //         amount: '0',
+    //         currencyId: currency.id,
+    //         primary: !!currency.primary,
+    //         network: network
+    //       }
+    //     })
+    //   } else {
+    //     return {
+    //       amount: '0',
+    //       currencyId: currency.id,
+    //       primary: !!currency.primary
+    //     }
+    //   }
+    // })
+    // console.log('✌️wallets --->', wallets);
+
+    // userObj.wallets = wallets
+
+    // const currencies = await CurrencyModel.findAll({ transaction: sequelizeTransaction })
+
+    //     const promises = currencies.map((currency) => {
+    //       return WalletModel.create({
+    //         ownerId: newUser.dataValues.id,
+    //         ownerType: USER_TYPES.USER,
+    //         amount: '0',
+    //         currencyId: currency.id,
+    //         primary: currency.primary
+    //       }, { transaction: sequelizeTransaction })
+    //     })
+
+    //     await Promise.all(promises)
+
+    // const token = uuid()
+    // userObj.UserTokens = [
+    //   {
+    //     token: token,
+    //     tokenType: 'email',
+    //     actioneeType: USER_TYPES.USER
+    //   }
+    // ]
+
+    // try {
+    //   if (userObj.referrerCode) {
+    //     const referrerUser = await UserModel.findOne({
+    //       where: { referralCode: userObj.referrerCode },
+    //       paranoid: false,
+    //       transaction: sequelizeTransaction
+    //     })
+
+    //     if (!referrerUser) {
+    //       return this.addError(
+    //         'InvalidReferralCodeErrorType',
+    //         `User of this referralCode: ${userObj.referrerCode} not found`
+    //       )
+    //     }
+    //   }
+
+      // if (userObj.affiliatedBy) {
+      //   const affiliate = await AffiliateModel.findOne({
+      //     where: {
+      //       code: userObj.affiliatedBy,
+      //       status: AFFILIATE_STATUS.ACTIVE
+      //     },
+      //     paranoid: false,
+      //     transaction: sequelizeTransaction
+      //   })
+
+      //   if (!affiliate) {
+      //     return this.addError(
+      //       'InvalidAffiliateCodeErrorType',
+      //       `affiliateCode: ${userObj.affiliatedBy} not found`
+      //     )
+      //   }
+      // }
+
+      // await UserModel.create(userObj, {
+      //   attributes: { exclude: ['encryptedPassword'] },
+      //   include: [
+      //     {
+      //       model: WalletModel,
+      //       as: 'wallets'
+      //     },
+      //     {
+      //       model: UserTokenModel
+      //     }
+      //   ],
+      //   transaction: sequelizeTransaction
+      // })
 
       // const { id, email, userName } = newUser
 
@@ -210,12 +306,12 @@ export default class SignupService extends ServiceBase {
 
       // const primaryWallet = newUser.wallets.find(wallets => wallets.primary)
       // await DistributeRegistrationBonusService.execute({ userId: newUser.id, userWalletId: primaryWallet.dataValues.id }, this.context)
-      return {
-        message: 'User Registered'
-      }
-    } catch (e) {
-      console.log('e>>>>>>>>>>>>>>>...', e)
-      return this.addError('SomethingWentWrongErrorType', 'Token is not valid')
-    }
-  }
-}
+//       return {
+//         message: 'User Registered'
+//       }
+//     } catch (e) {
+//       console.log('e>>>>>>>>>>>>>>>...', e)
+//       return this.addError('SomethingWentWrongErrorType', 'Token is not valid')
+//     }
+//   }
+// }
