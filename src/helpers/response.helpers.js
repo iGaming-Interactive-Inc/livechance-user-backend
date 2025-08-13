@@ -10,7 +10,7 @@ export const sendResponse = ({ req, res, next }, { successful, result, serviceEr
   } else {
     if (!_.isEmpty(serviceErrors)) {
       // executed when addError is called from service
-      const responseErrors = extractErrorAttributes(serviceErrors).map(errorAttr => errorTypes[errorAttr] || errorAttr)
+      const responseErrors = extractErrorAttributes(serviceErrors).map(errorAttr => errorTypes[errorAttr] || VegasSoftwareErrorTypes[errorAttr] || errorAttr)
       return next(responseErrors)
     }
     const responseError = new BaseError({ ...defaultError })

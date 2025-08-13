@@ -5,6 +5,7 @@ import VegasCreditCallbackService from '../../services/vegasSoftware/vegasCredit
 import VegasRefundCallbackService from '../../services/vegasSoftware/vegasRefundCallback.service'
 import VegasGameLaunchService from '../../services/vegasSoftware/vegasGameLaunch.service'
 import { sendResponse } from '../../helpers/response.helpers'
+import { formatVegasErrorResponse, findVegasErrorTypeByCode } from '../../libs/vegasSoftwareErrorTypes'
 
 /**
  * Vegas Software Controller for handling all wallet callback requests
@@ -14,6 +15,104 @@ import { sendResponse } from '../../helpers/response.helpers'
  * @class VegasSoftwareController
  */
 export default class VegasSoftwareController {
+  /**
+   * Helper method to map service error types to Vegas error codes
+   * @param {string} errorType - The error type from service
+   * @returns {number} The corresponding Vegas error code
+   */
+  static mapErrorTypeToVegasCode(errorType) {
+    const errorTypeMap = {
+      // Hash validation errors
+      'VegasInvalidHash': 5011,
+      
+      // Session and authentication errors
+      'VegasInvalidSession': 5000,
+      'VegasInvalidAPIKey': 1000,
+      'VegasOperatorDisabled': 1001,
+      'VegasSiteDisabled': 1002,
+      'VegasTokenValidateError': 1003,
+      
+      // Account errors
+      'VegasInvalidAccount': 6011,
+      'VegasInvalidAccountID': 5005,
+      'VegasUserNotFound': 5005,
+      'VegasWalletNotFound': 6011,
+      
+      // Game errors
+      'VegasGameNotFound': 1004,
+      'VegasGameLaunchError': 1005,
+      'VegasTechnicalError': 1006,
+      
+      // Transaction errors
+      'VegasUnknownTransaction': 6006,
+      'VegasAlreadyRefunded': 6007,
+      'VegasUnknownProvider': 6008,
+      'VegasInvalidProvider': 6009,
+      'VegasUnknownProviderMethod': 6010,
+      
+      // Balance errors
+      'VegasInsufficientBalance': 6001,
+      
+      // Bonus errors
+      'VegasBonusNotFound': 6012,
+      'VegasBonusEngineDisabledSite': 6031,
+      
+      // Configuration errors
+      'VegasApikeySiteIDMismatch': 6031,
+      'VegasIdentityNotFound': 6032,
+      'VegasInvalidPromospinId': 6040,
+      'VegasInvalidPlayerId': 6042,
+      
+      // Legacy error type mappings (for backward compatibility)
+      'InvalidHashError': 5011,
+      'InvalidSessionError': 5000,
+      'AccountMismatchError': 6011,
+      'UserNotFoundError': 5005,
+      'WalletNotFoundError': 6011,
+      'GameNotFoundError': 1004,
+      'InsufficientBalanceError': 6001,
+      'AlreadyRefundedError': 6007,
+      'OriginalTransactionNotFoundError': 6006,
+      'SessionExpiredError': 5000,
+      'InternalError': 1006
+    }
+    
+    return errorTypeMap[errorType] || 5000
+  }
+
+  /**
+   * Helper method to handle Vegas Software errors consistently
+   * @param {object} res - Response object
+   * @param {object} serviceResult - The service result object from ServiceBase.execute()
+   * @param {number} defaultStatusCode - Default HTTP status code
+   */
+  static handleVegasErrors(res, serviceResult, defaultStatusCode = 400) {
+    // Extract errors from the service result
+    const errors = serviceResult?.errors || {}
+    const serviceName = serviceResult?.constructor?.name || 'UnknownService'
+    const serviceErrors = errors[serviceName] || {}
+    
+    if (Object.keys(serviceErrors).length > 0) {
+      // Get the first error
+      const errorKey = Object.keys(serviceErrors)[0]
+      const errorMessage = serviceErrors[errorKey]
+      
+      const vegasErrorCode = VegasSoftwareController.mapErrorTypeToVegasCode(errorKey)
+      const errorType = findVegasErrorTypeByCode(vegasErrorCode)
+      const statusCode = errorType.statusCode || defaultStatusCode
+      
+      const response = formatVegasErrorResponse(errorType)
+      res.status(statusCode).json(response)
+    } else {
+      res.status(defaultStatusCode).json({
+        error: true,
+        code: 5000,
+        message: 'TechnicalError',
+        details: 'An error occurred while processing the request'
+      })
+    }
+  }
+
   /**
    * Controller method to handle login/get player details requests
    *
@@ -27,18 +126,12 @@ export default class VegasSoftwareController {
     try {
       console.log('Vegas Software Login Request:', req.body)
       
-      const { result, successful, errors } = await VegasLoginCallbackService.execute(req.body, req.context)
+      const serviceResult = await VegasLoginCallbackService.execute(req.body, req.context)
       
-      if (successful) {
-        sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+      if (serviceResult.successful) {
+        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
       } else {
-        // Handle validation errors
-        res.status(400).json({
-          error: true,
-          code: 5011,
-          message: 'InvalidHash',
-          detail: 'Hash Validation failed'
-        })
+        VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
     } catch (error) {
       console.error('Error in Vegas Software login:', error)
@@ -59,18 +152,12 @@ export default class VegasSoftwareController {
     try {
       console.log('Vegas Software Get Balance Request:', req.body)
       
-      const { result, successful, errors } = await VegasGetBalanceCallbackService.execute(req.body, req.context)
+      const serviceResult = await VegasGetBalanceCallbackService.execute(req.body, req.context)
       
-      if (successful) {
-        sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+      if (serviceResult.successful) {
+        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
       } else {
-        // Handle validation errors
-        res.status(400).json({
-          error: true,
-          code: 5011,
-          message: 'InvalidHash',
-          detail: 'Hash Validation failed'
-        })
+        VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
     } catch (error) {
       console.error('Error in Vegas Software get balance:', error)
@@ -91,45 +178,12 @@ export default class VegasSoftwareController {
     try {
       console.log('Vegas Software Debit Request:', req.body)
       
-      const { result, successful, errors } = await VegasDebitCallbackService.execute(req.body, req.context)
+      const serviceResult = await VegasDebitCallbackService.execute(req.body, req.context)
       
-      if (successful) {
-        sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+      if (serviceResult.successful) {
+        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
       } else {
-        // Handle specific error cases
-        if (errors && errors.length > 0) {
-          const error = errors[0]
-          
-          if (error.type === 'InsufficientBalanceError') {
-            res.status(400).json({
-              error: true,
-              code: 6001,
-              message: 'InsufficientBalance',
-              detail: 'Insufficient Balance'
-            })
-          } else if (error.type === 'InvalidHashError') {
-            res.status(400).json({
-              error: true,
-              code: 5011,
-              message: 'InvalidHash',
-              detail: 'Hash Validation failed'
-            })
-          } else {
-            res.status(400).json({
-              error: true,
-              code: 5000,
-              message: 'InvalidRequest',
-              detail: error.message || 'Invalid request'
-            })
-          }
-        } else {
-          res.status(400).json({
-            error: true,
-            code: 5000,
-            message: 'InvalidRequest',
-            detail: 'Invalid request'
-          })
-        }
+        VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
     } catch (error) {
       console.error('Error in Vegas Software debit:', error)
@@ -150,38 +204,12 @@ export default class VegasSoftwareController {
     try {
       console.log('Vegas Software Credit Request:', req.body)
       
-      const { result, successful, errors } = await VegasCreditCallbackService.execute(req.body, req.context)
+      const serviceResult = await VegasCreditCallbackService.execute(req.body, req.context)
       
-      if (successful) {
-        sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+      if (serviceResult.successful) {
+        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
       } else {
-        // Handle validation errors
-        if (errors && errors.length > 0) {
-          const error = errors[0]
-          
-          if (error.type === 'InvalidHashError') {
-            res.status(400).json({
-              error: true,
-              code: 5011,
-              message: 'InvalidHash',
-              detail: 'Hash Validation failed'
-            })
-          } else {
-            res.status(400).json({
-              error: true,
-              code: 5000,
-              message: 'InvalidRequest',
-              detail: error.message || 'Invalid request'
-            })
-          }
-        } else {
-          res.status(400).json({
-            error: true,
-            code: 5000,
-            message: 'InvalidRequest',
-            detail: 'Invalid request'
-          })
-        }
+        VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
     } catch (error) {
       console.error('Error in Vegas Software credit:', error)
@@ -202,45 +230,12 @@ export default class VegasSoftwareController {
     try {
       console.log('Vegas Software Refund Request:', req.body)
       
-      const { result, successful, errors } = await VegasRefundCallbackService.execute(req.body, req.context)
+      const serviceResult = await VegasRefundCallbackService.execute(req.body, req.context)
       
-      if (successful) {
-        sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+      if (serviceResult.successful) {
+        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
       } else {
-        // Handle specific error cases
-        if (errors && errors.length > 0) {
-          const error = errors[0]
-          
-          if (error.type === 'AlreadyRefundedError') {
-            res.status(400).json({
-              error: true,
-              code: 6007,
-              message: 'AlreadyRefunded',
-              detail: 'Already Refunded'
-            })
-          } else if (error.type === 'InvalidHashError') {
-            res.status(400).json({
-              error: true,
-              code: 5011,
-              message: 'InvalidHash',
-              detail: 'Hash Validation failed'
-            })
-          } else {
-            res.status(400).json({
-              error: true,
-              code: 5000,
-              message: 'InvalidRequest',
-              detail: error.message || 'Invalid request'
-            })
-          }
-        } else {
-          res.status(400).json({
-            error: true,
-            code: 5000,
-            message: 'InvalidRequest',
-            detail: 'Invalid request'
-          })
-        }
+        VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
     } catch (error) {
       console.error('Error in Vegas Software refund:', error)
@@ -267,42 +262,40 @@ export default class VegasSoftwareController {
       if (!gameId) {
         return res.status(400).json({
           error: true,
-          message: 'Game ID is required'
+          code: 1005,
+          message: 'GameLaunchError',
+          details: 'Game ID is required'
         })
       }
 
       // Check if this is a Vegas Software game
       if (gameId.startsWith('vegas_') || gameId.includes('vegassoftware')) {
         // Use Vegas Software game launch service
-        const { result, successful, errors } = await VegasGameLaunchService.execute({
+        const serviceResult = await VegasGameLaunchService.execute({
           gameCode: gameId,
           funMode: amountType === 'demo',
           device: platform || 'desktop',
           lang: language || 'en'
         }, req.context)
 
-        if (successful) {
+        if (serviceResult.successful) {
           sendResponse({ req, res, next }, { 
-            result, 
-            successful, 
-            serviceErrors: errors 
+            result: serviceResult.result, 
+            successful: serviceResult.successful, 
+            serviceErrors: serviceResult.errors 
           })
         } else {
-          res.status(400).json({
-            error: true,
-            message: 'Game launch failed',
-            details: errors
-          })
+          VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
         }
       } else {
         // Handle other game providers (placeholder for future implementation)
         res.status(400).json({
           error: true,
-          message: 'Game provider not supported yet',
+          code: 1005,
+          message: 'GameLaunchError',
           details: 'Only Vegas Software games are currently supported'
         })
       }
-
     } catch (error) {
       console.error('Error in Vegas Software game launch:', error)
       next(error)
@@ -320,16 +313,17 @@ export default class VegasSoftwareController {
    */
   static async healthCheck (req, res, next) {
     try {
-      res.status(200).json({
-        status: 'ok',
-        service: 'Vegas Software Integration',
+      res.json({
+        status: 'healthy',
         timestamp: new Date().toISOString(),
+        service: 'Vegas Software Integration',
+        version: '1.0.0',
         endpoints: [
           'POST /vegas-software/login',
+          'POST /vegas-software/refund',
           'POST /vegas-software/get_balance',
           'POST /vegas-software/debit',
           'POST /vegas-software/credit',
-          'POST /vegas-software/refund',
           'POST /vegas-software/launch-game'
         ]
       })

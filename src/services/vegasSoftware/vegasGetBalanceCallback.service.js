@@ -26,22 +26,31 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
     console.log('---------======================== VegasGetBalanceCallbackService ---- START =======================---------')
 
     const {
-      dbModels: { User: UserModel, Wallet: WalletModel, Currency: CurrencyModel },
+      dbModels: { 
+        User: UserModel, 
+        Wallet: WalletModel, 
+        Currency: CurrencyModel
+      },
       sequelizeTransaction
     } = this.context
 
-    const { account_id, session_id, game_config_id, hash_key } = this.args
+    const { 
+      account_id, 
+      session_id, 
+      hash_key 
+    } = this.args
 
     try {
       // Validate hash key for security
       const isValidHash = validateVegasHashByType(
-        { account_id, session_id, game_config_id, hash_key },
+        { session_id, account_id, hash_key },
         'balance'
       )
 
       if (!isValidHash) {
         console.error('Hash validation failed for balance request')
-        return this.addError('InvalidHashError', 'Hash validation failed')
+        this.addError('VegasInvalidHash', 'Hash validation failed')
+        return
       }
 
       // Decode JWT token to get user information
@@ -50,14 +59,17 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
         decodedToken = jwt.verify(session_id, config.get('jwt.loginTokenSecret'))
       } catch (jwtError) {
         console.error('JWT verification failed:', jwtError.message)
-        return this.addError('InvalidSessionError', 'Invalid or expired session')
+        this.addError('VegasInvalidSession', 'Invalid or expired session')
+        return
       }
+
       const { id: userId } = decodedToken
 
       // Validate account_id matches the user from token
-      if (account_id && account_id !== userId.toString()) {
+      if (account_id !== userId.toString()) {
         console.error('Account ID mismatch:', account_id, 'vs', userId)
-        return this.addError('AccountMismatchError', 'Account ID mismatch')
+        this.addError('VegasInvalidAccount', 'Account ID mismatch')
+        return
       }
 
       // Find user and validate
@@ -82,8 +94,10 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
 
       if (!user) {
         console.error('User not found or inactive:', userId)
-        return this.addError('UserNotFoundError', 'User not found or inactive')
+        this.addError('VegasInvalidAccountID', 'User not found or inactive')
+        return
       }
+
       const currency = user.wallets[0].currency.code
 
       // Get user's wallet for the specified currency
@@ -91,28 +105,21 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
 
       if (!userWallet) {
         console.error('User wallet not found for currency:', currency)
-        return this.addError('WalletNotFoundError', 'User wallet not found for specified currency')
+        this.addError('VegasInvalidAccount', 'User wallet not found for specified currency')
+        return
       }
 
       // Prepare response according to Vegas Software documentation
       const response = {
-        cash: userWallet.amount.toString(),
-        currency: currency,
         account_id: user.id.toString(),
         session_id: session_id,
-        mode: 'Real' // Default to real money mode
+        cash: userWallet.amount.toString(),
+        currency: currency,
+        mode: 'Real'
       }
 
-      // Add additional balance types if available
-      if (userWallet.goldCoins !== undefined) {
-        response.gold_coins = userWallet.goldCoins.toString()
-      }
-
-      if (userWallet.sweepCoins !== undefined) {
-        response.sweep_coins = userWallet.sweepCoins.toString()
-      }
-
-      console.log('Balance retrieved successfully for user:', user.id)
+      console.log('Balance request successful for user:', user.id)
+      console.log('Current balance:', userWallet.amount)
       console.log('---------======================= VegasGetBalanceCallbackService ---- END =======================---------')
 
       return response
@@ -121,11 +128,11 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
       console.error('Error in VegasGetBalanceCallbackService:', error)
       
       if (error.name === 'JsonWebTokenError') {
-        return this.addError('InvalidSessionError', 'Invalid session token')
+        this.addError('VegasInvalidSession', 'Invalid session token')
       } else if (error.name === 'TokenExpiredError') {
-        return this.addError('SessionExpiredError', 'Session token expired')
+        this.addError('VegasInvalidSession', 'Session token expired')
       } else {
-        return this.addError('InternalError', 'Internal server error')
+        this.addError('VegasTechnicalError', 'Internal server error occurred')
       }
     }
   }

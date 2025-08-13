@@ -60,7 +60,8 @@ export default class VegasGameLaunchService extends ServiceBase {
     })
 
     if (!gameProvider) {
-      return this.addError('RegionNotFoundErrorType', 'Game is not available for this region')
+      this.addError('VegasGameLaunchError', 'Game is not available for this region')
+      return
     }
 
     const {

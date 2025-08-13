@@ -48,16 +48,15 @@ export default class VegasCreditCallbackService extends ServiceBase {
 
     const { 
       account_id, 
+      session_id, 
+      game_id, 
       game_transaction_id, 
       value, 
-      game_id, 
       game_round_id, 
       game_type, 
       note, 
       game_provider, 
-      round_end, 
-      freespins_end, 
-      session_id, 
+      amount_type, 
       context, 
       hash_key 
     } = this.args
@@ -71,7 +70,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
 
       if (!isValidHash) {
         console.error('Hash validation failed for credit request')
-        return this.addError('InvalidHashError', 'Hash validation failed')
+        this.addError('VegasInvalidHash', 'Hash validation failed')
+        return
       }
 
       // Decode JWT token to get user information
@@ -80,7 +80,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
         decodedToken = jwt.verify(session_id, config.get('jwt.loginTokenSecret'))
       } catch (jwtError) {
         console.error('JWT verification failed:', jwtError.message)
-        return this.addError('InvalidSessionError', 'Invalid or expired session')
+        this.addError('VegasInvalidSession', 'Invalid or expired session')
+        return
       }
 
       const { id: userId } = decodedToken
@@ -88,7 +89,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
       // Validate account_id matches the user from token
       if (account_id !== userId.toString()) {
         console.error('Account ID mismatch:', account_id, 'vs', userId)
-        return this.addError('AccountMismatchError', 'Account ID mismatch')
+        this.addError('VegasInvalidAccount', 'Account ID mismatch')
+        return
       }
 
       // Find user and validate
@@ -113,7 +115,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
 
       if (!user) {
         console.error('User not found or inactive:', userId)
-        return this.addError('UserNotFoundError', 'User not found or inactive')
+        this.addError('VegasInvalidAccountID', 'User not found or inactive')
+        return
       }
 
       const currency = user.wallets[0].currency.code
@@ -123,7 +126,20 @@ export default class VegasCreditCallbackService extends ServiceBase {
 
       if (!userWallet) {
         console.error('User wallet not found for currency:', currency)
-        return this.addError('WalletNotFoundError', 'User wallet not found for specified currency')
+        this.addError('VegasInvalidAccount', 'User wallet not found for specified currency')
+        return
+      }
+
+      // Validate game exists
+      const game = await CasinoGameModel.findOne({
+        where: { gameCode: game_id.toString() },
+        transaction: sequelizeTransaction
+      })
+
+      if (!game) {
+        console.error('Game not found:', game_id)
+        this.addError('VegasGameNotFound', 'Game not found')
+        return
       }
 
       // Check if transaction already exists (idempotency)
@@ -141,28 +157,12 @@ export default class VegasCreditCallbackService extends ServiceBase {
           transaction_id: existingTransaction.id.toString(),
           currency: currency,
           mode: 'Real',
-          amount_credited: [{
-            type: 'Cash',
-            value: parseFloat(value),
-            balance_id: userWallet.id.toString()
-          }]
         }
-      }
-
-      // Validate game exists
-      const game = await CasinoGameModel.findOne({
-        where: { gameCode: game_id.toString() },
-        transaction: sequelizeTransaction
-      })
-
-      if (!game) {
-        console.error('Game not found:', game_id)
-        return this.addError('GameNotFoundError', 'Game not found')
-      }
+      }      
 
       // Credit amount to wallet
-      const winAmount = parseFloat(value)
-      const newBalance = plus(userWallet.amount, winAmount)
+      const creditAmount = parseFloat(value)
+      const newBalance = plus(userWallet.amount, creditAmount)
       await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
 
       // Create transaction record
@@ -174,57 +174,36 @@ export default class VegasCreditCallbackService extends ServiceBase {
         transactionId: game_transaction_id,
         currencyCode: currency,
         roundId: game_round_id,
-        roundClosed: round_end || false,
+        roundClosed: false,
         bonus: false,
         providerExtraData: game_provider,
         transactionType: 'credit',
         extraData: { 
           game_type: game_type,
           note: note,
-          context: context,
-          round_end: round_end,
-          freespins_end: freespins_end
+          amount_type: amount_type,
+          context: context
         },
-        amount: winAmount,
-        actionType: 'WIN'
+        amount: creditAmount,
+        actionType: 'CREDIT'
       }
 
-      const casinoTransaction = await CasinoTransactionModel.create(transactionData, {
+      const transaction = await CasinoTransactionModel.create(transactionData, {
         transaction: sequelizeTransaction
       })
-
-      // Update round status if round_end is true
-      if (round_end) {
-        await CasinoTransactionModel.update(
-          { roundClosed: true },
-          { 
-            where: { 
-              roundId: game_round_id,
-              actioneeId: user.id,
-              gameId: game.id
-            },
-            transaction: sequelizeTransaction
-          }
-        )
-      }
 
       // Prepare response according to Vegas Software documentation
       const response = {
         account_id: user.id.toString(),
         session_id: session_id,
         cash: newBalance.toString(),
-        transaction_id: casinoTransaction.id.toString(),
+        transaction_id: transaction.id.toString(),
         currency: currency,
-        mode: 'Real',
-        amount_credited: [{
-          type: 'Cash',
-          value: winAmount,
-          balance_id: userWallet.id.toString()
-        }]
+        mode: amount_type === 'demo' ? 'Demo' : 'Real'
       }
 
       console.log('Credit transaction successful for user:', user.id)
-      console.log('Amount credited:', winAmount, 'New balance:', newBalance)
+      console.log('Amount credited:', creditAmount, 'New balance:', newBalance)
       console.log('---------======================= VegasCreditCallbackService ---- END =======================---------')
 
       return response
@@ -233,11 +212,11 @@ export default class VegasCreditCallbackService extends ServiceBase {
       console.error('Error in VegasCreditCallbackService:', error)
       
       if (error.name === 'JsonWebTokenError') {
-        return this.addError('InvalidSessionError', 'Invalid session token')
+        this.addError('VegasInvalidSession', 'Invalid session token')
       } else if (error.name === 'TokenExpiredError') {
-        return this.addError('SessionExpiredError', 'Session token expired')
+        this.addError('VegasInvalidSession', 'Session token expired')
       } else {
-        return this.addError('InternalError', 'Internal server error')
+        this.addError('VegasTechnicalError', 'Internal server error occurred')
       }
     }
   }

@@ -69,7 +69,8 @@ export default class VegasDebitCallbackService extends ServiceBase {
 
       if (!isValidHash) {
         console.error('Hash validation failed for debit request')
-        return this.addError('InvalidHashError', 'Hash validation failed')
+        this.addError('VegasInvalidHash', 'Hash validation failed')
+        return
       }
 
       // Decode JWT token to get user information
@@ -78,7 +79,8 @@ export default class VegasDebitCallbackService extends ServiceBase {
         decodedToken = jwt.verify(session_id, config.get('jwt.loginTokenSecret'))
       } catch (jwtError) {
         console.error('JWT verification failed:', jwtError.message)
-        return this.addError('InvalidSessionError', 'Invalid or expired session')
+        this.addError('VegasInvalidSession', 'Invalid or expired session')
+        return
       }
 
       const { id: userId } = decodedToken
@@ -86,7 +88,8 @@ export default class VegasDebitCallbackService extends ServiceBase {
       // Validate account_id matches the user from token
       if (account_id !== userId.toString()) {
         console.error('Account ID mismatch:', account_id, 'vs', userId)
-        return this.addError('AccountMismatchError', 'Account ID mismatch')
+        this.addError('VegasInvalidAccount', 'Account ID mismatch')
+        return
       }
 
       // Find user and validate
@@ -111,15 +114,39 @@ export default class VegasDebitCallbackService extends ServiceBase {
 
       if (!user) {
         console.error('User not found or inactive:', userId)
-        return this.addError('UserNotFoundError', 'User not found or inactive')
+        this.addError('VegasInvalidAccountID', 'User not found or inactive')
+        return
       }
+
       const currency = user.wallets[0].currency.code
+
       // Get user's wallet for the specified currency
       const userWallet = user.wallets?.find(wallet => wallet.currency?.code === currency)
 
       if (!userWallet) {
         console.error('User wallet not found for currency:', currency)
-        return this.addError('WalletNotFoundError', 'User wallet not found for specified currency')
+        this.addError('VegasInvalidAccount', 'User wallet not found for specified currency')
+        return
+      }
+
+      // Validate game exists
+      const game = await CasinoGameModel.findOne({
+        where: { gameCode: game_id.toString() },
+        transaction: sequelizeTransaction
+      })
+
+      if (!game) {
+        console.error('Game not found:', game_id)
+        this.addError('VegasGameNotFound', 'Game not found')
+        return
+      }
+
+      // Check if user has sufficient balance
+      const debitAmount = parseFloat(value)
+      if (userWallet.amount < debitAmount) {
+        console.error('Insufficient balance for debit:', userWallet.amount, 'vs', debitAmount)
+        this.addError('VegasInsufficientBalance', 'Insufficient balance')
+        return
       }
 
       // Check if transaction already exists (idempotency)
@@ -132,39 +159,16 @@ export default class VegasDebitCallbackService extends ServiceBase {
         console.log('Transaction already processed:', game_transaction_id)
         return {
           account_id: user.id.toString(),
-          transaction_id: existingTransaction.id.toString(),
-          currency: currency,
           session_id: session_id,
           cash: userWallet.amount.toString(),
+          transaction_id: existingTransaction.id.toString(),
+          currency: currency,
           mode: 'Real',
-          amount_debited: [{
-            type: 'Cash',
-            value: parseFloat(value),
-            balance_id: userWallet.id.toString()
-          }]
         }
       }
 
-      // Validate game exists
-      const game = await CasinoGameModel.findOne({
-        where: { gameCode: game_id.toString() },
-        transaction: sequelizeTransaction
-      })
-
-      if (!game) {
-        console.error('Game not found:', game_id)
-        return this.addError('GameNotFoundError', 'Game not found')
-      }
-
-      // Check if user has sufficient balance
-      const betAmount = parseFloat(value)
-      if (userWallet.amount < betAmount) {
-        console.error('Insufficient balance:', userWallet.amount, 'vs', betAmount)
-        return this.addError('InsufficientBalanceError', 'Insufficient balance')
-      }
-
-      // Deduct amount from wallet
-      const newBalance = minus(userWallet.amount, betAmount)
+      // Debit amount from wallet
+      const newBalance = minus(userWallet.amount, debitAmount)
       await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
 
       // Create transaction record
@@ -177,20 +181,20 @@ export default class VegasDebitCallbackService extends ServiceBase {
         currencyCode: currency,
         roundId: game_round_id,
         roundClosed: false,
-        bonus: amount_type === 'bonus',
+        bonus: false,
         providerExtraData: game_provider,
         transactionType: 'debit',
         extraData: { 
           game_type: game_type,
           note: note,
-          context: context,
-          amount_type: amount_type
+          amount_type: amount_type,
+          context: context
         },
-        amount: betAmount,
-        actionType: 'BET'
+        amount: debitAmount,
+        actionType: 'DEBIT'
       }
 
-      const casinoTransaction = await CasinoTransactionModel.create(transactionData, {
+      const transaction = await CasinoTransactionModel.create(transactionData, {
         transaction: sequelizeTransaction
       })
 
@@ -198,19 +202,14 @@ export default class VegasDebitCallbackService extends ServiceBase {
       const response = {
         account_id: user.id.toString(),
         session_id: session_id,
-        transaction_id: casinoTransaction.id.toString(),
-        currency: currency,
         cash: newBalance.toString(),
-        mode: 'Real',
-        amount_debited: [{
-          type: 'Cash',
-          value: betAmount,
-          balance_id: userWallet.id.toString()
-        }]
+        transaction_id: transaction.id.toString(),
+        currency: currency,
+        mode: amount_type === 'demo' ? 'Demo' : 'Real'
       }
 
       console.log('Debit transaction successful for user:', user.id)
-      console.log('Amount debited:', betAmount, 'New balance:', newBalance)
+      console.log('Amount debited:', debitAmount, 'New balance:', newBalance)
       console.log('---------======================= VegasDebitCallbackService ---- END =======================---------')
 
       return response
@@ -219,11 +218,11 @@ export default class VegasDebitCallbackService extends ServiceBase {
       console.error('Error in VegasDebitCallbackService:', error)
       
       if (error.name === 'JsonWebTokenError') {
-        return this.addError('InvalidSessionError', 'Invalid session token')
+        this.addError('VegasInvalidSession', 'Invalid session token')
       } else if (error.name === 'TokenExpiredError') {
-        return this.addError('SessionExpiredError', 'Session token expired')
+        this.addError('VegasInvalidSession', 'Session token expired')
       } else {
-        return this.addError('InternalError', 'Internal server error')
+        this.addError('VegasTechnicalError', 'Internal server error occurred')
       }
     }
   }
