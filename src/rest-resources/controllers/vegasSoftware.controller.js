@@ -4,7 +4,6 @@ import VegasDebitCallbackService from '../../services/vegasSoftware/vegasDebitCa
 import VegasCreditCallbackService from '../../services/vegasSoftware/vegasCreditCallback.service'
 import VegasRefundCallbackService from '../../services/vegasSoftware/vegasRefundCallback.service'
 import VegasGameLaunchService from '../../services/vegasSoftware/vegasGameLaunch.service'
-import { sendResponse } from '../../helpers/response.helpers'
 import { formatVegasErrorResponse, findVegasErrorTypeByCode } from '../../libs/vegasSoftwareErrorTypes'
 
 /**
@@ -129,7 +128,7 @@ export default class VegasSoftwareController {
       const serviceResult = await VegasLoginCallbackService.execute(req.body, req.context)
       
       if (serviceResult.successful) {
-        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
+        res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
@@ -155,7 +154,7 @@ export default class VegasSoftwareController {
       const serviceResult = await VegasGetBalanceCallbackService.execute(req.body, req.context)
       
       if (serviceResult.successful) {
-        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
+        res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
@@ -181,7 +180,7 @@ export default class VegasSoftwareController {
       const serviceResult = await VegasDebitCallbackService.execute(req.body, req.context)
       
       if (serviceResult.successful) {
-        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
+        res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
@@ -207,7 +206,7 @@ export default class VegasSoftwareController {
       const serviceResult = await VegasCreditCallbackService.execute(req.body, req.context)
       
       if (serviceResult.successful) {
-        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
+        res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
@@ -233,7 +232,7 @@ export default class VegasSoftwareController {
       const serviceResult = await VegasRefundCallbackService.execute(req.body, req.context)
       
       if (serviceResult.successful) {
-        sendResponse({ req, res, next }, { result: serviceResult.result, successful: serviceResult.successful, serviceErrors: serviceResult.errors })
+        res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
       }
@@ -279,11 +278,7 @@ export default class VegasSoftwareController {
         }, req.context)
 
         if (serviceResult.successful) {
-          sendResponse({ req, res, next }, { 
-            result: serviceResult.result, 
-            successful: serviceResult.successful, 
-            serviceErrors: serviceResult.errors 
-          })
+            res.status(200).json(serviceResult.result)
         } else {
           VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
         }
