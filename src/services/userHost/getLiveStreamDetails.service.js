@@ -58,13 +58,13 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
       order,
       transaction: sequelizeTransaction
     })
-    if (!liveStreamDetails) {
+    if (!liveStreamDetails && !liveStreamDetails?.length) {
       return this.addError('LiveStreamNotFoundError', `No active live stream found for user ${userId}`)
     }
 
     let liveChanceSpecial = {}
     let lobbyListing
-    if (liveStreamDetails[0].dataValues.defaultStreamUrl !== '') {
+    if (liveStreamDetails?.length && liveStreamDetails[0].dataValues.defaultStreamUrl !== '') {
       liveChanceSpecial = liveStreamDetails
         .filter(item => item.dataValues?.defaultStreamUrl !== '' && item.dataValues?.defaultStreamUrl !== null)
         .map(item => item.toJSON())
