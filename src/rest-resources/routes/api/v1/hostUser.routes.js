@@ -152,7 +152,7 @@ userHostRoutes
   .route('/live-stream-details')
   .get(
     contextMiddleware(),
-    authenticationMiddleWare,
+    // authenticationMiddleWare,
     requestValidationMiddleware(),
     UserHostController.getLiveStreamDetails,
     responseValidationMiddleware()

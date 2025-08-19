@@ -3,8 +3,8 @@ import ServiceBase from '../../libs/serviceBase'
 export default class GetLiveStreamDetailsService extends ServiceBase {
   async run () {
     const {
-      dbModels: { LiveStreamMetadata, User, Rating, LiveStreamFeedback },
-      auth: { id: userId },
+      dbModels: { LiveStreamMetadata, Rating, LiveStreamFeedback },
+      // auth: { id: userId },
       sequelize,
       sequelizeTransaction
     } = this.context
@@ -36,12 +36,12 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
         is_live_stream_active: true
       },
       include: [
-        {
-          model: User,
-          attributes: ['userName', 'profileImageUrl'],
-          required: false,
-          as: 'user'
-        },
+        // {
+        //   model: User,
+        //   attributes: ['userName', 'profileImageUrl'],
+        //   required: false,
+        //   as: 'user'
+        // },
         {
           model: Rating,
           attributes: ['ratings', 'description'], // <- match column name exactly
@@ -58,9 +58,9 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
       order,
       transaction: sequelizeTransaction
     })
-    if (!liveStreamDetails && !liveStreamDetails?.length) {
-      return this.addError('LiveStreamNotFoundError', `No active live stream found for user ${userId}`)
-    }
+    // if (!liveStreamDetails && !liveStreamDetails?.length) {
+    //   return this.addError('LiveStreamNotFoundError', `No active live stream found for user ${userId}`)
+    // }
 
     let liveChanceSpecial = {}
     let lobbyListing
