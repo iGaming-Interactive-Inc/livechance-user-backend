@@ -29,7 +29,7 @@ export const createSignature = ({ method, url, header = null, data = null }) => 
         'X-App-Access-Ts': `${timeStamp}`
       }
     }
-
+    console.log(axiosConfig, 'axiosConfig------------------------------')
     if (header) {
       axiosConfig.headers = { ...axiosConfig.headers, ...header }
     }
@@ -40,6 +40,7 @@ export const createSignature = ({ method, url, header = null, data = null }) => 
 
     return axiosConfig
   } catch (error) {
+     console.log(error, 'err------------------------------')
   }
 }
 
