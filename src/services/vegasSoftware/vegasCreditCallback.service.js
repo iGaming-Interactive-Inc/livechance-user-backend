@@ -1,16 +1,18 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
-import { validateVegasHashByType } from '../../utils/vegasHashValidation.utils'
 import jwt from 'jsonwebtoken'
 import config from '../../configs/app.config'
 import { plus } from 'number-precision'
+import { getMode } from '../../utils/game.utils'
 
 const schema = {
   type: 'object',
   properties: {
     account_id: { type: 'string' },
     game_transaction_id: { type: 'string' },
-    value: { type: ['number', 'string'] },
+    value: {
+      type: ['string']
+    },
     game_id: { type: ['number', 'string'] },
     game_round_id: { type: 'string' },
     game_type: { type: 'string' },
@@ -36,9 +38,9 @@ export default class VegasCreditCallbackService extends ServiceBase {
     console.log('---------======================== VegasCreditCallbackService ---- START =======================---------')
 
     const {
-      dbModels: { 
-        User: UserModel, 
-        Wallet: WalletModel, 
+      dbModels: {
+        User: UserModel,
+        Wallet: WalletModel,
         Currency: CurrencyModel,
         CasinoGame: CasinoGameModel,
         CasinoTransaction: CasinoTransactionModel
@@ -46,34 +48,23 @@ export default class VegasCreditCallbackService extends ServiceBase {
       sequelizeTransaction
     } = this.context
 
-    const { 
-      account_id, 
-      session_id, 
-      game_id, 
-      game_transaction_id, 
-      value, 
-      game_round_id, 
-      game_type, 
-      note, 
-      game_provider, 
-      amount_type, 
-      context, 
-      hash_key 
+    const {
+      account_id,
+      session_id,
+      game_id,
+      game_transaction_id,
+      value,
+      game_round_id,
+      game_type,
+      note,
+      game_provider,
+      amount_type,
+      context,
+      hash_key
     } = this.args
 
     try {
-      // Validate hash key for security
-      const isValidHash = validateVegasHashByType(
-        { session_id, value, game_round_id, game_transaction_id, hash_key },
-        'credit'
-      )
-
-      if (!isValidHash) {
-        console.error('Hash validation failed for credit request')
-        this.addError('VegasInvalidHash', 'Hash validation failed')
-        return
-      }
-
+     
       // Decode JWT token to get user information
       let decodedToken
       try {
@@ -95,7 +86,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
 
       // Find user and validate
       const user = await UserModel.findOne({
-        where: { 
+        where: {
           id: userId,
           active: true
         },
@@ -155,10 +146,17 @@ export default class VegasCreditCallbackService extends ServiceBase {
           session_id: session_id,
           cash: userWallet.amount.toString(),
           transaction_id: existingTransaction.id.toString(),
-          currency: currency,
-          mode: 'Real',
+          currency: "USD",
+          mode: getMode(currency),
+          sweep_coins: currency === "SC" ? userWallet.amount.toString() : null,
+          gold_coins: currency === "GC" ? userWallet.amount.toString() : null,
+          amount_credited: [{
+            type: getMode(currency),
+            value: creditAmount.toString(),
+            balance_id: userWallet.id.toString()
+          }]
         }
-      }      
+      }
 
       // Credit amount to wallet
       const creditAmount = parseFloat(value)
@@ -178,7 +176,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
         bonus: false,
         providerExtraData: game_provider,
         transactionType: 'credit',
-        extraData: { 
+        extraData: {
           game_type: game_type,
           note: note,
           amount_type: amount_type,
@@ -198,8 +196,19 @@ export default class VegasCreditCallbackService extends ServiceBase {
         session_id: session_id,
         cash: newBalance.toString(),
         transaction_id: transaction.id.toString(),
-        currency: currency,
-        mode: amount_type === 'demo' ? 'Demo' : 'Real'
+        currency: "USD",
+        mode: getMode(currency),
+        amount_credited: [{
+          type: getMode(currency),
+          value: creditAmount.toString(),
+          balance_id: userWallet.id.toString()
+        }]
+      }
+      if (currency === "SC") {
+        response.sweep_coins = newBalance.toString()
+      }
+      if (currency === "GC") {
+        response.gold_coins = newBalance.toString()
       }
 
       console.log('Credit transaction successful for user:', user.id)
@@ -210,7 +219,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
 
     } catch (error) {
       console.error('Error in VegasCreditCallbackService:', error)
-      
+
       if (error.name === 'JsonWebTokenError') {
         this.addError('VegasInvalidSession', 'Invalid session token')
       } else if (error.name === 'TokenExpiredError') {

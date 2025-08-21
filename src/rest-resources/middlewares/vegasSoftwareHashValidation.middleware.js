@@ -1,11 +1,12 @@
 import { validateVegasHashByType } from '../../utils/vegasHashValidation.utils'
+import { parse } from 'lossless-json'
 
 /**
  * Vegas Software Hash Validation Middleware
  * 
  * This middleware validates the hash_key parameter in all Vegas Software
  * API requests to ensure request authenticity and prevent tampering.
- * 
+
  * @param {string} hashType - Type of hash validation to perform
  * @returns {function} - Express middleware function
  */
@@ -24,9 +25,11 @@ export default function vegasSoftwareHashValidationMiddleware (hashType) {
           detail: 'Missing hash_key parameter'
         })
       }
+          
+       const body = parse(req.rawBody)
 
       // Validate hash based on request type
-      const isValidHash = validateVegasHashByType(req.body, hashType)
+      const isValidHash = validateVegasHashByType(body, hashType)
 
       if (!isValidHash) {
         console.error(`Hash validation failed for ${hashType} request`)

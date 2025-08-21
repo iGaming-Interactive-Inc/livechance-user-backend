@@ -1,8 +1,8 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
-import { validateVegasHashByType } from '../../utils/vegasHashValidation.utils'
 import jwt from 'jsonwebtoken'
 import config from '../../configs/app.config'
+import { getMode } from '../../utils/game.utils'
 
 const schema = {
   type: 'object',
@@ -38,18 +38,7 @@ export default class VegasLoginCallbackService extends ServiceBase {
     } = this.args
 
     try {
-      // Validate hash key for security
-      const isValidHash = validateVegasHashByType(
-        { session_id, hash_key },
-        'login'
-      )
-
-      if (!isValidHash) {
-        console.error('Hash validation failed for login request')
-        this.addError('VegasInvalidHash', 'Hash validation failed')
-        return
-      }
-
+     
       // Decode JWT token to get user information
       let decodedToken
       try {
@@ -104,8 +93,8 @@ export default class VegasLoginCallbackService extends ServiceBase {
         account_id: user.id.toString(),
         session_id: session_id,
         cash: userWallet.amount.toString(),
-        currency: currency,
-        mode: 'Real',
+        currency: "USD",
+        mode: getMode(currency),
         username: user.user_name || user.email,
         first_name: user.first_name || '',
         last_name: user.last_name || '',

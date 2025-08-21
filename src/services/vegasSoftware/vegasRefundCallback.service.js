@@ -1,10 +1,10 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
-import { validateVegasHashByType } from '../../utils/vegasHashValidation.utils'
 import jwt from 'jsonwebtoken'
 import config from '../../configs/app.config'
 import { plus } from 'number-precision'
 import APIError from '../../errors/api.error'
+import { getMode } from '../../utils/game.utils'
 
 const schema = {
   type: 'object',
@@ -62,17 +62,7 @@ export default class VegasRefundCallbackService extends ServiceBase {
     } = this.args
 
     try {
-      // Validate hash key for security
-      const isValidHash = validateVegasHashByType(
-        { session_id, value, game_round_id, game_transaction_id, hash_key },
-        'refund'
-      )
-
-      if (!isValidHash) {
-        console.error('Hash validation failed for refund request')
-        this.addError('VegasInvalidHash', 'Hash validation failed')
-        // Don't return here - let ServiceBase handle the error state
-      } else {
+     
         // Decode JWT token to get user information
         let decodedToken
         try {
@@ -184,7 +174,7 @@ export default class VegasRefundCallbackService extends ServiceBase {
                           currencyId: userWallet.currency.id,
                           gameId: game.id,
                           transactionId: transaction_id,
-                          currencyCode: currency,
+                          currencyCode: "USD",
                           roundId: game_round_id,
                           roundClosed: already_closed_round || false,
                           bonus: false,
@@ -210,10 +200,10 @@ export default class VegasRefundCallbackService extends ServiceBase {
                           session_id: session_id,
                           cash: newBalance,
                           transaction_id: refundTransaction.id.toString(),
-                          currency: currency,
-                          mode: 'Real',
+                          currency: "USD",
+                          mode: getMode(currency),
                           amount_credited: [{
-                            type: 'Cash',
+                            type: getMode(currency),
                             value: parseFloat(value),
                             balance_id: userWallet.id.toString()
                           }]
@@ -232,7 +222,6 @@ export default class VegasRefundCallbackService extends ServiceBase {
             }
           }
         }
-      }
 
     } catch (error) {
       console.error('Error in VegasRefundCallbackService:', error)

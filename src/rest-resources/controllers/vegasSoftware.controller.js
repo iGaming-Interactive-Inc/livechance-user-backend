@@ -123,10 +123,8 @@ export default class VegasSoftwareController {
    */
   static async login (req, res, next) {
     try {
-      console.log('Vegas Software Login Request:', req.body)
       
       const serviceResult = await VegasLoginCallbackService.execute(req.body, req.context)
-      
       if (serviceResult.successful) {
         res.status(200).json(serviceResult.result)
       } else {
@@ -149,10 +147,8 @@ export default class VegasSoftwareController {
    */
   static async getBalance (req, res, next) {
     try {
-      console.log('Vegas Software Get Balance Request:', req.body)
       
       const serviceResult = await VegasGetBalanceCallbackService.execute(req.body, req.context)
-      
       if (serviceResult.successful) {
         res.status(200).json(serviceResult.result)
       } else {
@@ -175,10 +171,8 @@ export default class VegasSoftwareController {
    */
   static async debit (req, res, next) {
     try {
-      console.log('Vegas Software Debit Request:', req.body)
-      
+     
       const serviceResult = await VegasDebitCallbackService.execute(req.body, req.context)
-      
       if (serviceResult.successful) {
         res.status(200).json(serviceResult.result)
       } else {
@@ -201,10 +195,8 @@ export default class VegasSoftwareController {
    */
   static async credit (req, res, next) {
     try {
-      console.log('Vegas Software Credit Request:', req.body)
       
       const serviceResult = await VegasCreditCallbackService.execute(req.body, req.context)
-      
       if (serviceResult.successful) {
         res.status(200).json(serviceResult.result)
       } else {
@@ -227,10 +219,8 @@ export default class VegasSoftwareController {
    */
   static async refund (req, res, next) {
     try {
-      console.log('Vegas Software Refund Request:', req.body)
       
       const serviceResult = await VegasRefundCallbackService.execute(req.body, req.context)
-      
       if (serviceResult.successful) {
         res.status(200).json(serviceResult.result)
       } else {

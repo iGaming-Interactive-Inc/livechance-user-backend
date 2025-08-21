@@ -3,10 +3,10 @@ import config from '../configs/app.config'
 
 /**
  * Vegas Software Hash Validation Utilities
- * 
+ *
  * This module handles the generation and validation of hash keys
  * for Vegas Software wallet API callbacks as per their documentation.
- * 
+ *
  * Hash generation follows these steps:
  * 1. Sort all parameters by keys in alphabetical order
  * 2. Append them in key1=value1&key2=value2 format
@@ -94,10 +94,11 @@ export const validateVegasHash = (params, secretKey = null) => {
  * @param {string} secretKey - Secret key for hash generation
  * @returns {string} - MD5 hash in hexadecimal format
  */
-export const generateVegasHashByType = (params, hashType, secretKey = null) => {
+export const generateVegasHashByType = (params,  hashType, secretKey = null) => {
   try {
+ 
     const secret = secretKey || config.get('vegasSoftware.secretKey')
-    
+
     if (!secret) {
       throw new Error('Vegas Software secret key not configured')
     }
@@ -117,17 +118,17 @@ export const generateVegasHashByType = (params, hashType, secretKey = null) => {
 
       case 'debit':
         // For debit: session_id + value + game_round_id + game_transaction_id + secret key
-        stringToHash = params.session_id + params.value + params.game_round_id + params.game_transaction_id + secret
+        stringToHash = params.session_id + params.value.toString() + params.game_round_id + params.game_transaction_id + secret
         break
 
       case 'credit':
         // For credit: session_id + value + game_round_id + game_transaction_id + secret key
-        stringToHash = params.session_id + params.value + params.game_round_id + params.game_transaction_id + secret
+        stringToHash = params.session_id + params.value.toString() + params.game_round_id + params.game_transaction_id + secret
         break
 
       case 'refund':
         // For refund: session_id + value + game_round_id + game_transaction_id + secret key
-        stringToHash = params.session_id + params.value + params.game_round_id + params.game_transaction_id + secret
+        stringToHash = params.session_id + params.value.toString() + params.game_round_id + params.game_transaction_id + secret
         break
 
       case 'freespins_credit':
@@ -139,7 +140,7 @@ export const generateVegasHashByType = (params, hashType, secretKey = null) => {
         // Default to standard hash generation
         return generateVegasHash(params, secretKey)
     }
-
+    console.log('stringToHash', stringToHash)
     // Generate MD5 hash
     const hash = crypto.createHash('md5').update(stringToHash).digest('hex')
     return hash

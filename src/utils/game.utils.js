@@ -94,3 +94,10 @@ export const atomicRouletteResult = (seed, salt) => {
   const result = parseInt(X * 38)
   return result
 }
+
+
+export const getMode = (currency) => {
+  if (currency === "SC") return "sweepcoins"
+  if (currency === "GC") return "goldcoins"
+  return "real"
+}

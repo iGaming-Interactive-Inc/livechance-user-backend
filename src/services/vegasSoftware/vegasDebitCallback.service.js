@@ -4,6 +4,7 @@ import { validateVegasHashByType } from '../../utils/vegasHashValidation.utils'
 import jwt from 'jsonwebtoken'
 import config from '../../configs/app.config'
 import { minus } from 'number-precision'
+import { getMode } from '../../utils/game.utils'
 
 const schema = {
   type: 'object',
@@ -35,9 +36,9 @@ export default class VegasDebitCallbackService extends ServiceBase {
     console.log('---------======================== VegasDebitCallbackService ---- START =======================---------')
 
     const {
-      dbModels: { 
-        User: UserModel, 
-        Wallet: WalletModel, 
+      dbModels: {
+        User: UserModel,
+        Wallet: WalletModel,
         Currency: CurrencyModel,
         CasinoGame: CasinoGameModel,
         CasinoTransaction: CasinoTransactionModel
@@ -45,33 +46,22 @@ export default class VegasDebitCallbackService extends ServiceBase {
       sequelizeTransaction
     } = this.context
 
-    const { 
-      account_id, 
-      session_id, 
-      game_id, 
-      game_transaction_id, 
-      value, 
-      game_round_id, 
-      game_type, 
-      note, 
-      game_provider, 
-      amount_type, 
-      context, 
-      hash_key 
+    const {
+      account_id,
+      session_id,
+      game_id,
+      game_transaction_id,
+      value,
+      game_round_id,
+      game_type,
+      note,
+      game_provider,
+      amount_type,
+      context,
+      hash_key
     } = this.args
 
     try {
-      // Validate hash key for security
-      const isValidHash = validateVegasHashByType(
-        { session_id, value, game_round_id, game_transaction_id, hash_key },
-        'debit'
-      )
-
-      if (!isValidHash) {
-        console.error('Hash validation failed for debit request')
-        this.addError('VegasInvalidHash', 'Hash validation failed')
-        return
-      }
 
       // Decode JWT token to get user information
       let decodedToken
@@ -94,7 +84,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
 
       // Find user and validate
       const user = await UserModel.findOne({
-        where: { 
+        where: {
           id: userId,
           active: true
         },
@@ -162,8 +152,15 @@ export default class VegasDebitCallbackService extends ServiceBase {
           session_id: session_id,
           cash: userWallet.amount.toString(),
           transaction_id: existingTransaction.id.toString(),
-          currency: currency,
-          mode: 'Real',
+          currency: "USD",
+          mode: getMode(currency),
+          sweep_coins: currency === "SC" ? userWallet.amount.toString() : null,
+          gold_coins: currency === "GC" ? userWallet.amount.toString() : null,
+          amount_debited: [{
+            type: getMode(currency),
+            value: debitAmount.toString(),
+            balance_id: userWallet.id.toString()
+          }]
         }
       }
 
@@ -178,13 +175,13 @@ export default class VegasDebitCallbackService extends ServiceBase {
         currencyId: userWallet.currency.id,
         gameId: game.id,
         transactionId: game_transaction_id,
-        currencyCode: currency,
+        currencyCode: "USD",
         roundId: game_round_id,
         roundClosed: false,
         bonus: false,
         providerExtraData: game_provider,
         transactionType: 'debit',
-        extraData: { 
+        extraData: {
           game_type: game_type,
           note: note,
           amount_type: amount_type,
@@ -204,8 +201,19 @@ export default class VegasDebitCallbackService extends ServiceBase {
         session_id: session_id,
         cash: newBalance.toString(),
         transaction_id: transaction.id.toString(),
-        currency: currency,
-        mode: amount_type === 'demo' ? 'Demo' : 'Real'
+        currency: "USD",
+        mode: getMode(currency),
+        amount_debited: [{
+          type: getMode(currency),
+          value: debitAmount.toString(),
+          balance_id: userWallet.id.toString()
+        }]
+      }
+      if (currency === "SC") {
+        response.sweep_coins = newBalance.toString()
+      }
+      if (currency === "GC") {
+        response.gold_coins = newBalance.toString()
       }
 
       console.log('Debit transaction successful for user:', user.id)
@@ -216,7 +224,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
 
     } catch (error) {
       console.error('Error in VegasDebitCallbackService:', error)
-      
+
       if (error.name === 'JsonWebTokenError') {
         this.addError('VegasInvalidSession', 'Invalid session token')
       } else if (error.name === 'TokenExpiredError') {

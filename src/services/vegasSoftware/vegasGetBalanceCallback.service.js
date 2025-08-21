@@ -1,8 +1,8 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
-import { validateVegasHashByType } from '../../utils/vegasHashValidation.utils'
 import jwt from 'jsonwebtoken'
 import config from '../../configs/app.config'
+import { getMode } from '../../utils/game.utils'
 
 const schema = {
   type: 'object',
@@ -39,20 +39,9 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
       session_id, 
       hash_key 
     } = this.args
-
+    console.log('this.args', this.args )
     try {
-      // Validate hash key for security
-      const isValidHash = validateVegasHashByType(
-        { session_id, account_id, hash_key },
-        'balance'
-      )
-
-      if (!isValidHash) {
-        console.error('Hash validation failed for balance request')
-        this.addError('VegasInvalidHash', 'Hash validation failed')
-        return
-      }
-
+     
       // Decode JWT token to get user information
       let decodedToken
       try {
@@ -114,8 +103,8 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
         account_id: user.id.toString(),
         session_id: session_id,
         cash: userWallet.amount.toString(),
-        currency: currency,
-        mode: 'Real'
+        currency: "USD",
+        mode: getMode(currency)
       }
 
       console.log('Balance request successful for user:', user.id)

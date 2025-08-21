@@ -50,6 +50,7 @@
     "jsrsasign": "11.0.0",
     "jsrsasign-util": "1.0.5",
     "lodash": "4.17.21",
+    "lossless-json": "4.1.1",
     "md5": "2.3.0",
     "moment": "2.29.4",
     "morgan": "1.10.0",
