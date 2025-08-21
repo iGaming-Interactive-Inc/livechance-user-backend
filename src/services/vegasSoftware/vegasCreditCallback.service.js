@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken'
 import config from '../../configs/app.config'
 import { plus } from 'number-precision'
 import { getMode } from '../../utils/game.utils'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 
 const schema = {
   type: 'object',
@@ -92,12 +93,11 @@ export default class VegasCreditCallbackService extends ServiceBase {
         },
         include: [{
           model: WalletModel,
-          required: false,
+          where: { primary: true },
           as: 'wallets',
           include: [{
             model: CurrencyModel,
-            required: true,
-            where: { primary: true },
+            required: false,
             as: 'currency'
           }]
         }],
@@ -210,6 +210,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
       if (currency === "GC") {
         response.gold_coins = newBalance.toString()
       }
+      WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
 
       console.log('Credit transaction successful for user:', user.id)
       console.log('Amount credited:', creditAmount, 'New balance:', newBalance)

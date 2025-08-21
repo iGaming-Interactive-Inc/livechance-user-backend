@@ -5,6 +5,7 @@ import config from '../../configs/app.config'
 import { plus } from 'number-precision'
 import APIError from '../../errors/api.error'
 import { getMode } from '../../utils/game.utils'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 
 const schema = {
   type: 'object',
@@ -90,12 +91,10 @@ export default class VegasRefundCallbackService extends ServiceBase {
               },
               include: [{
                 model: WalletModel,
-                required: false,
+                where: { primary: true },
                 as: 'wallets',
                 include: [{
                   model: CurrencyModel,
-                  required: true,
-                  where: { primary: true },
                   as: 'currency'
                 }]
               }],
@@ -208,6 +207,8 @@ export default class VegasRefundCallbackService extends ServiceBase {
                             balance_id: userWallet.id.toString()
                           }]
                         }
+
+                        WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
 
                         console.log('Refund transaction successful for user:', user.id)
                         console.log('Amount refunded:', refundAmount, 'New balance:', newBalance)

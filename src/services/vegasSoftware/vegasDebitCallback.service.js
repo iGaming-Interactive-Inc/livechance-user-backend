@@ -1,10 +1,10 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
-import { validateVegasHashByType } from '../../utils/vegasHashValidation.utils'
 import jwt from 'jsonwebtoken'
 import config from '../../configs/app.config'
 import { minus } from 'number-precision'
 import { getMode } from '../../utils/game.utils'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 
 const schema = {
   type: 'object',
@@ -90,12 +90,11 @@ export default class VegasDebitCallbackService extends ServiceBase {
         },
         include: [{
           model: WalletModel,
-          required: false,
+          where: { primary: true },
           as: 'wallets',
           include: [{
             model: CurrencyModel,
             required: true,
-            where: { primary: true },
             as: 'currency'
           }]
         }],
@@ -215,7 +214,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
       if (currency === "GC") {
         response.gold_coins = newBalance.toString()
       }
-
+      WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
       console.log('Debit transaction successful for user:', user.id)
       console.log('Amount debited:', debitAmount, 'New balance:', newBalance)
       console.log('---------======================= VegasDebitCallbackService ---- END =======================---------')

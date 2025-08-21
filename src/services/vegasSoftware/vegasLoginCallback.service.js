@@ -59,12 +59,10 @@ export default class VegasLoginCallbackService extends ServiceBase {
         },
         include: [{
           model: WalletModel,
-          required: false,
+          where: { primary: true },
           as: 'wallets',
           include: [{
             model: CurrencyModel,
-            required: true,
-            where: { primary: true },
             as: 'currency'
           }]
         }],

@@ -19,49 +19,49 @@ export default class VegasSoftwareController {
    * @param {string} errorType - The error type from service
    * @returns {number} The corresponding Vegas error code
    */
-  static mapErrorTypeToVegasCode(errorType) {
+  static mapErrorTypeToVegasCode (errorType) {
     const errorTypeMap = {
       // Hash validation errors
       'VegasInvalidHash': 5011,
-      
+
       // Session and authentication errors
       'VegasInvalidSession': 5000,
       'VegasInvalidAPIKey': 1000,
       'VegasOperatorDisabled': 1001,
       'VegasSiteDisabled': 1002,
       'VegasTokenValidateError': 1003,
-      
+
       // Account errors
       'VegasInvalidAccount': 6011,
       'VegasInvalidAccountID': 5005,
       'VegasUserNotFound': 5005,
       'VegasWalletNotFound': 6011,
-      
+
       // Game errors
       'VegasGameNotFound': 1004,
       'VegasGameLaunchError': 1005,
       'VegasTechnicalError': 1006,
-      
+
       // Transaction errors
       'VegasUnknownTransaction': 6006,
       'VegasAlreadyRefunded': 6007,
       'VegasUnknownProvider': 6008,
       'VegasInvalidProvider': 6009,
       'VegasUnknownProviderMethod': 6010,
-      
+
       // Balance errors
       'VegasInsufficientBalance': 6001,
-      
+
       // Bonus errors
       'VegasBonusNotFound': 6012,
       'VegasBonusEngineDisabledSite': 6031,
-      
+
       // Configuration errors
       'VegasApikeySiteIDMismatch': 6031,
       'VegasIdentityNotFound': 6032,
       'VegasInvalidPromospinId': 6040,
       'VegasInvalidPlayerId': 6042,
-      
+
       // Legacy error type mappings (for backward compatibility)
       'InvalidHashError': 5011,
       'InvalidSessionError': 5000,
@@ -75,7 +75,7 @@ export default class VegasSoftwareController {
       'SessionExpiredError': 5000,
       'InternalError': 1006
     }
-    
+
     return errorTypeMap[errorType] || 5000
   }
 
@@ -85,21 +85,21 @@ export default class VegasSoftwareController {
    * @param {object} serviceResult - The service result object from ServiceBase.execute()
    * @param {number} defaultStatusCode - Default HTTP status code
    */
-  static handleVegasErrors(res, serviceResult, defaultStatusCode = 400) {
+  static handleVegasErrors (res, serviceResult, defaultStatusCode = 400) {
     // Extract errors from the service result
     const errors = serviceResult?.errors || {}
     const serviceName = serviceResult?.constructor?.name || 'UnknownService'
     const serviceErrors = errors[serviceName] || {}
-    
+
     if (Object.keys(serviceErrors).length > 0) {
       // Get the first error
       const errorKey = Object.keys(serviceErrors)[0]
       const errorMessage = serviceErrors[errorKey]
-      
+
       const vegasErrorCode = VegasSoftwareController.mapErrorTypeToVegasCode(errorKey)
       const errorType = findVegasErrorTypeByCode(vegasErrorCode)
       const statusCode = errorType.statusCode || defaultStatusCode
-      
+
       const response = formatVegasErrorResponse(errorType)
       res.status(statusCode).json(response)
     } else {
@@ -123,9 +123,10 @@ export default class VegasSoftwareController {
    */
   static async login (req, res, next) {
     try {
-      
+      console.log('req.body', req.body)
       const serviceResult = await VegasLoginCallbackService.execute(req.body, req.context)
       if (serviceResult.successful) {
+        console.log('serviceResult.result', serviceResult.result)
         res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
@@ -147,9 +148,10 @@ export default class VegasSoftwareController {
    */
   static async getBalance (req, res, next) {
     try {
-      
+      console.log('req.body', req.body)
       const serviceResult = await VegasGetBalanceCallbackService.execute(req.body, req.context)
       if (serviceResult.successful) {
+        console.log('serviceResult.result', serviceResult.result)
         res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
@@ -171,9 +173,10 @@ export default class VegasSoftwareController {
    */
   static async debit (req, res, next) {
     try {
-     
+      console.log('req.body', req.body)
       const serviceResult = await VegasDebitCallbackService.execute(req.body, req.context)
       if (serviceResult.successful) {
+        console.log('serviceResult.result', serviceResult.result)
         res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
@@ -195,9 +198,10 @@ export default class VegasSoftwareController {
    */
   static async credit (req, res, next) {
     try {
-      
+      console.log('req.body', req.body)
       const serviceResult = await VegasCreditCallbackService.execute(req.body, req.context)
       if (serviceResult.successful) {
+        console.log('serviceResult.result', serviceResult.result)
         res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
@@ -219,7 +223,7 @@ export default class VegasSoftwareController {
    */
   static async refund (req, res, next) {
     try {
-      
+      console.log('req.body', req.body)
       const serviceResult = await VegasRefundCallbackService.execute(req.body, req.context)
       if (serviceResult.successful) {
         res.status(200).json(serviceResult.result)
@@ -244,9 +248,9 @@ export default class VegasSoftwareController {
   static async launchGame (req, res, next) {
     try {
       console.log('Vegas Software Game Launch Request:', req.body)
-      
+
       const { gameId, amountType, platform, language } = req.body
-      
+
       // Validate required parameters
       if (!gameId) {
         return res.status(400).json({
@@ -268,7 +272,7 @@ export default class VegasSoftwareController {
         }, req.context)
 
         if (serviceResult.successful) {
-            res.status(200).json(serviceResult.result)
+          res.status(200).json(serviceResult.result)
         } else {
           VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
         }
