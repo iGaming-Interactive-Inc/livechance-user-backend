@@ -61,7 +61,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
       game_provider,
       amount_type,
       context,
-      hash_key
+      hash_key,
+      round_end
     } = this.args
 
     try {
@@ -172,7 +173,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
         transactionId: game_transaction_id,
         currencyCode: currency,
         roundId: game_round_id,
-        roundClosed: false,
+        roundClosed: round_end,
         bonus: false,
         providerExtraData: game_provider,
         transactionType: 'credit',
