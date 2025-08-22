@@ -1,34 +1,38 @@
-import { createAccessToken } from '../../helpers/kycVerification.helpers'
-import ServiceBase from '../../libs/serviceBase'
+import { createAccessToken } from '../../helpers/kycVerification.helpers';
+import ServiceBase from '../../libs/serviceBase';
+import config from '../../configs/app.config';
 
-/**
-  This service is used to create access token for sumsub
-  @export
-  @class GameLaunchService
-  @extends {ServiceBase}
-  */
 export default class CreateAccessToken extends ServiceBase {
-  async run () {
+  async run() {
     const {
-      dbModels: {
-        User: UserModel
-      },
+      dbModels: { User: UserModel },
       auth: { id: userId },
       sequelizeTransaction
-    } = this.context
+    } = this.context;
 
     const user = await UserModel.findOne({
-      where: {
-        id: userId
-      },
+      where: { id: userId },
       transaction: sequelizeTransaction
-    })
+    });
+    console.log('USER ID:', user.id);
 
     try {
-      const response = await createAccessToken({ externalUserId: user.id, levelName: 'basic-kyc-level', ttlInSecs: 1200 })
-      return response
+      const secretKey = config.get('kyc_verification.sumsub_secret_key');
+      const appToken = config.get('kyc_verification.sumsub_app_token');
+
+      const response = await createAccessToken({
+        externalUserId: String(user.id),
+        levelName: 'basic-kyc-level',
+        ttlInSecs: 600,
+        secretKey,
+        appToken
+      });
+
+      console.log('Access Token Response:', response);
+      return response;
     } catch (error) {
-      this.addError('InternalServerErrorType', error)
+      console.error('Error in createAccessToken service:', error);
+      this.addError('InternalServerErrorType', error);
     }
   }
 }

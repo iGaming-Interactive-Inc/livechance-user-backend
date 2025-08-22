@@ -1,60 +1,57 @@
-import axios from 'axios'
+import axios from 'axios';
+import crypto from 'crypto';
 import config from '../configs/app.config'
-import crypto from 'crypto'
-import FormData from 'form-data'
+// Sign the request based on Sumsub’s guidelines
+export const createSignature = ({ method, path, body, secretKey }) => {
+  const timeStamp = Math.floor(Date.now() / 1000).toString();
+  const signature = crypto
+    .createHmac('sha256', secretKey)
+    .update(timeStamp + method.toUpperCase() + path + body)
+    .digest('hex');
 
-// Signature creation
-export const createSignature = ({ method, url, header = null, data = null }) => {
+  return { timeStamp, signature };
+};
+
+export const createAccessToken = async ({
+  externalUserId,
+  levelName,
+  ttlInSecs = 600,
+  secretKey,
+  appToken
+}) => {
+  const method = 'POST';
+  const path = '/resources/accessTokens/sdk';
+  const bodyObj = {
+    ttlInSecs,
+    userId: externalUserId,
+    levelName
+    // you can optionally add applicantIdentifiers here
+  };
+  const body = JSON.stringify(bodyObj);
+  const { timeStamp, signature } = createSignature({
+    method,
+    path,
+    body,
+    secretKey
+  });
+
   try {
-    console.log('Creating a signature for the request...')
-
-    const timeStamp = Math.floor(Date.now() / 1000)
-
-    const signature = crypto.createHmac('sha256', config.get('kyc_verification.sumsub_secret_key'))
-    signature.update(timeStamp + method.toUpperCase() + url)
-
-    if (data instanceof FormData) {
-      signature.update(data.getBuffer())
-    } else if (data) {
-      signature.update(data)
-    }
-
-    const axiosConfig = {
-      method: method,
-      url: `${config.get('kyc_verification.base_api_url')}${url}`,
+    const response = await axios({
+      method,
+      // url: `https://api.sumsub.com${path}`,
+      url: `${config.get('kyc_verification.base_api_url')}${path}`,
       headers: {
-        'X-App-Token': config.get('kyc_verification.sumsub_app_token'),
-        'X-App-Access-Sig': signature.digest('hex'),
-        Accept: 'application/json',
-        'X-App-Access-Ts': `${timeStamp}`
-      }
-    }
-    console.log(axiosConfig, 'axiosConfig------------------------------')
-    if (header) {
-      axiosConfig.headers = { ...axiosConfig.headers, ...header }
-    }
+        'Content-Type': 'application/json',
+        'X-App-Token': appToken,
+        'X-App-Access-Sig': signature,
+        'X-App-Access-Ts': timeStamp
+      },
+      data: body
+    });
 
-    if (data) {
-      axiosConfig.data = data
-    }
-
-    return axiosConfig
+    return response.data; // { token, userId }
   } catch (error) {
-     console.log(error, 'err------------------------------')
+    console.error('Error generating access token:', error.response?.data || error);
+    throw error;
   }
-}
-
-// To create access token for WEBSDK
-export const createAccessToken = async ({ externalUserId, levelName, ttlInSecs = 1200 }) => {
-  console.log('Creating an access token for initializng SDK...')
-
-  const method = 'post'
-  const url = `/resources/accessTokens?userId=${externalUserId}&levelName=${levelName}&ttlInSecs=${ttlInSecs}`
-  try {
-    const response = await axios(createSignature({ method, url }))
-    console.log(JSON.stringify(response.data))
-    return response.data
-  } catch (error) {
-    console.log(error)
-  }
-}
+};
