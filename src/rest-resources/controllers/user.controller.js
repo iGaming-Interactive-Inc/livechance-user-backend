@@ -543,7 +543,7 @@ export default class UserController {
 
   static async getDefaultBetSettings (req, res, next) {
     try {
-      const { result, successful, errors } = await GetDefaultBetSettingsService.execute(req.body, req.context)
+      const { result, successful, errors } = await GetDefaultBetSettingsService.execute(req.query, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)
