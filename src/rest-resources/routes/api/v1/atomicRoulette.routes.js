@@ -144,9 +144,10 @@ const postSentTipSchemas = {
     properties: {
       hostId: { type: 'string' },
       tipAmount: { type: 'number' },
-      liveStreamId: { type: 'string' }
+      liveStreamId: { type: 'string' },
+      currencyId: { type: 'string' }
     },
-    required: ['hostId', 'tipAmount', 'liveStreamId']
+    required: ['hostId', 'tipAmount', 'liveStreamId', 'currencyId']
   },
   responseSchema: {
     default: {

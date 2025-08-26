@@ -26,21 +26,26 @@ export default class SendTipService extends ServiceBase {
   }
 
   async run () {
-    const { tipAmount, hostId, liveStreamId } = this.args
+    const { tipAmount, hostId, liveStreamId, currencyId } = this.args
     const {
       dbModels: {
         User: UserModel,
         Wallet: WalletModel,
-        HostWallet: HostWalletModel,
         Chat: UserChatModel,
         LiveStreamMetadata: LiveStreamModel
       }, sequelizeTransaction,
       auth: { id: senderId }
     } = this.context
-    const liveStreamExist = await LiveStreamModel.count({
-      where: { meetingId: liveStreamId, hostId }
+    const liveStreamExist = await LiveStreamModel.findOne({
+      where: {
+        meetingId: liveStreamId,
+        userId: hostId,
+        isLiveStreamActive: true
+      }
     })
-    if (liveStreamExist === 0) return this.addError('LiveStreamNotFoundErrorType')
+
+    if (!liveStreamExist) return this.addError('LiveStreamNotFoundErrorType')
+
     const gameSettings = (await GameSettingsService.execute({ gameId: '5' }, this.context)).result
     const deductedAmount = (gameSettings.dataValues.tipHouseEdge / 100) * tipAmount
     const updatedTipAmount = minus(tipAmount, deductedAmount)
@@ -51,7 +56,7 @@ export default class SendTipService extends ServiceBase {
     if (!sender) return this.addError('UserNotExistsErrorType')
 
     const senderWallet = await WalletModel.findOne({
-      where: { ownerId: senderId, primary: true, ownerType: USER_TYPES.USER },
+      where: { ownerId: senderId, currencyId: currencyId, ownerType: USER_TYPES.USER },
       lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
       transaction: sequelizeTransaction
     })
@@ -61,13 +66,13 @@ export default class SendTipService extends ServiceBase {
     if (+senderWallet.amount < +updatedTipAmount) return this.addError('NotEnoughBalanceErrorType')
     await senderWallet.set({ amount: senderWallet.amount - updatedTipAmount }).save({ transaction: sequelizeTransaction })
 
-    const receiverWallet = await HostWalletModel.findOne({
-      where: { ownerId: hostId, primary: true },
-      lock: { level: sequelizeTransaction.LOCK.UPDATE, of: HostWalletModel },
+    const receiverWallet = await WalletModel.findOne({
+      where: { ownerId: hostId, currencyId: currencyId },
+      lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
       transaction: sequelizeTransaction
     })
 
-    await receiverWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: HostWalletModel }, transaction: sequelizeTransaction })
+    await receiverWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
     await receiverWallet.set({ nonCashAmount: plus((+receiverWallet.nonCashAmount), (+updatedTipAmount)) }).save({ transaction: sequelizeTransaction })
 
     const debitTransaction = await CreateHostWalletTransactionDebit.run({
