@@ -662,3 +662,19 @@ export const AccessDenied = {
   description: 'Access denied: Only US users are allowed',
   errorCode: 3077
 }
+
+export const InvalidMeetingErrorType = {
+  name: 'InvalidMeetingErrorType',
+  statusCode: StatusCodes.BAD_REQUEST,
+  isOperational: true,
+  description: 'MeetingId not found',
+  errorCode: 3078
+}
+
+export const InvalidPasswordErrorType = {
+  name: 'InvalidPasswordErrorType',
+  statusCode: StatusCodes.BAD_REQUEST,
+  isOperational: true,
+  description: 'Invalid meeting Password',
+  errorCode: 3079
+}

@@ -173,7 +173,7 @@ export default class AtomicRouletteController {
   }
 
   /**
-   * Controller method to get tips tranasction.
+   * Controller method to get tips transaction.
    *
    * @static
    * @param {object} req - object contains all the request params sent from the client

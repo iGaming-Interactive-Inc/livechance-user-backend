@@ -62,7 +62,8 @@ export const TRANSACTION_TYPES = {
   TIP_CREDIT: 'tip_credit',
   TIP_DEBIT: 'tip_debit',
   USER_BET_ON_HOST_BOARD: 'user_bet_on_host_board',
-  DEPOSIT_MONEY_TO_WALLET: 'deposit_money_to_wallet'
+  DEPOSIT_MONEY_TO_WALLET: 'deposit_money_to_wallet',
+  ENTRY_FEE: 'entry_fee',
 }
 
 export const VENDORS = {

@@ -12,7 +12,8 @@ const schemas = {
     hostName: { type: 'string' },
     password: { type: 'string' },
     meetingId: { type: 'string' },
-    ratingId: { type: 'string' }
+    ratingId: { type: 'string' },
+    entryFees: { type: 'string' }
   },
   required: ['userId', 'meetingId']
 }
@@ -56,7 +57,7 @@ export default class PublishUserHostLiveStreamService extends ServiceBase {
       }
       console.log('Rating found:', rating)
       await LiveStreamModel.create(
-        { ...this.args, isLiveStreamActive: true, ratingId: rating.id, startTime: new Date() },
+        { ...this.args, isLiveStreamActive: true, ratingId: rating.id, startTime: new Date(), costToEnter: this.args.entryFees },
         { transaction: sequelizeTransaction }
       )
 

@@ -28,9 +28,10 @@ import CreateVisitedUserDetailsService from '../../services/user/createVisitedUs
 import CreateFeedbackService from '../../services/user/createFeedback.service'
 import CreatePartnerService from '../../services/user/createPartner.service'
 import GenerateZegoTokenService from '../../services/user/generateZegoToken.service'
-import DeafultBetService from '../../services/user/createDefaultBet.service'
+import DefaultBetService from '../../services/user/createDefaultBet.service'
 import GetDefaultBetSettingsService from '../../services/user/getAllDefaultBetSettings.service'
 import ToggleCurrencyService from '../../services/user/toggleCurrency.service'
+import JoinAStreamService from '../../services/user/joinAStream.service'
 /**
  * User Controller for handling all the request of /user path
  *
@@ -534,7 +535,7 @@ export default class UserController {
 
   static async createDefaultBetSettings (req, res, next) {
     try {
-      const { result, successful, errors } = await DeafultBetService.execute(req.body, req.context)
+      const { result, successful, errors } = await DefaultBetService.execute(req.body, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)
@@ -566,4 +567,14 @@ export default class UserController {
       next(error)
     }
   }
+
+  static async joinAStream (req,res,next) {
+    try {
+      const { result, successful, errors } = await JoinAStreamService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
 }
+

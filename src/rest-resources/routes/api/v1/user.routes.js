@@ -914,4 +914,14 @@ userRoutes
     responseValidationMiddleware()
   )
 
+userRoutes
+  .route('/joinAStream')
+  .post(
+    contextMiddleware(true),
+    authenticationMiddleWare,
+    requestValidationMiddleware(),
+    UserController.joinAStream,
+    responseValidationMiddleware()
+  )
+
 export default userRoutes
