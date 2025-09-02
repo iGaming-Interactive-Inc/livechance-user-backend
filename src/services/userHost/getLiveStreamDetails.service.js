@@ -4,7 +4,6 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
   async run () {
     const {
       dbModels: { LiveStreamMetadata, Rating, LiveStreamFeedback },
-      // auth: { id: userId },
       sequelize,
       sequelizeTransaction
     } = this.context
@@ -24,9 +23,9 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
       case 'xtoz':
         order.push([sequelize.literal('5'), 'DESC'])
         break
-      case 'most-popular':
-        order.push([sequelize.literal('500'), 'DESC'])
-        break
+      // case 'most-popular':
+      //   order.push([sequelize.literal('500'), 'DESC'])
+      //   break
       default:
         order.push(['createdAt', 'DESC'])
     }
@@ -36,15 +35,9 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
         is_live_stream_active: true
       },
       include: [
-        // {
-        //   model: User,
-        //   attributes: ['userName', 'profileImageUrl'],
-        //   required: false,
-        //   as: 'user'
-        // },
         {
           model: Rating,
-          attributes: ['ratings', 'description'], // <- match column name exactly
+          attributes: ['ratings', 'description'],
           required: false,
           as: 'rating'
         },
@@ -58,23 +51,34 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
       order,
       transaction: sequelizeTransaction
     })
-    // if (!liveStreamDetails && !liveStreamDetails?.length) {
-    //   return this.addError('LiveStreamNotFoundError', `No active live stream found for user ${userId}`)
-    // }
+
+    // sanitize: drop password & add isPrivate
+    const sanitizedData = liveStreamDetails.map(item => {
+      const raw = item.get({ plain: true }) // safer than toJSON
+      
+      // remove password but add isPrivate
+      const isPrivate = Boolean(raw.password && raw.password.trim() !== '')
+      delete raw.password
+      
+      return {
+        ...raw,
+        isPrivate
+      }
+    })
 
     let liveChanceSpecial = {}
     let lobbyListing
-    if (liveStreamDetails?.length && liveStreamDetails[0].dataValues.defaultStreamUrl !== '') {
-      liveChanceSpecial = liveStreamDetails
-        .filter(item => item.dataValues?.defaultStreamUrl !== '' && item.dataValues?.defaultStreamUrl !== null)
-        .map(item => item.toJSON())
 
-      lobbyListing = liveStreamDetails
-        .filter(item => item.dataValues?.defaultStreamUrl === '' || item.dataValues?.defaultStreamUrl === null)
-        .map(item => item.toJSON())
+    if (sanitizedData?.length && sanitizedData[0].defaultStreamUrl !== '') {
+      liveChanceSpecial = sanitizedData.filter(
+        item => item.defaultStreamUrl !== '' && item.defaultStreamUrl !== null
+      )
+
+      lobbyListing = sanitizedData.filter(
+        item => item.defaultStreamUrl === '' || item.defaultStreamUrl === null
+      )
     } else {
-      // If no default stream URL, return all live streams as lobby listing
-      lobbyListing = liveStreamDetails.map(item => item.toJSON())
+      lobbyListing = sanitizedData
       liveChanceSpecial = null
     }
 
