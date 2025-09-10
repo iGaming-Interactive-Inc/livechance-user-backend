@@ -16,6 +16,8 @@ import DiceGameBetService from './diceGameGetBet.service'
 import DiceGameEmitter from '../../../socket-resources/emitters/diceGame.emitter'
 import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
 import sendSlackNotification from '../../betterStack/slackNotifier.service'
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+
 const schema = {
   type: 'object',
   properties: {
@@ -32,13 +34,6 @@ const schema = {
 
 const constraints = ajv.compile(schema)
 
-/**
- *
- *
- * @export
- * @class DiceGamePlaceBetService
- * @extends {ServiceBase}
- */
 export default class DiceGamePlaceBetService extends ServiceBase {
   get constraints () {
     return constraints
@@ -47,7 +42,6 @@ export default class DiceGamePlaceBetService extends ServiceBase {
   async run () {
     const { number, rollOver, betAmount, clientSeed, currencyId, demo } = this.args
     let { demoAmount } = this.args
-    console.log(this.args, 'arguments----------------------')
 
     if (demo) {
       if (number < 1 || number > 99) {
@@ -56,15 +50,19 @@ export default class DiceGamePlaceBetService extends ServiceBase {
       }
 
       if (!demoAmount) demoAmount = 3000
-      if (+betAmount > +demoAmount) return this.addError('NotEnoughBalanceErrorType', `not enough balance walletAmount ${demoAmount} betAmount ${betAmount}`)
-      // Roll Dice
-      const gameSettings = (await GameSettingsService.execute({ gameId: DEFAULT_GAME_ID.DICE.toString() }, this.context)).result
+      if (+betAmount > +demoAmount) {
+        return this.addError('NotEnoughBalanceErrorType', `walletAmount ${demoAmount}, betAmount ${betAmount}`)
+      }
 
-      const diceGameResult = await DiceGameGenerateResultService.execute({ serverSeed: Math.random().toString(36).substring(2, 12), clientSeed })
+      const gameSettings = (await GameSettingsService.execute({ gameId: DEFAULT_GAME_ID.DICE.toString() }, this.context)).result
+      const diceGameResult = await DiceGameGenerateResultService.execute({
+        serverSeed: Math.random().toString(36).substring(2, 12),
+        clientSeed
+      })
 
       let winningAmount = 0
       let betResult = BET_RESULT.LOST
-      const probability = rollOver ? (100 - number) / 101 : (number / 101)
+      const probability = rollOver ? (100 - number) / 101 : number / 101
       const odds = calculateOdds(gameSettings, 1 / probability)
 
       if ((rollOver && +diceGameResult.result > number) || (!rollOver && +diceGameResult.result < number)) {
@@ -84,7 +82,7 @@ export default class DiceGamePlaceBetService extends ServiceBase {
         betAmount: betAmount.toString(),
         currencyId,
         winningAmount: winningAmount.toString(),
-        clientSeed: clientSeed,
+        clientSeed,
         result: betResult,
         demo: true,
         demoAmount: balance,
@@ -93,16 +91,9 @@ export default class DiceGamePlaceBetService extends ServiceBase {
     }
 
     const {
-      dbModels: {
-        User: UserModel,
-        Wallet: WalletModel,
-        Currency: CurrencyModel,
-        DiceGameBet: DiceGameBetModel
-      },
+      dbModels: { User: UserModel, Wallet: WalletModel, Currency: CurrencyModel, DiceGameBet: DiceGameBetModel },
       sequelizeTransaction,
-      auth: {
-        id: userId
-      }
+      auth: { id: userId }
     } = this.context
 
     if (number < 1 || number > 99) {
@@ -110,27 +101,19 @@ export default class DiceGamePlaceBetService extends ServiceBase {
       return
     }
 
-    // Fetching user details
     const user = await UserModel.findOne({
       attributes: ['userName'],
-      where: {
-        id: userId
-      },
+      where: { id: userId },
       include: [{
         model: WalletModel,
         lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
         as: 'wallets',
         where: { currencyId },
-        include: [{
-          attributes: ['code'],
-          model: CurrencyModel,
-          as: 'currency'
-        }]
+        include: [{ attributes: ['code'], model: CurrencyModel, as: 'currency' }]
       }],
       transaction: sequelizeTransaction
     })
 
-    // Validations
     if (!user) {
       this.addError('NoWalletFoundErrorType', `no wallet found ${userId}`)
       return
@@ -138,8 +121,8 @@ export default class DiceGamePlaceBetService extends ServiceBase {
 
     const userWallet = user.wallets?.length ? user.wallets[0] : null
 
-    if (userWallet.amount < +betAmount) {
-      this.addError('NotEnoughBalanceErrorType', `not enough balance walletAmount ${userWallet.amount} betAmount ${betAmount}`)
+    if (userWallet.amount < betAmount) {
+      this.addError('NotEnoughBalanceErrorType', `walletAmount ${userWallet.amount}, betAmount ${betAmount}`)
       return
     }
 
@@ -148,8 +131,14 @@ export default class DiceGamePlaceBetService extends ServiceBase {
     const maxBetAmount = gameSettings.maxBet.filter(gameSetting => gameSetting.coinName === userWallet.currency.code)[0]
     const maxBetProfit = gameSettings.maxProfit.filter(gameSetting => gameSetting.coinName === userWallet.currency.code)[0]
 
+    if (!minBetAmount || !maxBetAmount || !maxBetProfit) {
+      this.addError('GameSettingNotFoundErrorType', `Missing bet limits for currency ${userWallet.currency.code}`)
+      return
+    }
+
+
     if (betAmount < +minBetAmount.amount || betAmount > +maxBetAmount.amount) {
-      this.addError('BetAmountIsNotInLimitErrorType', `beAmount ${betAmount}`)
+      this.addError('BetAmountIsNotInLimitErrorType', `betAmount ${betAmount}`)
       return
     }
 
@@ -159,31 +148,30 @@ export default class DiceGamePlaceBetService extends ServiceBase {
       this.addError('ServerSeedNotFoundErrorType')
     }
 
-    // Roll Dice
     const diceGameResult = await DiceGameGenerateResultService.execute({ serverSeed, clientSeed })
 
     let winningAmount = 0
     let betResult = BET_RESULT.LOST
     const probability = rollOver ? (100 - number) / 101 : (number / 101)
+
     if ((rollOver && +diceGameResult.result > number) || (!rollOver && +diceGameResult.result < number)) {
       const odds = calculateOdds(gameSettings, 1 / probability)
       betResult = BET_RESULT.WON
       winningAmount = times(betAmount, odds)
       const profit = minus(winningAmount, betAmount)
-      if (winningAmount >= 5) {
-        // slack kcall kardo
-        await sendSlackNotification(`${user.userName} won the amount $${winningAmount} in the AH dice`)
-      }
+
       if (profit > +maxBetProfit.amount) {
         winningAmount = plus(betAmount, maxBetProfit.amount)
       }
-    }
 
-    // create debit transaction
+      if (winningAmount >= 5) {
+        await sendSlackNotification(`${user.userName} won the amount $${winningAmount} in the AH dice`)
+      }
+    }
 
     try {
       const diceGameBet = await DiceGameBetModel.create({
-        userId: userId,
+        userId,
         gameId: DEFAULT_GAME_ID.DICE,
         number,
         winningNumber: diceGameResult.result,
@@ -196,43 +184,39 @@ export default class DiceGamePlaceBetService extends ServiceBase {
           maxOdd: gameSettings.maxOdd,
           houseEdge: gameSettings.houseEdge
         }),
-        clientSeed: clientSeed,
+        clientSeed,
         serverSeed,
         result: betResult
       }, {
-        include: {
-          model: UserModel,
-          as: 'user'
-        },
+        include: { model: UserModel, as: 'user' },
         transaction: sequelizeTransaction
       })
 
       const isPaymentMethodBonus = false
 
-      // Updating user wallet
       await userWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
 
-      // deduct from nonCashAmount first
-      // if (userWallet.nonCashAmount >= betAmount) {
-      //   isPaymentMethodBonus = true
-      //   userWallet.nonCashAmount = minus(userWallet.nonCashAmount, betAmount)
-      //   WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
-
-      //   if (betResult === BET_RESULT.WON) {
-      //     userWallet.nonCashAmount = plus(userWallet.nonCashAmount, winningAmount)
-      //     const bet = await DiceGameBetService.execute({ betId: diceGameBet.id }, this.context)
-      //     DiceGameEmitter.emitDiceGamePlacedBets(bet.result)
-      //   }
-      // } else {
       userWallet.amount = minus(userWallet.amount, betAmount)
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
+      let liveWinPayload = null;
 
       if (betResult === BET_RESULT.WON) {
         userWallet.amount = plus(userWallet.amount, winningAmount)
+
         const bet = await DiceGameBetService.execute({ betId: diceGameBet.id }, this.context)
         DiceGameEmitter.emitDiceGamePlacedBets(bet.result)
+
+        const liveWinPayload = {
+          game: 'Dice',
+          userName: user.userName,
+          amount: winningAmount.toString(),
+          currency: userWallet.currency.code,
+          createdAt: new Date().toISOString(),
+          userId: userId,
+          currencyId: currencyId
+        }
+        await LiveWinsEmitter.emitLiveWins(liveWinPayload)
       }
-      // }
 
       await userWallet.save({ transaction: sequelizeTransaction })
 
@@ -257,10 +241,10 @@ export default class DiceGamePlaceBetService extends ServiceBase {
       const { serverSeedHash: nextServerSeedHash } = await generateServerSeedHash(userId, DEFAULT_GAME_ID.DICE)
 
       const diceGameSettings = JSON.parse(diceGameBet.currentGameSettings)
-      const probability = diceGameBet.rollOver ? (100 - number) / 101 : number / 101
       const multiplier = calculateOdds(diceGameSettings, 1 / probability)
 
       return { ...diceGameBet.dataValues, nextServerSeedHash, multiplier }
+
     } catch (error) {
       throw new APIError({ name: 'Internal', description: error.message })
     }
