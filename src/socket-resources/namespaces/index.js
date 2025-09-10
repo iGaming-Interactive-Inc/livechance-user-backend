@@ -10,6 +10,7 @@ import bonusNamespace from './bonus.namespace'
 import wageringNamespace from './wagering.namespace'
 import atomicRouletteNamespace from './atomicRoulette.namespace'
 import hostWalletNamespace from './hostWallet.namespace'
+import liveWinNamespace from './liveWin.namespace'
 
 export default function (io) {
   crashGameNamespace(io)
@@ -24,4 +25,5 @@ export default function (io) {
   liveChatNamespace(io)
   atomicRouletteNamespace(io)
   hostWalletNamespace(io)
+  liveWinNamespace(io)
 }
