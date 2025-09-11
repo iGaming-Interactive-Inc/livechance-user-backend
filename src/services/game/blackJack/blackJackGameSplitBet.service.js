@@ -3,12 +3,12 @@ import ajv from '../../../libs/ajv'
 import { minus } from 'number-precision'
 import APIError from '../../../errors/api.error'
 import ServiceBase from '../../../libs/serviceBase'
-import { BLACKJACK_DECK_SIZE, DEFAULT_GAME_ID } from '../../../libs/constants'
+import { BLACKJACK_DECK_SIZE, DEFAULT_GAME_ID, BET_RESULT } from '../../../libs/constants'
 import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import { canSplitBet, getCardPoints, getTotalCards } from '../../../utils/game.utils'
 import BlackJackGameGenerateCardDeckService from './blackJackGameGenerateCardDeck.service'
-
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 const schema = {
   type: 'object',
   properties: {
@@ -180,7 +180,17 @@ export default class BlackJackGameSplitBetService extends ServiceBase {
       }, this.context)
 
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
-
+      if (splitBet.result === BET_RESULT.WON) {
+        const liveWinPayload = {
+          game: 'BlackJack',
+          userName: user.userName,
+          winningAmount: splitBet.winningAmount.toString(),
+          currency: userWallet.currency.code,
+          userId,
+          currencyId: userWallet.currency.id
+        }
+        await LiveWinsEmitter.emitLiveWins(liveWinPayload)
+      }
       const mainBet = await BlackJackGameBetModel.findOne({
         where: { userId, roundId: blackJackGameBet.roundId, parentBetId: null },
         attributes: [

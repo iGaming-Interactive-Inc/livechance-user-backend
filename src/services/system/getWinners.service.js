@@ -78,7 +78,7 @@ export default class GetWinnersService extends ServiceBase {
           actioneeType: USER_TYPES.USER
         },
         limit,
-        attributes: ['id', 'amount', 'status', 'transactionType', 'gameId', 'createdAt', 'currencyId'],
+        attributes: ['id', 'amount', 'status', 'transactionType', 'gameId', 'createdAt'],
         offset: (page - 1) * limit,
         order: [['createdAt', 'DESC']]
       })
