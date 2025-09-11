@@ -335,10 +335,4 @@ systemRoutes.route('/announcement').get(
   responseValidationMiddleware()
 )
 
-systemRoutes.route('/wins').get(
-  contextMiddleware(true),
-  requestValidationMiddleware(),
-  SystemController.getWinners,
-  responseValidationMiddleware()
-)
 export default systemRoutes

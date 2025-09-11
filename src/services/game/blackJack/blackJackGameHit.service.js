@@ -10,7 +10,6 @@ import BlackJackGameGenerateCardDeckService from './blackJackGameGenerateCardDec
 import BlackJackGameEmitter from '../../../socket-resources/emitters/blackJackGame.emitter'
 import BlackJackGetBetsService from './blackJackGetBets.service'
 import sendSlackNotification from '../../betterStack/slackNotifier.service'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 
 const schema = {
   type: 'object',
@@ -181,18 +180,6 @@ export default class BlackJackGameHitService extends ServiceBase {
         if (blackJackGameBet.result === BET_RESULT.WON) {
           const bet = await BlackJackGetBetsService.execute({ betId: blackJackGameBet.id }, this.context)
           BlackJackGameEmitter.emitBlackJackGameBet(bet.result)
-          const liveWinPayload = {
-            game: 'Blackjack',
-            userName: user.userName,
-            amount: winningAmount.toString(),
-            currency: userWallet.currency.code,
-            // transactionId: blackjackGameBet.id,
-            userId: userId,
-            // currencyId: currencyId,
-            createdAt: new Date().toISOString()
-          }
-
-          await LiveWinsEmitter.emitLiveWins(liveWinPayload)
           console.log('notify---------------------------')
           if (winningAmount >= 5) {
             console.log('insideIt--')

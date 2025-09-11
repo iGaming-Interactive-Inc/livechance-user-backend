@@ -7,8 +7,6 @@ import CreateCreditTransactionService from '../common/createCreditTransaction.se
 import CrashGameGetMultiplierByGraphTimeService from './crashGameGetMultiplierByGraphTime.service'
 import { CRASH_GAME_STATE, DEFAULT_GAME_ID, BET_RESULT, TRANSACTION_TYPES } from '../../../libs/constants'
 import sendSlackNotification from '../../betterStack/slackNotifier.service'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
-
 /**
  *
  *
@@ -125,20 +123,6 @@ export default class CrashGamePlayerEscapeService extends ServiceBase {
     await CreateCreditTransactionService.execute({ gameId: DEFAULT_GAME_ID.CRASH, userWallet, betData: crashGameBet, debitTransaction }, this.context)
 
     WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
-    if (crashGameBet.result === BET_RESULT.WON) {
-      const liveWinPayload = {
-        game: 'Crash',
-        userName: user.userName,
-        amount: crashGameBet.winningAmount.toString(),
-        currency: userWallet.currency.code,
-        transactionId: crashGameBet.id,
-        userId,
-        currencyId: userWallet.currency.id,
-        createdAt: new Date().toISOString()
-      }
-
-      await LiveWinsEmitter.emitLiveWins(liveWinPayload)
-    }
     await crashGameBet.save({ transaction: sequelizeTransaction })
 
     return crashGameBet

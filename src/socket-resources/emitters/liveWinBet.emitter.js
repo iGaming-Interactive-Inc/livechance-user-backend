@@ -1,4 +1,3 @@
-
 import Flatted from 'flatted'
 import Logger from '../../libs/logger'
 import socketEmitter from '../../libs/socketEmitter'
@@ -14,8 +13,11 @@ export default class LiveWinsEmitter {
   static async emitLiveWins (payload) {
     try {
       payload = Flatted.parse(Flatted.stringify(payload))
-      const namespace = socketEmitter.of(SOCKET_NAMESPACES.LIVE_WINS)
-      namespace.emit(SOCKET_EMITTERS.LIVE_WINS_VIEW, { data: payload })
+      console.log('===================paylpad**************', payload)
+
+      socketEmitter
+        .of(SOCKET_NAMESPACES.LIVE_WINS)
+        .emit(SOCKET_EMITTERS.LIVE_WINS_VIEW, { data: payload })
     } catch (error) {
       Logger.info('Error In LiveWinsEmitter', {
         message: 'Error emitting live win event',

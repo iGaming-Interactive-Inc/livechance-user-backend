@@ -3,7 +3,7 @@
  */
 
 import { VegasSoftwareController } from '../src/rest-resources/controllers/vegasSoftware.controller.js'
-// import { findVegasErrorTypeByCode } from '../src/libs/vegasSoftwareErrorTypes.js'
+import { findVegasErrorTypeByCode } from '../src/libs/vegasSoftwareErrorTypes.js'
 
 // Mock response object
 const mockRes = {

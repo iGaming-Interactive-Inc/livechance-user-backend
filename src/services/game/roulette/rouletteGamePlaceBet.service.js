@@ -15,7 +15,6 @@ import RouletteGameBetsService from './roulleteGameGetBets.service'
 import { ROULETTE_BETS, ROULETTE_BET_TYPES, ROULETTE_PAYOUTS } from '../../../utils/roulette.utils'
 import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
 import sendSlackNotification from '../../betterStack/slackNotifier.service'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 
 /**
  *
@@ -191,17 +190,6 @@ export default class RouletteGamePlaceBetService extends ServiceBase {
         userWallet.amount = plus(userWallet.amount, winningAmount)
         const bet = await RouletteGameBetsService.execute({ betId: rouletteGameBet.id }, this.context)
         RouletteGameEmitter.emitRouletteGamePlacedBets(bet.result)
-
-        const liveWinPayload = {
-          game: 'Roulette',
-          userName: user.userName,
-          amount: winningAmount.toString(),
-          currency: userWallet.currency.code,
-          createdAt: new Date().toISOString(),
-          userId: userId,
-          currencyId: currencyId
-        }
-        await LiveWinsEmitter.emitLiveWins(liveWinPayload)
       }
       // }
       await userWallet.save({ transaction: sequelizeTransaction })

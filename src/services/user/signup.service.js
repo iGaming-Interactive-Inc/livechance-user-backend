@@ -147,7 +147,7 @@ export default class SignupService extends ServiceBase {
 
       const walletPromises = currencies.flatMap((currency) => {
         console.log('✌️currency --->', currency.dataValues)
-        return WalletModel.create({
+          return WalletModel.create({
           ownerId: newUser.id,
           ownerType: USER_TYPES.USER,
           amount: '0',
