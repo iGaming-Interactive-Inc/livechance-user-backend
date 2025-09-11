@@ -8,7 +8,7 @@ import { ROULETTE_BET_TYPES } from '../../../utils/atomicRoulette.utils'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
 import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
-
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 const constraints = ajv.compile({
   type: 'object',
   properties: {
@@ -143,7 +143,18 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
 
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
       await HandleBonusWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
-
+      if (atomicRouletteGameBet.result === BET_RESULT.WON) {
+        const liveWinPayload = {
+          game: 'AtomicRoulette',
+          userName: user.userName,
+          winningAmount: atomicRouletteGameBet.winningAmount.toString(),
+          currency: userWallet.currency.code,
+          // createdAt: new Date().toISOString(),
+          userId: userId,
+          currencyId: currencyId
+        }
+        await LiveWinsEmitter.emitLiveWins(liveWinPayload)
+      }
       return atomicRouletteGameBet
     } catch (error) {
       throw new APIError({ name: 'Internal', description: error.message })

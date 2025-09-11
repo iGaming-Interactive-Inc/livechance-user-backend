@@ -7,7 +7,7 @@ import HostWalletEmitter from '../../../socket-resources/emitters/hostWallet.emi
 import { ROULETTE_BET_TYPES } from '../../../utils/atomicRoulette.utils'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
-
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 const constraints = ajv.compile({
   type: 'object',
   properties: {
@@ -124,7 +124,17 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
       }, this.context)
 
       HostWalletEmitter.emitHostWalletBalance(hostWallet?.toJSON(), hostWallet.ownerId)
-
+      if (atomicRouletteGameBet.result === BET_RESULT.WON) {
+        const liveWinPayload = {
+          game: 'AtomicRoulette',
+          userName: host.userName,
+          winningAmount: atomicRouletteGameBet.winningAmount.toString(),
+          currency: hostWallet.currency.code,
+          userId: hostId,
+          currencyId
+        }
+        await LiveWinsEmitter.emitLiveWins(liveWinPayload)
+      }
       return atomicRouletteGameBet
     } catch (error) {
       throw new APIError({ name: 'Internal', description: error.message })

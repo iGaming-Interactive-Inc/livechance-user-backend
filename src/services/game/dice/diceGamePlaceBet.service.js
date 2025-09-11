@@ -197,7 +197,7 @@ export default class DiceGamePlaceBetService extends ServiceBase {
 
       userWallet.amount = minus(userWallet.amount, betAmount)
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
-      const liveWinPayload = null
+      // const liveWinPayload = null
 
       if (betResult === BET_RESULT.WON) {
         userWallet.amount = plus(userWallet.amount, winningAmount)

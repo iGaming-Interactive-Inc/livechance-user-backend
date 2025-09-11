@@ -2,6 +2,7 @@ import _ from 'lodash'
 import BaseError from '../errors/base.error'
 import * as errorTypes from '../libs/errorTypes'
 import { extractErrorAttributes } from '../utils/error.utils'
+import * as VegasSoftwareErrorTypes from '../libs/vegasSoftwareErrorTypes'
 
 export const sendResponse = ({ req, res, next }, { successful, result, serviceErrors, defaultError }) => {
   if (successful && !_.isEmpty(result)) {

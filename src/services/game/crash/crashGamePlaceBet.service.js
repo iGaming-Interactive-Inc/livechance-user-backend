@@ -6,6 +6,8 @@ import { CRASH_GAME_STATE, DEFAULT_GAME_ID } from '../../../libs/constants'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
 import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+
 /**
  *
  *
@@ -148,7 +150,20 @@ export default class CrashGamePlaceBetService extends ServiceBase {
       }, this.context)
 
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
+      if (crashGameBet.result === 'WON') {
+        const liveWinPayload = {
+          game: 'Crash',
+          userName: user.userName,
+          amount: crashGameBet.betAmount.toString(),
+          currency: userWallet.currency.code,
+          transactionId: crashGameBet.id,
+          userId,
+          currencyId,
+          createdAt: new Date().toISOString()
+        }
 
+        await LiveWinsEmitter.emitLiveWins(liveWinPayload)
+      }
       return crashGameBet
     } catch (error) {
       throw new APIError({ name: 'Internal', description: error.message })

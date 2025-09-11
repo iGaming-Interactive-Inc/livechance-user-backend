@@ -354,3 +354,9 @@ export const ATOMIC_ROULETTE_BET_TYPES = {
 export const ATOMIC_ROULETTE_GAME = {
   CLIENT_SEED: '0000000000000000004d6ec16dafe9d8370958664c1dc422f45289fq2264c59526000000121'
 }
+
+export const DATE_OPTION = {
+  DAY: 'day',
+  WEEK: 'week',
+  MONTH: 'month'
+}

@@ -5,6 +5,7 @@ import config from '../../configs/app.config'
 import { plus } from 'number-precision'
 import { getMode } from '../../utils/game.utils'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
 
 const schema = {
   type: 'object',
@@ -211,7 +212,16 @@ export default class VegasCreditCallbackService extends ServiceBase {
         response.gold_coins = newBalance.toString()
       }
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
-
+      if (creditAmount > 0) {
+        const liveWinPayload = {
+          game: game.name,
+          userName: user.userName,
+          amount: creditAmount,
+          currency: currency,
+          createdAt: new Date().toISOString()
+        }
+        LiveWinsEmitter.emitLiveWins(liveWinPayload)
+      }
       console.log('Credit transaction successful for user:', user.id)
       console.log('Amount credited:', creditAmount, 'New balance:', newBalance)
       console.log('---------======================= VegasCreditCallbackService ---- END =======================---------')
