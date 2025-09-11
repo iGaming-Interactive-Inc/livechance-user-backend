@@ -21,7 +21,7 @@ export default class GetHostDetailsService extends ServiceBase {
           as: 'hostWallets',
           include: [
             {
-              model: CurrencyModel, 
+              model: CurrencyModel,
               required: false,
               as: 'currency'
             }

@@ -101,7 +101,7 @@ export default class SignupService extends ServiceBase {
     }
 
     // Getting our Password hashed before saving
-   userObj.encryptedPassword = await bcrypt.hash(this.args.password, SALT_ROUNDS)
+    userObj.encryptedPassword = await bcrypt.hash(this.args.password, SALT_ROUNDS)
 
     try {
       // Referral code check
@@ -134,7 +134,7 @@ export default class SignupService extends ServiceBase {
         }
       }
 
-       // Create user first
+      // Create user first
       const newUser = await UserModel.create(userObj, {
         attributes: { exclude: ['encryptedPassword'] },
         transaction: sequelizeTransaction
@@ -142,23 +142,23 @@ export default class SignupService extends ServiceBase {
 
       // Create wallets AFTER user creation (same as CreateUserService)
       const currencies = await CurrencyModel.findAll({ transaction: sequelizeTransaction })
-      console.log('✌️currencies --->', currencies);
-      console.log('✌️newUser --->', newUser);
+      console.log('✌️currencies --->', currencies)
+      console.log('✌️newUser --->', newUser)
 
       const walletPromises = currencies.flatMap((currency) => {
-          console.log('✌️currency --->', currency.dataValues);
-          return WalletModel.create({
-            ownerId: newUser.id,
-            ownerType: USER_TYPES.USER,
-            amount: '0',
-            currencyId: currency.dataValues?.id,
-            primary: currency.dataValues?.primary
-          }, { transaction: sequelizeTransaction })
+        console.log('✌️currency --->', currency.dataValues)
+        return WalletModel.create({
+          ownerId: newUser.id,
+          ownerType: USER_TYPES.USER,
+          amount: '0',
+          currencyId: currency.dataValues?.id,
+          primary: currency.dataValues?.primary
+        }, { transaction: sequelizeTransaction })
       })
 
       await Promise.all(walletPromises)
 
-       // Create verification token
+      // Create verification token
       const token = uuid()
       await UserTokenModel.create({
         userId: newUser.id,
@@ -168,144 +168,143 @@ export default class SignupService extends ServiceBase {
       }, { transaction: sequelizeTransaction })
 
       return { message: 'User Registered', newUser: newUser.toJSON() }
-
     } catch (e) {
       console.log('Signup error:', e)
       return this.addError('SomethingWentWrongErrorType', 'Signup process failed')
     }
   }
 }
-    // console.log('✌️Currency --->', Currency);
-    // const currencies = await CurrencyModel.findAll({
-    //   transaction: sequelizeTransaction
-    // })
+// console.log('✌️Currency --->', Currency);
+// const currencies = await CurrencyModel.findAll({
+//   transaction: sequelizeTransaction
+// })
 
-    // const wallets = currencies.flatMap((currency) => {
-    //   if (!currency.isFiat) {
-    //     return currency.network.map((network) => {
-    //       return {
-    //         amount: '0',
-    //         currencyId: currency.id,
-    //         primary: !!currency.primary,
-    //         network: network
-    //       }
-    //     })
-    //   } else {
-    //     return {
-    //       amount: '0',
-    //       currencyId: currency.id,
-    //       primary: !!currency.primary
-    //     }
-    //   }
-    // })
-    // console.log('✌️wallets --->', wallets);
+// const wallets = currencies.flatMap((currency) => {
+//   if (!currency.isFiat) {
+//     return currency.network.map((network) => {
+//       return {
+//         amount: '0',
+//         currencyId: currency.id,
+//         primary: !!currency.primary,
+//         network: network
+//       }
+//     })
+//   } else {
+//     return {
+//       amount: '0',
+//       currencyId: currency.id,
+//       primary: !!currency.primary
+//     }
+//   }
+// })
+// console.log('✌️wallets --->', wallets);
 
-    // userObj.wallets = wallets
+// userObj.wallets = wallets
 
-    // const currencies = await CurrencyModel.findAll({ transaction: sequelizeTransaction })
+// const currencies = await CurrencyModel.findAll({ transaction: sequelizeTransaction })
 
-    //     const promises = currencies.map((currency) => {
-    //       return WalletModel.create({
-    //         ownerId: newUser.dataValues.id,
-    //         ownerType: USER_TYPES.USER,
-    //         amount: '0',
-    //         currencyId: currency.id,
-    //         primary: currency.primary
-    //       }, { transaction: sequelizeTransaction })
-    //     })
+//     const promises = currencies.map((currency) => {
+//       return WalletModel.create({
+//         ownerId: newUser.dataValues.id,
+//         ownerType: USER_TYPES.USER,
+//         amount: '0',
+//         currencyId: currency.id,
+//         primary: currency.primary
+//       }, { transaction: sequelizeTransaction })
+//     })
 
-    //     await Promise.all(promises)
+//     await Promise.all(promises)
 
-    // const token = uuid()
-    // userObj.UserTokens = [
-    //   {
-    //     token: token,
-    //     tokenType: 'email',
-    //     actioneeType: USER_TYPES.USER
-    //   }
-    // ]
+// const token = uuid()
+// userObj.UserTokens = [
+//   {
+//     token: token,
+//     tokenType: 'email',
+//     actioneeType: USER_TYPES.USER
+//   }
+// ]
 
-    // try {
-    //   if (userObj.referrerCode) {
-    //     const referrerUser = await UserModel.findOne({
-    //       where: { referralCode: userObj.referrerCode },
-    //       paranoid: false,
-    //       transaction: sequelizeTransaction
-    //     })
+// try {
+//   if (userObj.referrerCode) {
+//     const referrerUser = await UserModel.findOne({
+//       where: { referralCode: userObj.referrerCode },
+//       paranoid: false,
+//       transaction: sequelizeTransaction
+//     })
 
-    //     if (!referrerUser) {
-    //       return this.addError(
-    //         'InvalidReferralCodeErrorType',
-    //         `User of this referralCode: ${userObj.referrerCode} not found`
-    //       )
-    //     }
-    //   }
+//     if (!referrerUser) {
+//       return this.addError(
+//         'InvalidReferralCodeErrorType',
+//         `User of this referralCode: ${userObj.referrerCode} not found`
+//       )
+//     }
+//   }
 
-      // if (userObj.affiliatedBy) {
-      //   const affiliate = await AffiliateModel.findOne({
-      //     where: {
-      //       code: userObj.affiliatedBy,
-      //       status: AFFILIATE_STATUS.ACTIVE
-      //     },
-      //     paranoid: false,
-      //     transaction: sequelizeTransaction
-      //   })
+// if (userObj.affiliatedBy) {
+//   const affiliate = await AffiliateModel.findOne({
+//     where: {
+//       code: userObj.affiliatedBy,
+//       status: AFFILIATE_STATUS.ACTIVE
+//     },
+//     paranoid: false,
+//     transaction: sequelizeTransaction
+//   })
 
-      //   if (!affiliate) {
-      //     return this.addError(
-      //       'InvalidAffiliateCodeErrorType',
-      //       `affiliateCode: ${userObj.affiliatedBy} not found`
-      //     )
-      //   }
-      // }
+//   if (!affiliate) {
+//     return this.addError(
+//       'InvalidAffiliateCodeErrorType',
+//       `affiliateCode: ${userObj.affiliatedBy} not found`
+//     )
+//   }
+// }
 
-      // await UserModel.create(userObj, {
-      //   attributes: { exclude: ['encryptedPassword'] },
-      //   include: [
-      //     {
-      //       model: WalletModel,
-      //       as: 'wallets'
-      //     },
-      //     {
-      //       model: UserTokenModel
-      //     }
-      //   ],
-      //   transaction: sequelizeTransaction
-      // })
+// await UserModel.create(userObj, {
+//   attributes: { exclude: ['encryptedPassword'] },
+//   include: [
+//     {
+//       model: WalletModel,
+//       as: 'wallets'
+//     },
+//     {
+//       model: UserTokenModel
+//     }
+//   ],
+//   transaction: sequelizeTransaction
+// })
 
-      // const { id, email, userName } = newUser
+// const { id, email, userName } = newUser
 
-      // // Welcome aboard email
-      // const crmTemplate = await CrmTemplateModel.findOne({
-      //   where: { category: EMAIL_TEMPLATE_CATEGORY.WELCOME_AND_VERIFY_EMAIL },
-      //   transaction: sequelizeTransaction
-      // })
+// // Welcome aboard email
+// const crmTemplate = await CrmTemplateModel.findOne({
+//   where: { category: EMAIL_TEMPLATE_CATEGORY.WELCOME_AND_VERIFY_EMAIL },
+//   transaction: sequelizeTransaction
+// })
 
-      // if (!crmTemplate) {
-      //   this.addError('SomethingWentWrongErrorType', 'Email template not found.')
-      //   return
-      // }
-      // // const jwtToken = await jwt.sign(
-      // //   { id: newUser.id, email: newUser.email },
-      // //   config.get('jwt.loginTokenSecret'),
-      // //   { expiresIn: config.get('jwt.loginTokenExpiry') }
-      // // )
-      // const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${id}/${token}`
-      // const emailData = {
-      //   email,
-      //   verifyEmailUrl,
-      //   appName: config.get('app.appName'),
-      //   name: userName || 'User'
-      // }
+// if (!crmTemplate) {
+//   this.addError('SomethingWentWrongErrorType', 'Email template not found.')
+//   return
+// }
+// // const jwtToken = await jwt.sign(
+// //   { id: newUser.id, email: newUser.email },
+// //   config.get('jwt.loginTokenSecret'),
+// //   { expiresIn: config.get('jwt.loginTokenExpiry') }
+// // )
+// const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${id}/${token}`
+// const emailData = {
+//   email,
+//   verifyEmailUrl,
+//   appName: config.get('app.appName'),
+//   name: userName || 'User'
+// }
 
-      // await axios.post(`${config.get('game_engine_url')}/api/v1/mail/send-mail`, {
-      //   email,
-      //   crmId: crmTemplate.id,
-      //   emailDynamicData: emailData
-      // })
+// await axios.post(`${config.get('game_engine_url')}/api/v1/mail/send-mail`, {
+//   email,
+//   crmId: crmTemplate.id,
+//   emailDynamicData: emailData
+// })
 
-      // const primaryWallet = newUser.wallets.find(wallets => wallets.primary)
-      // await DistributeRegistrationBonusService.execute({ userId: newUser.id, userWalletId: primaryWallet.dataValues.id }, this.context)
+// const primaryWallet = newUser.wallets.find(wallets => wallets.primary)
+// await DistributeRegistrationBonusService.execute({ userId: newUser.id, userWalletId: primaryWallet.dataValues.id }, this.context)
 //       return {
 //         message: 'User Registered'
 //       }

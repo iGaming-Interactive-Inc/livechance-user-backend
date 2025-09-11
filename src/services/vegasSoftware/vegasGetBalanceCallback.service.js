@@ -26,22 +26,21 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
     console.log('---------======================== VegasGetBalanceCallbackService ---- START =======================---------')
 
     const {
-      dbModels: { 
-        User: UserModel, 
-        Wallet: WalletModel, 
+      dbModels: {
+        User: UserModel,
+        Wallet: WalletModel,
         Currency: CurrencyModel
       },
       sequelizeTransaction
     } = this.context
 
-    const { 
-      account_id, 
-      session_id, 
-      hash_key 
+    const {
+      account_id,
+      session_id,
+      hash_key
     } = this.args
-    console.log('this.args', this.args )
+    console.log('this.args', this.args)
     try {
-     
       // Decode JWT token to get user information
       let decodedToken
       try {
@@ -63,7 +62,7 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
 
       // Find user and validate
       const user = await UserModel.findOne({
-        where: { 
+        where: {
           id: userId,
           active: true
         },
@@ -101,7 +100,7 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
         account_id: user.id.toString(),
         session_id: session_id,
         cash: userWallet.amount.toString(),
-        currency: "USD",
+        currency: 'USD',
         mode: getMode(currency)
       }
 
@@ -110,10 +109,9 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
       console.log('---------======================= VegasGetBalanceCallbackService ---- END =======================---------')
 
       return response
-
     } catch (error) {
       console.error('Error in VegasGetBalanceCallbackService:', error)
-      
+
       if (error.name === 'JsonWebTokenError') {
         this.addError('VegasInvalidSession', 'Invalid session token')
       } else if (error.name === 'TokenExpiredError') {

@@ -79,7 +79,7 @@ export default class GetAllBetsService extends ServiceBase {
     // AtomicRoulette bets
     const dbQuery = {
       where: {
-        result: BET_RESULT.WON,
+        result: BET_RESULT.WON
         // actioneeType: USER_TYPES.USER
 
       },
@@ -98,7 +98,7 @@ export default class GetAllBetsService extends ServiceBase {
     })
     const AtomicRouletteBets = AtomicRouletteBetsDetails.map((bet) => ({
       ...bet.get(),
-      userId: bet.userId,
+      userId: bet.userId
       // actioneeId: undefined
     }))
 

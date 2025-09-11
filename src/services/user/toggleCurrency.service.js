@@ -37,14 +37,13 @@ export default class ToggleCurrencyService extends ServiceBase {
       }
     )
 
-
     // Then set the selected wallet as primary
     // This is the walletId that the user wants to switch to
-    const { walletId  } = this.args
+    const { walletId } = this.args
     // Step 2: Set the selected wallet to primary = true
     const [updatedCount] = await WalletModel.update(
-      { 
-        primary: true 
+      {
+        primary: true
       },
       {
         where: { ownerId: userId, currencyId: walletId },

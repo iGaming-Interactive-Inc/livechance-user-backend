@@ -66,7 +66,6 @@ export default class VegasCreditCallbackService extends ServiceBase {
     } = this.args
 
     try {
-     
       // Decode JWT token to get user information
       let decodedToken
       try {
@@ -147,10 +146,10 @@ export default class VegasCreditCallbackService extends ServiceBase {
           session_id: session_id,
           cash: userWallet.amount.toString(),
           transaction_id: existingTransaction.id.toString(),
-          currency: "USD",
+          currency: 'USD',
           mode: getMode(currency),
-          sweep_coins: currency === "SC" ? userWallet.amount.toString() : null,
-          gold_coins: currency === "GC" ? userWallet.amount.toString() : null,
+          sweep_coins: currency === 'SC' ? userWallet.amount.toString() : null,
+          gold_coins: currency === 'GC' ? userWallet.amount.toString() : null,
           amount_credited: [{
             type: getMode(currency),
             value: creditAmount.toString(),
@@ -197,7 +196,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
         session_id: session_id,
         cash: newBalance.toString(),
         transaction_id: transaction.id.toString(),
-        currency: "USD",
+        currency: 'USD',
         mode: getMode(currency),
         amount_credited: [{
           type: getMode(currency),
@@ -205,10 +204,10 @@ export default class VegasCreditCallbackService extends ServiceBase {
           balance_id: userWallet.id.toString()
         }]
       }
-      if (currency === "SC") {
+      if (currency === 'SC') {
         response.sweep_coins = newBalance.toString()
       }
-      if (currency === "GC") {
+      if (currency === 'GC') {
         response.gold_coins = newBalance.toString()
       }
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
@@ -218,7 +217,6 @@ export default class VegasCreditCallbackService extends ServiceBase {
       console.log('---------======================= VegasCreditCallbackService ---- END =======================---------')
 
       return response
-
     } catch (error) {
       console.error('Error in VegasCreditCallbackService:', error)
 

@@ -24,6 +24,7 @@ import GetRecentPlayedGameService from '../../services/system/getAllRecentPlayed
 import GetAllProvidersService from '../../services/system/getAllProviders.service'
 import GetListOfHostService from '../../services/system/getListOfHost.service'
 import GetAnnouncementService from '../../services/system/getAnnouncement.service'
+import GetWinnersService from '../../services/system/getWinners.service'
 // GetRecentPlayedGameService
 
 /**
@@ -472,6 +473,28 @@ export default class SystemController {
       const { result, successful, errors } = await GetAnnouncementService.execute(req.query, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
+      next(error)
+    }
+  }
+
+  /**
+* Controller method to get Winners list
+* @static
+* @param {object} req - object contains all the request params sent from the client
+* @param {object} res - object contains all the response params sent to the client
+* @param {function} next - function to execute next middleware
+* @memberof SystemController
+*/
+  static async getWinners (req, res, next) {
+    try {
+      const { result, successful, errors } = await GetWinnersService.execute(req.query, req.context)
+      console.log('req.queryreq.queryreq.queryreq.queryreq.query', req.query)
+      console.log('req.queryreq.queryreq.queryreq.queryreq.query22222222222222', req.context)
+
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      console.log(error, '===================')
+
       next(error)
     }
   }

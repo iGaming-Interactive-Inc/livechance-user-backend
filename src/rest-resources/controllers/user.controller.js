@@ -568,7 +568,7 @@ export default class UserController {
     }
   }
 
-  static async joinAStream (req,res,next) {
+  static async joinAStream (req, res, next) {
     try {
       const { result, successful, errors } = await JoinAStreamService.execute(req.body, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
@@ -577,4 +577,3 @@ export default class UserController {
     }
   }
 }
-

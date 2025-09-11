@@ -74,7 +74,6 @@ export const crashGameResult = (seed, salt, settings) => {
   return Math.max(settings.minOdd, Math.min(settings.maxOdd, result / 100))
 }
 
-
 export const atomicRouletteResult = (seed, salt) => {
   const nBits = 32 // number of most significant bits to use
 
@@ -95,9 +94,8 @@ export const atomicRouletteResult = (seed, salt) => {
   return result
 }
 
-
 export const getMode = (currency) => {
-  if (currency === "SC") return "sweepcoins"
-  if (currency === "GC") return "goldcoins"
-  return "real"
+  if (currency === 'SC') return 'sweepcoins'
+  if (currency === 'GC') return 'goldcoins'
+  return 'real'
 }

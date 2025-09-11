@@ -56,7 +56,7 @@ export default (sequelize, DataTypes) => {
     scCoin: {
       type: DataTypes.JSONB,
       allowNull: true,
-       defaultValue: {
+      defaultValue: {
         psc: 0,
         bsc: 0,
         wsc: 0

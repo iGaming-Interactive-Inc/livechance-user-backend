@@ -65,7 +65,7 @@ export const TRANSACTION_TYPES = {
   TIP_DEBIT: 'tip_debit',
   USER_BET_ON_HOST_BOARD: 'user_bet_on_host_board',
   DEPOSIT_MONEY_TO_WALLET: 'deposit_money_to_wallet',
-  ENTRY_FEE: 'entry_fee',
+  ENTRY_FEE: 'entry_fee'
 }
 
 export const VENDORS = {
@@ -353,4 +353,10 @@ export const ATOMIC_ROULETTE_BET_TYPES = {
 
 export const ATOMIC_ROULETTE_GAME = {
   CLIENT_SEED: '0000000000000000004d6ec16dafe9d8370958664c1dc422f45289fq2264c59526000000121'
+}
+
+export const DATE_OPTION = {
+  DAY: 'day',
+  WEEK: 'week',
+  MONTH: 'month'
 }

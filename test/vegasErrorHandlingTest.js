@@ -3,7 +3,7 @@
  */
 
 import { VegasSoftwareController } from '../src/rest-resources/controllers/vegasSoftware.controller.js'
-import { findVegasErrorTypeByCode } from '../src/libs/vegasSoftwareErrorTypes.js'
+// import { findVegasErrorTypeByCode } from '../src/libs/vegasSoftwareErrorTypes.js'
 
 // Mock response object
 const mockRes = {
@@ -20,7 +20,7 @@ console.log('Testing error mapping...')
 
 const testErrorTypes = [
   'VegasInvalidHash',
-  'VegasInvalidSession', 
+  'VegasInvalidSession',
   'VegasInvalidAccount',
   'VegasGameNotFound',
   'VegasInsufficientBalance',
@@ -42,8 +42,8 @@ const mockServiceResult = {
   successful: false,
   result: null,
   errors: {
-    'VegasRefundCallbackService': {
-      'VegasInvalidHash': 'Vegas Invalid Hash Hash validation failed'
+    VegasRefundCallbackService: {
+      VegasInvalidHash: 'Vegas Invalid Hash Hash validation failed'
     }
   }
 }
@@ -57,8 +57,8 @@ const mockServiceResult2 = {
   successful: false,
   result: null,
   errors: {
-    'VegasDebitCallbackService': {
-      'VegasInsufficientBalance': 'Vegas Insufficient Balance Insufficient balance'
+    VegasDebitCallbackService: {
+      VegasInsufficientBalance: 'Vegas Insufficient Balance Insufficient balance'
     }
   }
 }
@@ -72,8 +72,8 @@ const mockServiceResult3 = {
   successful: false,
   result: null,
   errors: {
-    'VegasDebitCallbackService': {
-      'VegasUnknownTransaction': 'Vegas Unknown Transaction Transaction already exists'
+    VegasDebitCallbackService: {
+      VegasUnknownTransaction: 'Vegas Unknown Transaction Transaction already exists'
     }
   }
 }
@@ -87,8 +87,8 @@ const mockServiceResult4 = {
   successful: false,
   result: null,
   errors: {
-    'VegasRefundCallbackService': {
-      'VegasAlreadyRefunded': 'Vegas Already Refunded Refund transaction already exists'
+    VegasRefundCallbackService: {
+      VegasAlreadyRefunded: 'Vegas Already Refunded Refund transaction already exists'
     }
   }
 }

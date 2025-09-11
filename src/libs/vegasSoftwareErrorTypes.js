@@ -3,7 +3,7 @@ import { StatusCodes } from 'http-status-codes'
 /**
  * Vegas Software Error Types
  * Based on Vegas Software API documentation v13.2-13.3
- * 
+ *
  * Error Response Format:
  * {
  *   error: true,
@@ -319,6 +319,6 @@ export const findVegasErrorTypeByCode = (code) => {
     VegasUserNotFoundErrorType,
     VegasWalletNotFoundErrorType
   ]
-  
+
   return allErrorTypes.find(errorType => errorType.errorCode === code) || VegasGenericErrorType
 }

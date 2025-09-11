@@ -55,11 +55,11 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
     // sanitize: drop password & add isPrivate
     const sanitizedData = liveStreamDetails.map(item => {
       const raw = item.get({ plain: true }) // safer than toJSON
-      
+
       // remove password but add isPrivate
       const isPrivate = Boolean(raw.password && raw.password.trim() !== '')
       delete raw.password
-      
+
       return {
         ...raw,
         isPrivate

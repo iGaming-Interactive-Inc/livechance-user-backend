@@ -22,58 +22,58 @@ export default class VegasSoftwareController {
   static mapErrorTypeToVegasCode (errorType) {
     const errorTypeMap = {
       // Hash validation errors
-      'VegasInvalidHash': 5011,
+      VegasInvalidHash: 5011,
 
       // Session and authentication errors
-      'VegasInvalidSession': 5000,
-      'VegasInvalidAPIKey': 1000,
-      'VegasOperatorDisabled': 1001,
-      'VegasSiteDisabled': 1002,
-      'VegasTokenValidateError': 1003,
+      VegasInvalidSession: 5000,
+      VegasInvalidAPIKey: 1000,
+      VegasOperatorDisabled: 1001,
+      VegasSiteDisabled: 1002,
+      VegasTokenValidateError: 1003,
 
       // Account errors
-      'VegasInvalidAccount': 6011,
-      'VegasInvalidAccountID': 5005,
-      'VegasUserNotFound': 5005,
-      'VegasWalletNotFound': 6011,
+      VegasInvalidAccount: 6011,
+      VegasInvalidAccountID: 5005,
+      VegasUserNotFound: 5005,
+      VegasWalletNotFound: 6011,
 
       // Game errors
-      'VegasGameNotFound': 1004,
-      'VegasGameLaunchError': 1005,
-      'VegasTechnicalError': 1006,
+      VegasGameNotFound: 1004,
+      VegasGameLaunchError: 1005,
+      VegasTechnicalError: 1006,
 
       // Transaction errors
-      'VegasUnknownTransaction': 6006,
-      'VegasAlreadyRefunded': 6007,
-      'VegasUnknownProvider': 6008,
-      'VegasInvalidProvider': 6009,
-      'VegasUnknownProviderMethod': 6010,
+      VegasUnknownTransaction: 6006,
+      VegasAlreadyRefunded: 6007,
+      VegasUnknownProvider: 6008,
+      VegasInvalidProvider: 6009,
+      VegasUnknownProviderMethod: 6010,
 
       // Balance errors
-      'VegasInsufficientBalance': 6001,
+      VegasInsufficientBalance: 6001,
 
       // Bonus errors
-      'VegasBonusNotFound': 6012,
-      'VegasBonusEngineDisabledSite': 6031,
+      VegasBonusNotFound: 6012,
+      VegasBonusEngineDisabledSite: 6031,
 
       // Configuration errors
-      'VegasApikeySiteIDMismatch': 6031,
-      'VegasIdentityNotFound': 6032,
-      'VegasInvalidPromospinId': 6040,
-      'VegasInvalidPlayerId': 6042,
+      VegasApikeySiteIDMismatch: 6031,
+      VegasIdentityNotFound: 6032,
+      VegasInvalidPromospinId: 6040,
+      VegasInvalidPlayerId: 6042,
 
       // Legacy error type mappings (for backward compatibility)
-      'InvalidHashError': 5011,
-      'InvalidSessionError': 5000,
-      'AccountMismatchError': 6011,
-      'UserNotFoundError': 5005,
-      'WalletNotFoundError': 6011,
-      'GameNotFoundError': 1004,
-      'InsufficientBalanceError': 6001,
-      'AlreadyRefundedError': 6007,
-      'OriginalTransactionNotFoundError': 6006,
-      'SessionExpiredError': 5000,
-      'InternalError': 1006
+      InvalidHashError: 5011,
+      InvalidSessionError: 5000,
+      AccountMismatchError: 6011,
+      UserNotFoundError: 5005,
+      WalletNotFoundError: 6011,
+      GameNotFoundError: 1004,
+      InsufficientBalanceError: 6001,
+      AlreadyRefundedError: 6007,
+      OriginalTransactionNotFoundError: 6006,
+      SessionExpiredError: 5000,
+      InternalError: 1006
     }
 
     return errorTypeMap[errorType] || 5000

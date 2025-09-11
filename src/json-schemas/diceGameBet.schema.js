@@ -20,7 +20,7 @@ const diceGameBet = {
     createdAt: { type: 'string', format: 'date-time' },
     updatedAt: { type: 'string', format: 'date-time' },
     user: { $ref: '/user.json' },
-    demo: { type: 'boolean' },
+    demo: { type: 'boolean' }
   }
 }
 

@@ -117,9 +117,9 @@ export default class VegasGameLaunchService extends ServiceBase {
 
       // Generate JWT token for session management
       token = await jwt.sign(
-        { 
-          userId: user.id, 
-          gameCode, 
+        {
+          userId: user.id,
+          gameCode,
           currency,
           timestamp: Date.now()
         },
@@ -194,7 +194,7 @@ export default class VegasGameLaunchService extends ServiceBase {
     } = params
 
     const baseUrl = config.get('vegasSoftware.gameLaunchBaseUrl')
-    
+
     // Build query parameters
     const queryParams = new URLSearchParams({
       game_config_id: gameConfigId,

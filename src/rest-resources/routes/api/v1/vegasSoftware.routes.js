@@ -46,7 +46,7 @@ const debitSchemas = {
       game_provider: { type: 'string' },
       amount_type: { type: 'string' },
       context: { type: 'object' },
-      hash_key: { type: 'string' },
+      hash_key: { type: 'string' }
     },
     required: ['session_id', 'hash_key', 'account_id', 'value', 'game_round_id', 'game_transaction_id']
   }
@@ -67,12 +67,11 @@ const creditSchemas = {
       game_provider: { type: 'string' },
       context: { type: 'object' },
       hash_key: { type: 'string' },
-      round_end: { type: 'boolean' },
+      round_end: { type: 'boolean' }
     },
     required: ['session_id', 'hash_key', 'account_id', 'value', 'game_round_id', 'game_transaction_id']
   }
 }
-
 
 const refundSchemas = {
   bodySchema: {
@@ -89,22 +88,17 @@ const refundSchemas = {
       note: { type: 'string' },
       game_provider: { type: 'string' },
       already_closed_round: { type: 'boolean' },
-      hash_key: { type: 'string' },
+      hash_key: { type: 'string' }
     },
     required: ['session_id', 'hash_key', 'account_id', 'value', 'game_round_id', 'game_transaction_id']
   }
 }
 
-
-
-
-
-
 /**
  * Vegas Software Wallet Integration Routes
- * 
+ *
  * These routes handle all wallet callback requests and game launch requests
- * from Vegas Software game aggregator. All wallet requests must include 
+ * from Vegas Software game aggregator. All wallet requests must include
  * proper hash validation for security.
  */
 

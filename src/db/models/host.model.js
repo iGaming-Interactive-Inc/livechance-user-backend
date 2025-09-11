@@ -1,4 +1,4 @@
-  'use strict'
+'use strict'
 import { USER_TYPES } from '../../libs/constants'
 
 export default (sequelize, DataTypes) => {
@@ -88,36 +88,36 @@ export default (sequelize, DataTypes) => {
     ]
   })
 
- // Host.associate = (models) => {
-    // Host.hasMany(models.HostWalletTransaction, {
-    //   foreignKey: 'hostId',
-    //   as: 'tips'
-    // })
-    // Host.hasMany(models.HostBetTransaction, {
-    //   foreignKey: 'actioneeId',
-    //   onDelete: 'cascade',
-    //   scope: { actioneeType: USER_TYPES.HOST },
-    //   as: 'hostTransactions'
-    // })
-    // Host.hasMany(models.Chat, {
-    //   foreignKey: 'hostId',
-    //   onDelete: 'cascade'
-    // })
-    // Host.hasMany(models.HostWallet, {
-    //   foreignKey: 'ownerId',
-    //   onDelete: 'cascade',
-    //   as: 'hostWallets'
-    // })
-    // Host.hasMany(models.LiveStreamMetadata, {
-    //   foreignKey: 'hostId',
-    //   as: 'liveStreams',
-    //   onDelete: 'CASCADE'
-    // })
-    // Host.hasMany(models.UserToken, {
-    //   foreignKey: 'userId',
-    //   onDelete: 'cascade'
-    // })
-  //}
+  // Host.associate = (models) => {
+  // Host.hasMany(models.HostWalletTransaction, {
+  //   foreignKey: 'hostId',
+  //   as: 'tips'
+  // })
+  // Host.hasMany(models.HostBetTransaction, {
+  //   foreignKey: 'actioneeId',
+  //   onDelete: 'cascade',
+  //   scope: { actioneeType: USER_TYPES.HOST },
+  //   as: 'hostTransactions'
+  // })
+  // Host.hasMany(models.Chat, {
+  //   foreignKey: 'hostId',
+  //   onDelete: 'cascade'
+  // })
+  // Host.hasMany(models.HostWallet, {
+  //   foreignKey: 'ownerId',
+  //   onDelete: 'cascade',
+  //   as: 'hostWallets'
+  // })
+  // Host.hasMany(models.LiveStreamMetadata, {
+  //   foreignKey: 'hostId',
+  //   as: 'liveStreams',
+  //   onDelete: 'CASCADE'
+  // })
+  // Host.hasMany(models.UserToken, {
+  //   foreignKey: 'userId',
+  //   onDelete: 'cascade'
+  // })
+  // }
 
   return Host
 }

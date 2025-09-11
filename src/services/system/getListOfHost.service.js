@@ -46,7 +46,7 @@ export default class GetListOfHostService extends ServiceBase {
         as: 'liveStreams',
         required: false,
         attributes: ['id', 'name', 'startTime', 'endTime', 'meetingId', 'defaultStreamUrl'],
-        limit:1,
+        limit: 1,
         order: [['createdAt', 'DESC']]
       }]
     })

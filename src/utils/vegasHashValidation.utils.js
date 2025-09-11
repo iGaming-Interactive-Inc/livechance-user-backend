@@ -24,7 +24,7 @@ export const generateVegasHash = (params, secretKey = null) => {
   try {
     // Use provided secret key or fall back to config
     const secret = secretKey || config.get('vegasSoftware.secretKey')
-    
+
     if (!secret) {
       throw new Error('Vegas Software secret key not configured')
     }
@@ -94,9 +94,8 @@ export const validateVegasHash = (params, secretKey = null) => {
  * @param {string} secretKey - Secret key for hash generation
  * @returns {string} - MD5 hash in hexadecimal format
  */
-export const generateVegasHashByType = (params,  hashType, secretKey = null) => {
+export const generateVegasHashByType = (params, hashType, secretKey = null) => {
   try {
- 
     const secret = secretKey || config.get('vegasSoftware.secretKey')
 
     if (!secret) {
@@ -200,7 +199,7 @@ export const debugHashGeneration = (params, hashType, secretKey = null) => {
     console.log('Hash Type:', hashType)
     console.log('Parameters:', JSON.stringify(paramsWithoutHash, null, 2))
     console.log('Secret Key:', secret ? `${secret.substring(0, 8)}...` : 'NOT SET')
-    
+
     const hash = generateVegasHashByType(paramsWithoutHash, hashType, secret)
     console.log('Generated Hash:', hash)
     console.log('===============================')

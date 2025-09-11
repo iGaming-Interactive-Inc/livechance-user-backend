@@ -62,7 +62,6 @@ export default class VegasDebitCallbackService extends ServiceBase {
     } = this.args
 
     try {
-
       // Decode JWT token to get user information
       let decodedToken
       try {
@@ -151,10 +150,10 @@ export default class VegasDebitCallbackService extends ServiceBase {
           session_id: session_id,
           cash: userWallet.amount.toString(),
           transaction_id: existingTransaction.id.toString(),
-          currency: "USD",
+          currency: 'USD',
           mode: getMode(currency),
-          sweep_coins: currency === "SC" ? userWallet.amount.toString() : null,
-          gold_coins: currency === "GC" ? userWallet.amount.toString() : null,
+          sweep_coins: currency === 'SC' ? userWallet.amount.toString() : null,
+          gold_coins: currency === 'GC' ? userWallet.amount.toString() : null,
           amount_debited: [{
             type: getMode(currency),
             value: debitAmount.toString(),
@@ -174,7 +173,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
         currencyId: userWallet.currency.id,
         gameId: game.id,
         transactionId: game_transaction_id,
-        currencyCode: "USD",
+        currencyCode: 'USD',
         roundId: game_round_id,
         roundClosed: false,
         bonus: false,
@@ -200,7 +199,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
         session_id: session_id,
         cash: newBalance.toString(),
         transaction_id: transaction.id.toString(),
-        currency: "USD",
+        currency: 'USD',
         mode: getMode(currency),
         amount_debited: [{
           type: getMode(currency),
@@ -208,10 +207,10 @@ export default class VegasDebitCallbackService extends ServiceBase {
           balance_id: userWallet.id.toString()
         }]
       }
-      if (currency === "SC") {
+      if (currency === 'SC') {
         response.sweep_coins = newBalance.toString()
       }
-      if (currency === "GC") {
+      if (currency === 'GC') {
         response.gold_coins = newBalance.toString()
       }
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
@@ -220,7 +219,6 @@ export default class VegasDebitCallbackService extends ServiceBase {
       console.log('---------======================= VegasDebitCallbackService ---- END =======================---------')
 
       return response
-
     } catch (error) {
       console.error('Error in VegasDebitCallbackService:', error)
 

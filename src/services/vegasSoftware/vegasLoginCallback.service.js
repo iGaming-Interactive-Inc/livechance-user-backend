@@ -24,21 +24,20 @@ export default class VegasLoginCallbackService extends ServiceBase {
     console.log('---------======================== VegasLoginCallbackService ---- START =======================---------')
 
     const {
-      dbModels: { 
-        User: UserModel, 
-        Wallet: WalletModel, 
+      dbModels: {
+        User: UserModel,
+        Wallet: WalletModel,
         Currency: CurrencyModel
       },
       sequelizeTransaction
     } = this.context
 
-    const { 
-      session_id, 
-      hash_key 
+    const {
+      session_id,
+      hash_key
     } = this.args
 
     try {
-     
       // Decode JWT token to get user information
       let decodedToken
       try {
@@ -53,7 +52,7 @@ export default class VegasLoginCallbackService extends ServiceBase {
 
       // Find user and validate
       const user = await UserModel.findOne({
-        where: { 
+        where: {
           id: userId,
           active: true
         },
@@ -91,7 +90,7 @@ export default class VegasLoginCallbackService extends ServiceBase {
         account_id: user.id.toString(),
         session_id: session_id,
         cash: userWallet.amount.toString(),
-        currency: "USD",
+        currency: 'USD',
         mode: getMode(currency),
         username: user.user_name || user.email,
         first_name: user.first_name || '',
@@ -104,10 +103,9 @@ export default class VegasLoginCallbackService extends ServiceBase {
       console.log('---------======================= VegasLoginCallbackService ---- END =======================---------')
 
       return response
-
     } catch (error) {
       console.error('Error in VegasLoginCallbackService:', error)
-      
+
       if (error.name === 'JsonWebTokenError') {
         this.addError('VegasInvalidSession', 'Invalid session token')
       } else if (error.name === 'TokenExpiredError') {
