@@ -67,7 +67,7 @@ export default class GetWinnersService extends ServiceBase {
             attributes: ['firstName', 'lastName', 'userName']
           }
         ],
-        attributes: ['amount', 'gameId', 'createdAt', 'currencyId'],
+        attributes: ['amount', 'gameId', 'createdAt'],
         offset: (page - 1) * limit,
         order: [['createdAt', 'DESC']]
       })
