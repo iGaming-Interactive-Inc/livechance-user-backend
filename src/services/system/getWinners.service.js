@@ -37,16 +37,15 @@ export default class GetWinnersService extends ServiceBase {
     limit = parseInt(limit) || 15
     page = parseInt(page) || 1
 
-    // Prepare query for CasinoTransaction
     let casinoQuery = {
-      actionType: TRANSACTION_TYPES.WIN,
+      transactionType: TRANSACTION_TYPES.CREDIT,
+      // actionType: TRANSACTION_TYPES.CREDIT,
       amount: {
         [Op.gt]: 0
       }
     }
     casinoQuery = dateOptionsFilter(casinoQuery, dateOptions)
 
-    // Prepare query for Transaction table
     let transactionQuery = {
       // actioneeType: USER_TYPES.USER,
       amount: {
@@ -88,7 +87,6 @@ export default class GetWinnersService extends ServiceBase {
         transactions
       }
     } catch (error) {
-      console.error(error, '=== ERROR IN GetWinnersService ===')
       return this.addError('SomethingWentWrongErrorType', 'Something Went Wrong')
     }
   }
