@@ -28,7 +28,8 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
       dbModels: {
         AtomicRouletteBet: AtomicRouletteBetModel,
         User: UserModel,
-        Game: GameModel
+        Game: GameModel,
+        Host: HostModel
       }
     } = this.context
 
@@ -44,10 +45,12 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
       offset: this.args.offset || 0,
       include: [
         { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
-        { model: GameModel, attributes: ['id', 'name'], as: 'game' }
+        { model: GameModel, attributes: ['id', 'name'], as: 'game' },
+        { model: HostModel, attributes: ['id', 'userName'], as: 'host' }
+
       ],
       // group: ['actioneeId', 'user.id', 'game.id', 'currencyId', 'AtomicRouletteBet.winning_amount'],
-      group: ['userId', 'user.id', 'game.id', 'currencyId', 'AtomicRouletteBet.id'],
+      group: ['userId', 'user.id', 'game.id', 'currencyId', 'AtomicRouletteBet.id', 'host.id'],
       order: [['winningAmount', 'DESC']]
     })
 
