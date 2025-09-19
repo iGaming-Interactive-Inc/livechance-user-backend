@@ -8,14 +8,15 @@ const schema = {
     limit: { type: 'string', default: '10' },
     offset: { type: 'string', default: '0' },
     meetingId: { type: 'string' }
-  }
+  },
+  required: ['meetingId']
 }
 
 const constraints = ajv.compile(schema)
 
 /**
  * @export
- * @class RouletteGetHighRollerBetsService
+ * @class AtomicRouletteTopWinsService
  * @extends {ServiceBase}
  */
 export default class AtomicRouletteTopWinsService extends ServiceBase {
@@ -28,35 +29,57 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
       dbModels: {
         AtomicRouletteBet: AtomicRouletteBetModel,
         User: UserModel,
-        Game: GameModel,
-        Host: HostModel
+        Game: GameModel
       }
     } = this.context
 
     const { meetingId } = this.args
 
+    // 1️⃣ Fetch raw bets
     const rouletteBets = await AtomicRouletteBetModel.findAndCountAll({
       where: {
         result: BET_RESULT.WON,
         meetingId
       },
-      attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount'],
+      attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType'],
       limit: this.args.limit || 100,
       offset: this.args.offset || 0,
       include: [
         { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
-        { model: GameModel, attributes: ['id', 'name'], as: 'game' },
-        { model: HostModel, attributes: ['id', 'userName'], as: 'host' }
-
+        { model: GameModel, attributes: ['id', 'name'], as: 'game' }
       ],
-      // group: ['actioneeId', 'user.id', 'game.id', 'currencyId', 'AtomicRouletteBet.winning_amount'],
-      group: ['userId', 'user.id', 'game.id', 'currencyId', 'AtomicRouletteBet.id', 'host.id'],
       order: [['winningAmount', 'DESC']]
     })
 
+    const rows = rouletteBets.rows.map(bet => bet?.toJSON()) || []
+
+    // 2️⃣ Group by userId → Calculate totals
+    const totalsMap = {}
+    for (const bet of rows) {
+      const userId = bet.user.id
+      if (!totalsMap[userId]) {
+        totalsMap[userId] = {
+          user: {
+            userId: bet.user.id,
+            userName: bet.user.userName,
+            totalWinningAmount: 0
+          },
+          game: {
+            id: bet.game.id,
+            name: bet.game.name
+          }
+        }
+      }
+      totalsMap[userId].user.totalWinningAmount += Number(bet.winningAmount)
+    }
+
+    // 3️⃣ Convert to array + sort by totalWinningAmount desc
+    const totalsRows = Object.values(totalsMap)
+    .sort((a, b) => b.user.totalWinningAmount - a.user.totalWinningAmount)
     return {
-      count: rouletteBets.count.length,
-      rows: rouletteBets.rows.map(bet => bet?.toJSON()) || []
+      totalsRows,
+      count: rouletteBets.count,
+      rows
     }
   }
 }

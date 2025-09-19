@@ -288,6 +288,7 @@ const getTopWinsSchemas = {
     default: {
       type: 'object',
       properties: {
+        totalsRows: { type: 'array', items: { type: 'object' } },
         count: { type: 'number' },
         rows: {
           type: 'array',
