@@ -1,10 +1,13 @@
+import axios from 'axios'
 import bcrypt from 'bcrypt'
 import { Op } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 import ajv from '../../libs/ajv'
-import { AFFILIATE_STATUS, SALT_ROUNDS, USER_TYPES } from '../../libs/constants'
+import { AFFILIATE_STATUS, SALT_ROUNDS, USER_TYPES, EMAIL_TEMPLATE_CATEGORY } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
-// import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
+import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
+import config from '../../configs/app.config'
+
 // import geoip from 'geoip-lite'
 // import jwt from 'jsonwebtoken'
 
@@ -50,7 +53,8 @@ export default class SignupService extends ServiceBase {
         UserToken: UserTokenModel,
         Affiliate: AffiliateModel,
         Currency: CurrencyModel,
-        Wallet: WalletModel
+        Wallet: WalletModel,
+        CrmTemplate: CrmTemplateModel
       },
       sequelizeTransaction
     } = this.context
@@ -166,6 +170,42 @@ export default class SignupService extends ServiceBase {
         tokenType: 'email',
         actioneeType: USER_TYPES.USER
       }, { transaction: sequelizeTransaction })
+
+      const { id, email, userName } = newUser
+      // Welcome aboard email
+      const crmTemplate = await CrmTemplateModel.findOne({
+        where: { category: EMAIL_TEMPLATE_CATEGORY.WELCOME_AND_VERIFY_EMAIL },
+        transaction: sequelizeTransaction
+      })
+
+      if (!crmTemplate) {
+        this.addError('SomethingWentWrongErrorType', 'Email template not found.')
+        return
+      }
+      // const jwtToken = await jwt.sign(
+      //   { id: newUser.id, email: newUser.email },
+      //   config.get('jwt.loginTokenSecret'),
+      //   { expiresIn: config.get('jwt.loginTokenExpiry') }
+      // )
+      const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${id}/${token}`
+
+      const emailData = {
+        email,
+        verifyEmailUrl,
+        appName: config.get('app.appName'),
+        name: userName || 'User'
+      }
+
+      await axios.post(`${config.get('game_engine_url')}/api/v1/mail/send-mail`, {
+        email,
+        crmId: crmTemplate.id,
+        emailDynamicData: emailData
+      })
+
+      const createdWallets = await Promise.all(walletPromises)
+      const primaryWallet = createdWallets.find(w => w.primary)
+
+      await DistributeRegistrationBonusService.execute({ userId: newUser.id, userWalletId: primaryWallet.dataValues.id }, this.context)
 
       return { message: 'User Registered', newUser: newUser.toJSON() }
     } catch (e) {
