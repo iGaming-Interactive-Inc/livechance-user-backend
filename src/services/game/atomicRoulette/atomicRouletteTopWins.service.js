@@ -76,6 +76,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
     // 3️⃣ Convert to array + sort by totalWinningAmount desc
     const totalsRows = Object.values(totalsMap)
     .sort((a, b) => b.user.totalWinningAmount - a.user.totalWinningAmount)
+
     return {
       totalsRows,
       count: rouletteBets.count,

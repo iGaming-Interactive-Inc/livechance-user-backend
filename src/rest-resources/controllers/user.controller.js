@@ -32,6 +32,8 @@ import DefaultBetService from '../../services/user/createDefaultBet.service'
 import GetDefaultBetSettingsService from '../../services/user/getAllDefaultBetSettings.service'
 import ToggleCurrencyService from '../../services/user/toggleCurrency.service'
 import JoinAStreamService from '../../services/user/joinAStream.service'
+import CreatePlayerDefaultBetSettingsService from '../../services/user/createPlayerDefaultBetSettings.service'
+import GetPlayerDefaultDetailsService from '../../services/user/getPlayerDefaultDetails.service'
 /**
  * User Controller for handling all the request of /user path
  *
@@ -571,6 +573,24 @@ export default class UserController {
   static async joinAStream (req, res, next) {
     try {
       const { result, successful, errors } = await JoinAStreamService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async createPlayerDefaultBetSettings (req, res, next) {
+    try {
+      const { result, successful, errors } = await CreatePlayerDefaultBetSettingsService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async playerBetDetails (req, res, next) {
+    try {
+      const { result, successful, errors } = await GetPlayerDefaultDetailsService.execute(req.query, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)

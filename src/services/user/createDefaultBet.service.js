@@ -56,6 +56,23 @@ export default class CreateAtomicRouletteBetSettingService extends ServiceBase {
     } = this.args
     console.log('CreateAtomicRouletteBetSettingService args:', this.args)
     try {
+
+      // 1) Check if user already has a bet setting
+      const existing = await BetSettingModel.findOne({
+        where: { userId },
+        transaction: sequelizeTransaction
+      })
+
+      if (existing) {
+        // 2) Remove only if record exists
+        await BetSettingModel.destroy({
+          where: { userId },
+          transaction: sequelizeTransaction
+        })
+      }
+
+      console.log('Previous Bet Settings Deleted for userId:', userId)
+
       const newBetSetting = await BetSettingModel.create({
         betId: defaultBet.id,
         value: defaultBet.value,

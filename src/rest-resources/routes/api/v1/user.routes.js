@@ -924,4 +924,24 @@ userRoutes
     responseValidationMiddleware()
   )
 
+userRoutes
+  .route('/default-player-bet-setting')
+  .post(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    UserController.createPlayerDefaultBetSettings,
+    responseValidationMiddleware()
+  )
+
+userRoutes
+  .route('/player-bet-details')
+  .get(
+    contextMiddleware(true),
+    authenticationMiddleWare,
+    requestValidationMiddleware(),
+    UserController.playerBetDetails,
+    responseValidationMiddleware()
+  )
+
 export default userRoutes
