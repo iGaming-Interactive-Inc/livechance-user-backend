@@ -62,7 +62,8 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           user: {
             userId: bet.user.id,
             userName: bet.user.userName,
-            totalWinningAmount: 0
+            totalWinningAmount: 0,
+            currencyId: bet.currencyId
           },
           game: {
             id: bet.game.id,
