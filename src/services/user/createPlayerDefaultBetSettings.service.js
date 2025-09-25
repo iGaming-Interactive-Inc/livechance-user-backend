@@ -58,7 +58,7 @@ export default class CreatePlayerDefaultBetSettingsService extends ServiceBase {
 
     try {
       const playerBetSetting = await PlayerBetSettingModel.findOne({
-        where: { userId },
+        where: { userId: userId },
         transaction: sequelizeTransaction
       })
       if (playerBetSetting) {
