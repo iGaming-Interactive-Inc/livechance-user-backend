@@ -433,4 +433,17 @@ crashGameRoutes
     CrashGameController.getAllRoundPlacedBets,
     responseValidationMiddleware()
   )
+
+
+
+
+//Fetch leaderboard for crash game
+crashGameRoutes
+.route('/get-leaderboard')
+.get(
+  contextMiddleware(false),
+  CrashGameController.getLeaderboardDetails,
+  responseValidationMiddleware()
+)
+
 export default crashGameRoutes

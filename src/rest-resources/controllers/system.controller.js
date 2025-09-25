@@ -25,6 +25,7 @@ import GetAllProvidersService from '../../services/system/getAllProviders.servic
 import GetListOfHostService from '../../services/system/getListOfHost.service'
 import GetAnnouncementService from '../../services/system/getAnnouncement.service'
 import GetWinnersService from '../../services/system/getWinners.service'
+import GetLeaderboardByGameService from '../../services/system/GetLeaderboardByGameSevice.service'
 // GetRecentPlayedGameService
 
 /**
@@ -495,4 +496,26 @@ export default class SystemController {
       next(error)
     }
   }
+
+   /**
+* Controller method to get Winners list
+* @static
+* @param {object} req - object contains all the request params sent from the client
+* @param {object} res - object contains all the response params sent to the client
+* @param {function} next - function to execute next middleware
+* @memberof SystemController
+*/
+
+static async getLeaderboardByGame(req, res, next) {
+  try {
+    
+    const { result, successful, errors } = await GetLeaderboardByGameService.execute(
+      req.query, // args now include gameId
+      req.context
+    )
+    sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+  } catch (error) {
+    next(error)
+  }
+}
 }

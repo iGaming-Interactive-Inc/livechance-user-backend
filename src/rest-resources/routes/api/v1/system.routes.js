@@ -341,4 +341,12 @@ systemRoutes.route('/wins').get(
   SystemController.getWinners,
   responseValidationMiddleware()
 )
+
+systemRoutes.route('/leaderboardByGame').get(
+  contextMiddleware(),
+  requestValidationMiddleware(),
+  SystemController.getLeaderboardByGame,
+  responseValidationMiddleware()
+)
+
 export default systemRoutes

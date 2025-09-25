@@ -15,6 +15,7 @@ import { getCachedData, removeData, setData } from '../../helpers/redis.helpers'
 import { BetAlreadyInProgressErrorType } from '../../libs/errorTypes'
 import CheckProvableFairService from '../../services/game/crash/crashGameCheckProvableFair.service'
 import CrashGameGetAllRoundPlacedBetsService from '../../services/game/crash/crashGameGetAllRoundPlacedBets.service'
+import CrashGameLeaderboardService from '../../services/game/crash/CrashGameLeaderboardService.service'
 
 /**
  * CrashGame Controller for handling all the request of /crashGame path
@@ -221,4 +222,18 @@ export default class CrashGameController {
       next(error)
     }
   }
+
+  
+
+  //Getting leaderboard details in sorted order
+static async getLeaderboardDetails(req, res, next) {
+  try {
+    const { result, successful, errors } = await CrashGameLeaderboardService.execute(req.query, req.context)
+
+    sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+  } catch (error) {
+    next(error)
+  }
+}
+
 }
