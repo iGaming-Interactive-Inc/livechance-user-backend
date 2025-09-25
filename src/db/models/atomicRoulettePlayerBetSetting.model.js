@@ -8,16 +8,12 @@ export default (sequelize, DataTypes) => {
       allowNull: false,
       primaryKey: true
     },
-    betId: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
     userId: {
       type: DataTypes.BIGINT,
       allowNull: false
     },
     maxSpins: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.JSONB,
       allowNull: true
     },
     defaultBet: {

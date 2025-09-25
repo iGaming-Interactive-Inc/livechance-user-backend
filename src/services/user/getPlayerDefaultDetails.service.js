@@ -20,7 +20,13 @@ export default class GetPlayerDefaultDetailsService extends ServiceBase {
       where: { userId: userId },
       transaction: sequelizeTransaction
     })
+    if (AtomicRouletteBetSettings) {
+      return AtomicRouletteBetSettings
+    }
 
-    return AtomicRouletteBetSettings
+    return {
+      message: 'No data found for given user'
+    }
+
   }
 }

@@ -72,7 +72,7 @@ export default class CreatePlayerDefaultBetSettingsService extends ServiceBase {
       const newPlayerBetSetting = await PlayerBetSettingModel.create({
         betId: userId,
         userId: userId,
-        maxSpins: Number(maxSpins?.value),
+        maxSpins: maxSpins,
         defaultBet: defaultBet,
         defaultBetAmount: defaultBetAmount,
       }, { transaction: sequelizeTransaction })

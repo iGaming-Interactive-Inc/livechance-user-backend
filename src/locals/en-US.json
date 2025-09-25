@@ -87,5 +87,7 @@
 	"Website is disabled from admin end": "Website is disabled from admin end",
 	"No settings found for the provided game type": "No settings found for the provided game type",
 	"AccessDenied": "AccessDenied",
-	"Access denied: Only US users are allowed": "Access denied: Only US users are allowed"
+	"Access denied: Only US users are allowed": "Access denied: Only US users are allowed",
+	"LiveStreamNotFoundErrorType": "LiveStreamNotFoundErrorType",
+	"Live Stream not found for corresponding host": "Live Stream not found for corresponding host"
 }
