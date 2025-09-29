@@ -19,6 +19,18 @@ export default class GetBetDetails extends ServiceBase {
         ],
         [
           AtomicRouletteBet.sequelize.literal(
+            'SUM(CASE WHEN "AtomicRouletteBet"."currency_id" = 1 THEN "AtomicRouletteBet"."winning_amount" ELSE 0 END)'
+          ),
+          'sweepsWinningAmount'
+        ],
+        [
+          AtomicRouletteBet.sequelize.literal(
+            'SUM(CASE WHEN "AtomicRouletteBet"."currency_id" = 2 THEN "AtomicRouletteBet"."winning_amount" ELSE 0 END)'
+          ),
+          'blueChipWinningAmount'
+        ],
+        [
+          AtomicRouletteBet.sequelize.literal(
             'COUNT(DISTINCT "AtomicRouletteBet"."user_id")'
           ),
           'noOfUsers'
@@ -44,6 +56,8 @@ export default class GetBetDetails extends ServiceBase {
     const data = result.map(row => ({
       meetingId: row.meetingId,
       totalWinAmount: parseFloat(row.totalWinAmount || 0),
+      sweepsWinningAmount: parseFloat(row.sweepsWinningAmount || 0),
+      blueChipWinningAmount: parseFloat(row.blueChipWinningAmount || 0),
       noOfUsers: parseInt(row.noOfUsers, 10),
       createdAt: row['meeting.createdAt'],
       deletedAt: row['meeting.updatedAt'] // If you meant to use 'updatedAt', correct it accordingly
