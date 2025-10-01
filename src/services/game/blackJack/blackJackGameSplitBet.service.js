@@ -9,6 +9,7 @@ import CreateDebitTransactionService from '../common/createDebitTransaction.serv
 import { canSplitBet, getCardPoints, getTotalCards } from '../../../utils/game.utils'
 import BlackJackGameGenerateCardDeckService from './blackJackGameGenerateCardDeck.service'
 import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
 const schema = {
   type: 'object',
   properties: {
@@ -190,6 +191,23 @@ export default class BlackJackGameSplitBetService extends ServiceBase {
           currencyId: userWallet.currency.id
         }
         await LiveWinsEmitter.emitLiveWins(liveWinPayload)
+        
+       //When user wins by splitting , emit winning data for leaderboard
+        const leaderboardPayload = {
+          id: splitBet.id,
+          userId,
+          userName: user.userName,
+          gameId: DEFAULT_GAME_ID.BLACKJACK,
+          gameName: 'Blackjack',
+          betAmount: splitBet.betAmount.toString(),
+          winningAmount: splitBet.winningAmount.toString(),
+          createdAt: splitBet.createdAt ? splitBet.createdAt.toISOString() : new Date().toISOString(),
+          currencyId: splitBet.currencyId
+        }
+        LeaderboardEmitter.emitLeaderboard({
+          gameId: DEFAULT_GAME_ID.BLACKJACK,
+          leaderboard: leaderboardPayload
+        })
       }
       const mainBet = await BlackJackGameBetModel.findOne({
         where: { userId, roundId: blackJackGameBet.roundId, parentBetId: null },

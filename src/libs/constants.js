@@ -12,7 +12,8 @@ export const SOCKET_NAMESPACES = {
   ATOMIC_ROULETTE: '/atomic-roulette',
   HOST_WALLET: '/host-wallet',
   TRANSACTION: '/transaction',
-  LIVE_WINS: '/live-wins'
+  LIVE_WINS: '/live-wins',
+  SYSTEM: '/system'
 }
 
 export const SOCKET_EMITTERS = {
@@ -31,7 +32,8 @@ export const SOCKET_EMITTERS = {
   HOST_CURRENT_PLACED_BETS: SOCKET_NAMESPACES.ATOMIC_ROULETTE + '/hostCurrentPlacedBets',
   ATOMIC_ROULETTE_TOP_BETS: SOCKET_NAMESPACES.ATOMIC_ROULETTE + '/topBets',
   ATOMIC_ROULETTE_STREAM_ENDED: SOCKET_NAMESPACES.ATOMIC_ROULETTE + '/streamEnded',
-  LIVE_WINS_VIEW: SOCKET_NAMESPACES.LIVE_WINS + '/viewLiveWins'
+  LIVE_WINS_VIEW: SOCKET_NAMESPACES.LIVE_WINS + '/viewLiveWins',
+  LEADERBOARD_VIEW: SOCKET_NAMESPACES.SYSTEM + '/leaderboardByGame'
 }
 
 export const SOCKET_LISTENERS = {

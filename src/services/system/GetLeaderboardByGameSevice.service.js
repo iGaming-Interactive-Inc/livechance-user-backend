@@ -9,7 +9,7 @@ const schema = {
     gameId: { type: 'integer' }, 
     limit: { type: 'string', default: '15' }
   },
-  required: ['gameId']
+  // required: ['gameId']
 }
 
 const constraints = ajv.compile(schema)
@@ -58,7 +58,8 @@ export default class GetLeaderboardByGameService extends ServiceBase {
           where: { result: BET_RESULT.WON, currencyId },
           attributes: ['id', 'userId', 'createdAt', 'betAmount', 'winningAmount', 'currencyId'],
           order: [['createdAt', 'DESC']],
-          include: [
+          limit: 50,
+          include: [  
             { model: UserModel, as: 'user', attributes: ['userName'] },
             { model: GameModel, as: 'game', attributes: ['id', 'name'] }
           ]

@@ -8,6 +8,7 @@ import CrashGameGetMultiplierByGraphTimeService from './crashGameGetMultiplierBy
 import { CRASH_GAME_STATE, DEFAULT_GAME_ID, BET_RESULT, TRANSACTION_TYPES } from '../../../libs/constants'
 import sendSlackNotification from '../../betterStack/slackNotifier.service'
 import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
 
 /**
  *
@@ -137,6 +138,21 @@ export default class CrashGamePlayerEscapeService extends ServiceBase {
         createdAt: new Date().toISOString()
       }
 
+    const leaderboardPayload = {
+    id: crashGameBet.id,
+    userId: userId,
+    userName: user.userName,
+    gameId: DEFAULT_GAME_ID.CRASH,
+    gameName: 'Crash',
+    betAmount: crashGameBet.betAmount.toString(),
+    winningAmount: crashGameBet.winningAmount.toString(),
+    createdAt: crashGameBet.createdAt.toISOString(),
+    currencyId: userWallet.currency.id
+  }
+  LeaderboardEmitter.emitLeaderboard({
+    gameId: DEFAULT_GAME_ID.CRASH,
+    leaderboard: leaderboardPayload
+  })
       await LiveWinsEmitter.emitLiveWins(liveWinPayload)
     }
     await crashGameBet.save({ transaction: sequelizeTransaction })

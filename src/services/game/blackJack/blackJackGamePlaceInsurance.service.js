@@ -7,6 +7,7 @@ import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
 import { canDoubleBet, canInsuranceBet, canSplitBet } from '../../../utils/game.utils'
 import CreateCreditTransactionService from '../common/createCreditTransaction.service'
 import sendSlackNotification from '../../betterStack/slackNotifier.service'
+import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
 
 const schema = {
   type: 'object',
@@ -183,6 +184,26 @@ export default class BlackJackGamePlaceInsuranceService extends ServiceBase {
         raw: true,
         transaction: sequelizeTransaction
       })
+
+       //When user wins in insurance policy ,emit winning data for leaderboard
+       if(blackJackGameBet.winningAmount>0) {
+        const leaderboardPayload = {
+        id: blackJackGameBet.id,
+        userId,
+        userName: user.userName,
+        gameId: DEFAULT_GAME_ID.BLACKJACK,
+        gameName: 'Blackjack',
+        betAmount: blackJackGameBet.betAmount,
+        winningAmount: blackJackGameBet.winningAmount,
+        createdAt: blackJackGameBet.createdAt,
+        currencyId: blackJackGameBet.currencyId
+      }
+      LeaderboardEmitter.emitLeaderboard({
+        gameId: DEFAULT_GAME_ID.BLACKJACK,
+        leaderboard: leaderboardPayload
+      })
+
+        }
 
       const winData = {
         userId: blackJackGameBet.userId,

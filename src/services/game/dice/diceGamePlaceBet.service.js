@@ -17,6 +17,7 @@ import DiceGameEmitter from '../../../socket-resources/emitters/diceGame.emitter
 import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
 import sendSlackNotification from '../../betterStack/slackNotifier.service'
 import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
 
 const schema = {
   type: 'object',
@@ -204,6 +205,22 @@ export default class DiceGamePlaceBetService extends ServiceBase {
 
         const bet = await DiceGameBetService.execute({ betId: diceGameBet.id }, this.context)
         DiceGameEmitter.emitDiceGamePlacedBets(bet.result)
+
+        const leaderboardPayload = {
+        id: diceGameBet.id,
+        userId: userId,
+        userName: user.userName,
+        gameId: DEFAULT_GAME_ID.DICE,
+        gameName: 'Dice',
+        betAmount: betAmount.toString(),
+        winningAmount: winningAmount.toString(),
+        createdAt: new Date().toISOString(),
+        currencyId: currencyId
+      }        
+        LeaderboardEmitter.emitLeaderboard({ 
+          gameId: DEFAULT_GAME_ID.DICE, 
+          leaderboard: leaderboardPayload
+        })
 
         const liveWinPayload = {
           game: 'Dice',

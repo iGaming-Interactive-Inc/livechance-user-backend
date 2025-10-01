@@ -12,6 +12,7 @@ import BlackJackGameEmitter from '../../../socket-resources/emitters/blackJackGa
 import BlackJackGetBetsService from './blackJackGetBets.service'
 import sendSlackNotification from '../../betterStack/slackNotifier.service'
 import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
 
 const schema = {
   type: 'object',
@@ -234,6 +235,22 @@ export default class BlackJackGameStandService extends ServiceBase {
             // slack notification
             await sendSlackNotification(`${user.userName} won the amount $${blackJackGameBet.winningAmount} in AH BlackJack`)
           }
+          //When user wins by standing , emit winning data for leaderboard
+          const leaderboardPayload = {
+          id: blackJackGameBet.id,
+          userId: userId,
+          userName: user.userName,
+          gameId: DEFAULT_GAME_ID.BLACKJACK,
+          gameName: 'Blackjack',
+          betAmount: (blackJackGameBet.betAmount ?? blackJackGameBet.betAmount).toString(),
+          winningAmount: (blackJackGameBet.winningAmount ?? winningAmount ?? 0).toString(),
+          createdAt: (blackJackGameBet.createdAt ? blackJackGameBet.createdAt.toISOString() : new Date().toISOString()),
+          currencyId: blackJackGameBet.currencyId 
+        }
+          LeaderboardEmitter.emitLeaderboard({
+            gameId: DEFAULT_GAME_ID.BLACKJACK,
+            leaderboard: leaderboardPayload
+          })
         }
       }
 
