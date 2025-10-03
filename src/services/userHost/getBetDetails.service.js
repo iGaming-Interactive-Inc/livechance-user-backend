@@ -49,9 +49,9 @@ export default class GetBetDetails extends ServiceBase {
       ],
       group: ['AtomicRouletteBet.meeting_id', 'meeting.id'],
       raw: true,
+      order: [[{ model: LiveStreamMetadata, as: 'meeting' }, 'createdAt', 'DESC']], // ✅ Sort by createdAt DESC
       transaction: sequelizeTransaction
     })
-    console.log('Bet details result:', result)
     // Convert betAmount string to float for clarity
     const data = result.map(row => ({
       meetingId: row.meetingId,
