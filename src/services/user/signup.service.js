@@ -1,9 +1,11 @@
+import axios from 'axios'
 import bcrypt from 'bcrypt'
 import { Op } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 import ajv from '../../libs/ajv'
-import { AFFILIATE_STATUS, SALT_ROUNDS, USER_TYPES } from '../../libs/constants'
+import { AFFILIATE_STATUS, EMAIL_TEMPLATE_CATEGORY, SALT_ROUNDS, USER_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
+import config from '../../configs/app.config'
 // import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
 // import geoip from 'geoip-lite'
 // import jwt from 'jsonwebtoken'
@@ -50,7 +52,8 @@ export default class SignupService extends ServiceBase {
         UserToken: UserTokenModel,
         Affiliate: AffiliateModel,
         Currency: CurrencyModel,
-        Wallet: WalletModel
+        Wallet: WalletModel,
+        CrmTemplate: CrmTemplateModel
       },
       sequelizeTransaction
     } = this.context
@@ -71,7 +74,7 @@ export default class SignupService extends ServiceBase {
       referrerCode: this.args.referrerCode,
       affiliatedBy: this.args.affiliatedBy,
       dateOfBirth: this.args.dateOfBirth,
-      emailVerified: true
+      emailVerified: false
       // country: geo.country,
       // countryCode: geo.countryCode
     }
@@ -139,14 +142,12 @@ export default class SignupService extends ServiceBase {
         attributes: { exclude: ['encryptedPassword'] },
         transaction: sequelizeTransaction
       })
+      console.log('newUser=====>', newUser)
 
       // Create wallets AFTER user creation (same as CreateUserService)
       const currencies = await CurrencyModel.findAll({ transaction: sequelizeTransaction })
-      console.log('✌️currencies --->', currencies)
-      console.log('✌️newUser --->', newUser)
 
       const walletPromises = currencies.flatMap((currency) => {
-        console.log('✌️currency --->', currency.dataValues)
         return WalletModel.create({
           ownerId: newUser.id,
           ownerType: USER_TYPES.USER,
@@ -167,6 +168,36 @@ export default class SignupService extends ServiceBase {
         actioneeType: USER_TYPES.USER
       }, { transaction: sequelizeTransaction })
 
+      // Welcome aboard email
+      const crmTemplate = await CrmTemplateModel.findOne({
+        where: { category: EMAIL_TEMPLATE_CATEGORY.WELCOME_AND_VERIFY_EMAIL },
+        transaction: sequelizeTransaction
+      })
+
+      if (!crmTemplate) {
+        this.addError('SomethingWentWrongErrorType', 'Email template not found.')
+        return
+      }
+      // const jwtToken = await jwt.sign(
+      //   { id: newUser.id, email: newUser.email },
+      //   config.get('jwt.loginTokenSecret'),
+      //   { expiresIn: config.get('jwt.loginTokenExpiry') }
+      // )
+      const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${newUser.id}/${token}`
+      console.log('verifyEmailUrl=====>', verifyEmailUrl)
+      const emailData = {
+        email: newUser.email,
+        verifyEmailUrl,
+        appName: config.get('app.appName'),
+        name: newUser.userName || 'User'
+      }
+      console.log('emailData=====>', emailData)
+
+      await axios.post(`${config.get('game_engine_url')}/api/v1/mail/send-mail`, {
+        email: newUser.email,
+        crmId: crmTemplate.id,
+        emailDynamicData: emailData
+      })
       return { message: 'User Registered', newUser: newUser.toJSON() }
     } catch (e) {
       console.log('Signup error:', e)
