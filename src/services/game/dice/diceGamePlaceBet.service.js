@@ -163,7 +163,7 @@ export default class DiceGamePlaceBetService extends ServiceBase {
         winningAmount = plus(betAmount, maxBetProfit.amount)
       }
 
-      if (winningAmount >= 5) {
+      if (currencyId === 1 && winningAmount >= 20) {
         await sendSlackNotification(`${user.userName} won the amount $${winningAmount} in the AH dice`)
       }
     }
