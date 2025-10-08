@@ -30,11 +30,11 @@ export default (sequelize, DataTypes) => {
       defaultValue: 0.0
     },
     sourceWalletId: {
-      type: DataTypes.BIGINT,
+      type: DataTypes.STRING,
       allowNull: true
     },
     targetWalletId: {
-      type: DataTypes.BIGINT,
+      type: DataTypes.STRING,
       allowNull: true
     },
     status: {

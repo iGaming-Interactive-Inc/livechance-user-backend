@@ -84,6 +84,10 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.DOUBLE,
       allowNull: true
     },
+    joiningBonusChips: {
+      type: DataTypes.DOUBLE,
+      allowNull: true
+    },
     maxDepositBonusAmount: {
       type: DataTypes.DOUBLE,
       allowNull: true

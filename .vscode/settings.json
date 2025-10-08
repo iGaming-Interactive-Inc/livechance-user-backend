@@ -1,7 +1,7 @@
 {
   "solidity.compileUsingRemoteVersion": "0.5.8",
   "material-icon-theme.showUpdateMessage": false,
-  "workbench.iconTheme": "material-icon-theme",
+  "workbench.iconTheme": "vscode-icons",
   "workbench.statusBar.visible": true,
   "workbench.sideBar.location": "left",
   "files.autoSave": "onFocusChange",

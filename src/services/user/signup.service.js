@@ -6,7 +6,7 @@ import ajv from '../../libs/ajv'
 import { AFFILIATE_STATUS, EMAIL_TEMPLATE_CATEGORY, SALT_ROUNDS, USER_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 import config from '../../configs/app.config'
-// import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
+import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
 // import geoip from 'geoip-lite'
 // import jwt from 'jsonwebtoken'
 
@@ -198,6 +198,8 @@ export default class SignupService extends ServiceBase {
         crmId: crmTemplate.id,
         emailDynamicData: emailData
       })
+      await DistributeRegistrationBonusService.execute({ userId: newUser.id }, this.context)
+
       return { message: 'User Registered', newUser: newUser.toJSON() }
     } catch (e) {
       console.log('Signup error:', e)
