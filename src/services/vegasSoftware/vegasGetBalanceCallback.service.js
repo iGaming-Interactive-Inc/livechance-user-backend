@@ -36,8 +36,8 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
 
     const {
       account_id,
-      session_id,
-      hash_key
+      session_id
+      // hash_key
     } = this.args
     console.log('this.args', this.args)
     try {
@@ -99,7 +99,7 @@ export default class VegasGetBalanceCallbackService extends ServiceBase {
       const response = {
         account_id: user.id.toString(),
         session_id: session_id,
-        cash: userWallet.amount.toString(),
+        cash: Number(userWallet.amount),
         currency: 'USD',
         mode: getMode(currency)
       }
