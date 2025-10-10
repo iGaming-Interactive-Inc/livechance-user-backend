@@ -377,6 +377,24 @@ const config = convict({
     }
   },
 
+  breezecash: {
+    breezecash_api_secret_key: {
+      format: String,
+      default: '',
+      env: 'BREEZE_CASH_API_SECRET_KEY'
+    },
+    breezecash_api_key: {
+      format: String,
+      default: '',
+      env: 'BREEZE_CASH_API_KEY'
+    },
+    breezecash_api_url: {
+      format: String,
+      default: '',
+      env: 'BREEZE_CASH_API_URL'
+    }
+  },
+
   zegocloud: {
     appId: {
       format: Number,

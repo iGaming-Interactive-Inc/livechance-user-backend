@@ -150,7 +150,10 @@ export const TRANSACTION_STATUS = {
   FAILED: 'failed',
   SENT: 'sent',
   PROCESSING: 'processing',
-  NEW: 'new'
+  NEW: 'new',
+  EXPIRED: 'expired',
+  UNPAID: 'unpaid',
+  PAID: 'paid'
 }
 
 export const WALLET_EMIT_TYPES = {
@@ -164,7 +167,8 @@ export const PAYMENT_METHODS = {
   GAME: 'game',
   BONUS: 'bonus',
   COIN_PAYMENT: 'coinPayment',
-  CRYPTO_PAY: 'cryptoPay'
+  CRYPTO_PAY: 'cryptoPay',
+  BREEZE_CASH: 'breezeCash'
 }
 
 export const AUTO_RATE = 1.01
@@ -312,7 +316,8 @@ export const ROULETTE_ACCEPTED_BET_TYPES = [1, 6, 7, 8, 9, 10]
 
 export const PAYMENT_GATEWAY = {
   COIN_PAYMENT: 'coinPayment',
-  CRYPTO_PAY: 'cryptoPay'
+  CRYPTO_PAY: 'cryptoPay',
+  BREEZE_CASH: 'breezeCash'
 }
 
 export const CASINO_ACTION_TYPE = {
