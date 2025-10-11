@@ -14,7 +14,7 @@ export default class BonusEmitter {
     try {
       payload = Flatted.parse(Flatted.stringify(payload))
       const room = SOCKET_ROOMS.BONUS_USER + ':' + userId
-      socketEmitter.of(SOCKET_NAMESPACES.BONUS).to(room).emit(SOCKET_EMITTERS.BONUS_AMOUNT, { data: payload })
+      socketEmitter.of(SOCKET_NAMESPACES.BONUS).to(room).emit(SOCKET_EMITTERS.BONUS_USER_BONUS_AMOUNT, { data: payload })
     } catch (error) {
       Logger.info('Error In Emitter', { message: 'Error in Emitter while emitting bonus amount Balance' })
       Logger.info('Actual Error', { exception: error })

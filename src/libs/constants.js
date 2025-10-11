@@ -13,7 +13,8 @@ export const SOCKET_NAMESPACES = {
   HOST_WALLET: '/host-wallet',
   TRANSACTION: '/transaction',
   LIVE_WINS: '/live-wins',
-  SYSTEM: '/system'
+  SYSTEM: '/system',
+  BONUS: '/bonus',
 }
 
 export const SOCKET_EMITTERS = {
@@ -33,7 +34,8 @@ export const SOCKET_EMITTERS = {
   ATOMIC_ROULETTE_TOP_BETS: SOCKET_NAMESPACES.ATOMIC_ROULETTE + '/topBets',
   ATOMIC_ROULETTE_STREAM_ENDED: SOCKET_NAMESPACES.ATOMIC_ROULETTE + '/streamEnded',
   LIVE_WINS_VIEW: SOCKET_NAMESPACES.LIVE_WINS + '/viewLiveWins',
-  LEADERBOARD_VIEW: SOCKET_NAMESPACES.SYSTEM + '/leaderboardByGame'
+  LEADERBOARD_VIEW: SOCKET_NAMESPACES.SYSTEM + '/leaderboardByGame',
+  BONUS_USER_BONUS_AMOUNT: SOCKET_NAMESPACES.BONUS + '/userBonusAmount'
 }
 
 export const SOCKET_LISTENERS = {
@@ -44,7 +46,8 @@ export const SOCKET_LISTENERS = {
 export const SOCKET_ROOMS = {
   WALLET_USER: SOCKET_NAMESPACES.WALLET + '/user', // append id of the user like this /user:1 for one to one,
   HOST_WALLET_USER: SOCKET_NAMESPACES.HOST_WALLET + '/host',
-  DEMO_USER: SOCKET_NAMESPACES.DEMO + '/demo' // append id of the demo like this /demo:1 for one to one
+  DEMO_USER: SOCKET_NAMESPACES.DEMO + '/demo', // append id of the demo like this /demo:1 for one to one
+  BONUS_USER: SOCKET_NAMESPACES.BONUS + '/user' // append id of the user like this /user:1 for one to one
 }
 // SOCKET RELATED
 
