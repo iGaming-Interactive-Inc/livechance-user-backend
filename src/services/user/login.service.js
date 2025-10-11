@@ -8,8 +8,9 @@ import ServiceBase from '../../libs/serviceBase'
 import { setData } from '../../helpers/redis.helpers'
 import { generateServerSeedHash } from '../../helpers/encryption.helpers'
 import { getUserTokenCacheKey } from '../../utils/user.utils'
-import { DEFAULT_GAME_ID } from '../../libs/constants'
+import { BONUS_STATUS, BONUS_TYPES, DEFAULT_GAME_ID } from '../../libs/constants'
 import { generateToken04 } from '../../utils/zegoToken.utils'
+import BonusEmitter from '../../socket-resources/emitters/bonus.emitter'
 
 const schema = {
   type: 'object',
@@ -41,7 +42,13 @@ export default class LoginService extends ServiceBase {
       userToken: this.args.userToken
     }
 
-    const { dbModels: { User: UserModel, LoginLog: LoginLogModel }, sequelizeTransaction } = this.context
+    const { dbModels: { 
+      User: UserModel, 
+      LoginLog: LoginLogModel, 
+      UserBonus: UserBonusModel,
+      Bonus: BonusModel
+    }, sequelizeTransaction } = this.context
+
     const whereCondition = {
       [Op.or]: [
         {
@@ -54,16 +61,32 @@ export default class LoginService extends ServiceBase {
     }
 
     const user = await UserModel.findOne({ where: whereCondition, transaction: sequelizeTransaction })
-
+    
     if (!user) return this.addError('UserNotExistsErrorType', `user with email: ${userObj.userNameOrEmail} not found`)
 
-    if (!user.emailVerified) return this.addError('EmailNotVerifiedErrorType', `email: ${userObj.userNameOrEmail} is not verified`)
+      if (!user.emailVerified) return this.addError('EmailNotVerifiedErrorType', `email: ${userObj.userNameOrEmail} is not verified`)
 
     if (!user.active) return this.addError('UserNotActiveErrorType', 'User is not active')
 
     if (!(await bcrypt.compare(userObj.password, user.encryptedPassword))) return this.addError('InvalidCredentialsErrorType', 'Wrong Password')
 
-    user.signInCount += 1
+    const userId = user.id
+
+    if (!user.signInCount) {
+      const userBonus = await UserBonusModel.findOne({
+        where: { userId, status: BONUS_STATUS.ACTIVE, bonusType: BONUS_TYPES.REGISTRATION },
+        include: [
+          {
+            model: BonusModel,
+            required: false,
+            as: 'bonus'
+          }
+        ],
+        transaction: sequelizeTransaction
+      })
+      BonusEmitter.emitBonus(userBonus, userId)
+      user.signInCount += 1
+    }
 
     user.signInIp =
       (this.context.req.headers['x-forwarded-for'] || '').split(',')[0] ||
@@ -119,7 +142,6 @@ export default class LoginService extends ServiceBase {
 
     const APP_ID = config.get('zegocloud.appId')
     const ZEGO_SECRET_KEY = config.get('zegocloud.secretKey')
-    const userId = user.id
     const payload = ''
     const zegocloudToken = generateToken04(APP_ID, userId, ZEGO_SECRET_KEY, 3600, payload)
 

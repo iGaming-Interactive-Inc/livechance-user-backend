@@ -187,10 +187,6 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.BOOLEAN,
       allowNull: true,
       defaultValue: false
-    },
-    customerId: {
-      type: DataTypes.STRING,
-      allowNull: true
     }
   }, {
     sequelize,
