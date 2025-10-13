@@ -19,6 +19,7 @@ import userRoutes from './user.routes'
 import vegasSoftwareRoutes from './vegasSoftware.routes'
 import walletRoutes from './wallet.routes'
 import breezeCashRoutes from './brezzeCash.routes'
+import sweepPackageRoutes from './sweepPackage.routes'
 
 const v1Router = express.Router()
 
@@ -42,5 +43,6 @@ v1Router.use('/atomic-roulette', atomicRouletteRoutes)
 v1Router.use('/user-host', userHostRoutes)
 v1Router.use('/vegas-software', vegasSoftwareRoutes)
 v1Router.use('/breeze', breezeCashRoutes)
+v1Router.use('/sweep-package', sweepPackageRoutes)
 
 export default v1Router
