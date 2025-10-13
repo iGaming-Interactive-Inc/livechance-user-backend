@@ -1,4 +1,4 @@
-FROM node:16.13.1-alpine AS builder
+FROM public.ecr.aws/n7k4j7n4/docker-images:node.16.13.1-alpine AS builder
 
 # install dependecies
 RUN apk update
@@ -38,7 +38,7 @@ RUN make build
 
 ENTRYPOINT ["/sbin/tini", "--"]
 
-FROM node:16.13.1-alpine AS production
+FROM public.ecr.aws/n7k4j7n4/docker-images:node.16.13.1-alpine AS production
 
 RUN apk update
 RUN apk add --no-cache make
