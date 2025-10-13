@@ -11,7 +11,7 @@ const schema = {
     isPrivate: { type: 'boolean' },
     userId: { type: 'string' }
   },
-  required: ['message', 'liveStreamId']
+  required: ['message', 'liveStreamId', 'userId']
 }
 
 const constraints = ajv.compile(schema)
@@ -34,14 +34,14 @@ export default class UserChatService extends ServiceBase {
         User: UserModel,
         LiveStreamMetadata: LiveStreamModel
       },
-      sequelizeTransaction,
-      auth: { id: userId }
+      sequelizeTransaction
+      // auth: { id: userId }
     } = this.context
-    const { message, liveStreamId } = this.args
+    const { message, liveStreamId, userId } = this.args
     if (message.length > MAX_CHAT_CHARACTERS) { return this.addError('ExceedChatLengthErrorType') }
 
     const liveStreamExist = await LiveStreamModel.count({
-      where: { meetingId: liveStreamId, userId: userId },
+      where: { meetingId: liveStreamId /* , userId: userId  */ }, // Currently not using userId here , since we r fetching user from args not context<auth>
       transaction: sequelizeTransaction
     })
 

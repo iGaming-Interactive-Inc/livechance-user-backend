@@ -3,6 +3,7 @@ import models, { sequelize } from '../../db/models'
 import Logger from '../../libs/logger'
 import responseValidationSocketMiddleware from './responseValidationSocket.middleware'
 
+const transactionStatuses = ['commit', 'rollback']
 /**
  * A Socket Request Data type
  * @typedef {Object} SocketRequestData
@@ -36,8 +37,8 @@ import responseValidationSocketMiddleware from './responseValidationSocket.middl
  * @param {SocketSchemas} socketSchemas
  * @return {*}
  */
-export default function contextSocketMiddleware (socket, socketSchemas = {}) {
-  return function (args, next) {
+export default function contextSocketMiddleware (socket, socketSchemas = {}, automaticTransaction = false) {
+  return async function (args, next) {
     const [event, payload, callback] = args
 
     const context = {}
@@ -48,6 +49,27 @@ export default function contextSocketMiddleware (socket, socketSchemas = {}) {
     context.sequelize = sequelize
     context.dbModels = models
     context.logger = Logger
+    if (automaticTransaction) {
+      context.sequelizeTransaction = await sequelize.transaction()
+
+      const onFinish = async (err) => {
+        try {
+          if (~transactionStatuses.indexOf(context.sequelizeTransaction.finished)) return
+
+          if (err) {
+            await context.sequelizeTransaction.rollback()
+            return
+          }
+
+          await context.sequelizeTransaction.commit()
+        } catch (error) {
+          Logger.error('Socket transaction finalize failed', { error })
+        }
+      }
+
+      socket.once('disconnect', () => onFinish(new Error('Socket disconnected')))
+      socket.once('error', onFinish)
+    }
 
     args[1] = { payload, context }
     args[2] = responseValidationSocketMiddleware.bind(null, context, event, callback)

@@ -1,4 +1,6 @@
 import { SOCKET_NAMESPACES } from '../../libs/constants'
+import LiveChatListener from '../listener/livechat.listener'
+import contextSocketMiddleware from '../middlewares/contextSocket.middleware'
 
 /**
  *
@@ -12,5 +14,7 @@ export default function (io) {
   namespace.on('connection', (socket) => {
     const room = '/CHAT-ROOM:' + socket.handshake.query.meetingId
     socket.join(room)
+    socket.use(contextSocketMiddleware(socket))
+    LiveChatListener.listenLiveChatData(socket)
   })
 }
