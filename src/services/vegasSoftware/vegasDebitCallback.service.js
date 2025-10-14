@@ -156,7 +156,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
           gold_coins: currency === 'GC' ? userWallet.amount.toString() : null,
           amount_debited: [{
             type: getMode(currency),
-            value: debitAmount.toString(),
+            value: Number(debitAmount),
             balance_id: userWallet.id.toString()
           }]
         }

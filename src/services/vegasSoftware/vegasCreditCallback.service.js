@@ -153,7 +153,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
           gold_coins: currency === 'GC' ? userWallet.amount.toString() : null,
           amount_credited: [{
             type: getMode(currency),
-            value: creditAmount.toString(),
+            value: Number(creditAmount),
             balance_id: userWallet.id.toString()
           }]
         }
