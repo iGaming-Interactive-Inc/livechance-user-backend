@@ -43,4 +43,21 @@ breezeCashRoutes
     responseValidationMiddleware()
   )
 
+breezeCashRoutes
+  .route('/withdraw-callback').post(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    BreezeCashController.withdrawCallback,
+    responseValidationMiddleware()
+  )
+
+breezeCashRoutes
+  .route('/get-payment-page').get(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    BreezeCashController.getPaymentPage,
+    responseValidationMiddleware()
+  )
 export default breezeCashRoutes

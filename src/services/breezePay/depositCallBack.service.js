@@ -6,7 +6,7 @@ import {
   PAYMENT_GATEWAY,
   PAYMENT_METHODS,
   TRANSACTION_STATUS,
-  TRANSACTION_TYPES,
+  // TRANSACTION_TYPES,
   USER_TYPES
 } from '../../libs/constants'
 import moment from 'moment'
@@ -75,7 +75,7 @@ export default class DepositCallbackService extends ServiceBase {
         status,
         amount
       } = this.args.data
-      console.log(this.args, 'Arguments for DepositCallbackService///////////')
+      // console.log(this.args, 'Arguments for DepositCallbackService///////////')
 
       const {
         dbModels: {
@@ -113,13 +113,11 @@ export default class DepositCallbackService extends ServiceBase {
         lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
         transaction: sequelizeTransaction
       })
-      console.log(primaryCurrencyWallet, '-----------------------------primaryCurrencyWallet------------')
 
       const existingTransaction = await PaymentTransactionModel.findOne({
         where: { paymentGatewayTxnId: pageId },
         transaction: sequelizeTransaction
       })
-      console.log(existingTransaction, '-----------------------------existingtransaction------------')
 
       if (existingTransaction) {
         if (existingTransaction.paymentGatewayTxnId === this.args.data.pageId) {
@@ -128,7 +126,7 @@ export default class DepositCallbackService extends ServiceBase {
             return { status: 200, message: 'Transaction already completed.' }
           }
           switch (status) {
-            case 'pending': {
+            case 'PENDING': {
               existingTransaction.status = TRANSACTION_STATUS.PENDING
               await existingTransaction.save({ transaction: sequelizeTransaction })
               break
@@ -189,7 +187,7 @@ export default class DepositCallbackService extends ServiceBase {
           status: status,
           paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
           paymentGateway: PAYMENT_GATEWAY.BREEZE_CASH,
-          transactionType: TRANSACTION_TYPES.DEPOSIT,
+          // transactionType: TRANSACTION_TYPES.DEPOSIT,
           transactionDateTime: moment().format('yyyy-MM-DD:HH:mm:ss'),
           currencyId,
           isSuccess: false,
@@ -201,12 +199,11 @@ export default class DepositCallbackService extends ServiceBase {
           receivedAmount: this.args.data.amount,
           network: this.args.data.network
         }
-        console.log(transactionObj, '-----------------------------transactionObj------------')
 
         const user = await UserModel.findOne({
           where: { id: userId }
         })
-        console.log(user, '-----------------------------user------------')
+
         if (status === 'completed') {
           await primaryCurrencyWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
           const balancePrimaryWallet = plus(+primaryCurrencyWallet.amount, +amount)
@@ -225,95 +222,3 @@ export default class DepositCallbackService extends ServiceBase {
     }
   }
 }
-
-// {
-//   actioneeType: 'USER',
-//   actioneeId: '1',
-//   amount: NaN,
-//   targetWalletId: '3',
-//   status: 'PAID',
-//   paymentMethod: 'cryptoPay',
-//   paymentGateway: 'cryptoPay',
-//   transactionType: 'deposit',
-//   transactionDateTime: '2025-10-10:08:40:27',
-//   currencyId: '3',
-//   isSuccess: false,
-//   paymentGatewayTxnId: 'pay_abc123xyz',
-//   moreDetails: {
-//     pageId: 'pay_abc123xyz',
-//     status: 'PAID',
-//     clientReferenceId: 'cus_dce2a68c22e4663f',
-//     customer: {
-//       id: 'cus_abc123xyz',
-//       referenceId: '11',
-//       email: 'customer@example.com'
-//     },
-//     currency: 'USD',
-//     amount: 100,
-//     payinDetails: {
-//       amount: 100,
-//       currency: 'USD',
-//       type: 'CARD',
-//       scheme: 'AMEX',
-//       last4: '0602',
-//       cardType: 'CREDIT',
-//       bin: '377910',
-//       issuer: 'DBS BANK LTD'
-//     },
-//     source: 'direct'
-//   },
-//   primaryWalletId: '1',
-//   chargeCurrency: undefined,
-//   receivedCurrency: undefined,
-//   receivedAmount: 100,
-//   network: undefined
-// } -----------------------------transactionObj------------
-
-// dataValues: {
-//     id: '1',
-//     firstName: null,
-//     lastName: null,
-//     email: 'rverma@grepruby.io',
-//     emailVerified: true,
-//     encryptedPassword: '$2b$15$l7L1V2eYBi7JrZUuwwb63Oh3fuI7qhC73IWtmrstbVJXqOsN.vaqO',
-//     phone: null,
-//     phoneCode: null,
-//     phoneVerified: false,
-//     dateOfBirth: null,
-//     gender: null,
-//     profileImageUrl: null,
-//     locale: null,
-//     signInCount: 9,
-//     signInIp: '::ffff:172.21.0.1',
-//     parentType: null,
-//     parentId: null,
-//     userName: 'rverma7',
-//     countryCode: null,
-//     active: true,
-//     selfExclusion: null,
-//     deletedAt: null,
-//     vipLevel: 0,
-//     nickName: null,
-//     disabledAt: null,
-//     disabledByType: null,
-//     disabledById: null,
-//     nonce: null,
-//     ethereumAddress: null,
-//     twoFactorSecretKey: null,
-//     twoFactorEnabled: false,
-//     referralCode: null,
-//     referrerCode: null,
-//     affiliatedBy: null,
-//     lastLogin: 2025-10-10T06:17:28.691Z,
-//     userType: 'USER',
-//     country: null,
-//     userUniqueId: 'fa6f87ed-e5f1-4c97-b5b8-ac2f56594bfd',
-//     sumsubKycStatus: null,
-//     applicantId: null,
-//     isWithdrawEnabled: true,
-//     betCount: 0,
-//     isLiveStreamingActive: false,
-//     customerId: 'cus_2a7ad03ed4063187',
-//     createdAt: 2025-09-09T12:45:44.044Z,
-//     updatedAt: 2025-10-10T06:17:28.691Z
-//   },

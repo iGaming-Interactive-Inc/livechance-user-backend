@@ -2,6 +2,7 @@ import axios from 'axios'
 import config from '../../configs/app.config'
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
+// import { v4 as uuidv4 } from 'uuid'
 
 const schema = {
   type: 'object',
@@ -38,7 +39,7 @@ export default class CreatePaymentPageService extends ServiceBase {
         where: { id: userId },
         transaction: sequelizeTransaction
       })
-      console.log(this.args, 'Arguments for payment page creation///////////')
+      // console.log(this.args, 'Arguments for payment page creation///////////')
 
       const payload = {
         currency: this.args.currencyCode,
@@ -48,14 +49,15 @@ export default class CreatePaymentPageService extends ServiceBase {
         // referenceId: existingUser.id,
         // network: this.args.network
         billingEmail: existingUser.email,
-        clientReferenceId: `order-${existingUser.customerId}`,
+        // clientReferenceId: `order-${existingUser.customerId}`,
+        clientReferenceId: `order-cus_${userId}_${Date.now()}`,
         customer: {
           referenceId: existingUser.id
         },
         successReturnUrl: 'https://www.livechance.com',
         failReturnUrl: 'https://www.livechance.com'
       }
-      console.log('Payload for payment page:', payload)
+      // console.log('Payload for payment page:', payload)
 
       if (!existingUser || !existingUser.customerId) {
         return this.addError('CustomerNotFoundError', 'Customer ID not found for this user')
@@ -70,10 +72,10 @@ export default class CreatePaymentPageService extends ServiceBase {
       }
 
       const response = await axios.post(apiUrl, payload, { headers })
-      console.log('Breeze Payment Page Response:///////////////', response.data)
+      // console.log('Breeze Payment Page Response:///////////////', response.data)
       return { data: response.data, successful: true }
     } catch (error) {
-      console.log('===================error', error)
+      // console.log('===================error', error)
 
       console.error('Error creating payment page:', error.response?.data || error.message)
       return this.addError('SomethingWentWrongErrorType', 'Failed to create payment page')
