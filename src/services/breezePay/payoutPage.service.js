@@ -51,7 +51,7 @@ export default class CreatePayoutService extends ServiceBase {
           referenceId: existingUser.id,
           email: existingUser.email
         },
-        clientReferenceId: '20230915123456', // Unique reference for this payout
+        clientReferenceId: existingUser.customerId, // Unique reference for this payout
         // clientReferenceId: '<unique client reference ID>',
         releaseMethod: 'AUTOMATIC',
         // referenceId: `payout-${Date.now()}`,
@@ -63,25 +63,24 @@ export default class CreatePayoutService extends ServiceBase {
         failReturnUrl: 'https://www.livechance.com'
       }
 
-      console.log('Payout Payload:=========', payload)
+      // console.log('Payout Payload:=========', payload)
 
-      // ✅ API call setup
-      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payouts`
+      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payouts?livemode=false`
       const apiKey = config.get('breezecash.breezecash_api_key')
 
       const headers = {
         'Content-Type': 'application/json',
         Authorization: `Basic ${Buffer.from(apiKey + ':').toString('base64')}`
       }
+      console.log('Headers:=', headers)
 
-      // ✅ Make request to Breeze API
       const response = await axios.post(apiUrl, payload, { headers })
 
-      console.log('✅ Breeze Payout Response:======', response)
+      // console.log(' Breeze Payout Response:======', response)
 
       return { data: response.data, successful: true }
     } catch (error) {
-      console.error('❌ Error creating payout:===============', error.response?.data || error.message)
+      console.error('Error creating payout:=', error.response?.data || error.message)
       return this.addError('SomethingWentWrongErrorType', 'Failed to create payout')
     }
   }

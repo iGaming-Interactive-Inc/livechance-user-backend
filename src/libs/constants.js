@@ -157,7 +157,10 @@ export const TRANSACTION_STATUS = {
   NEW: 'new',
   EXPIRED: 'expired',
   UNPAID: 'unpaid',
-  PAID: 'paid'
+  PAID: 'paid',
+  CREATED: 'created',
+  PROCESSED: 'processed'
+
 }
 
 export const WALLET_EMIT_TYPES = {

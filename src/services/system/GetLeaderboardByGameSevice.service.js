@@ -6,20 +6,20 @@ import ServiceBase from '../../libs/serviceBase'
 const schema = {
   type: 'object',
   properties: {
-    gameId: { type: 'integer' }, 
+    gameId: { type: 'integer' },
     limit: { type: 'string', default: '15' }
-  },
+  }
   // required: ['gameId']
 }
 
 const constraints = ajv.compile(schema)
 
 export default class GetLeaderboardByGameService extends ServiceBase {
-  get constraints() {
+  get constraints () {
     return constraints
   }
 
-  async run() {
+  async run () {
     const {
       dbModels: {
         Game: GameModel,
@@ -32,8 +32,8 @@ export default class GetLeaderboardByGameService extends ServiceBase {
       }
     } = this.context
 
-    const {gameId} = this.args
-   // const limit = parseInt(this.args.limit, 10) || 15
+    const { gameId } = this.args
+    // const limit = parseInt(this.args.limit, 10) || 15
 
     // Map of all game models
     const betModels = {
@@ -52,14 +52,13 @@ export default class GetLeaderboardByGameService extends ServiceBase {
     try {
       const result = { currency1: [], currency2: [] }
 
-      
       const fetchTopBets = async (currencyId) => {
         const bets = await Model.findAll({
           where: { result: BET_RESULT.WON, currencyId },
           attributes: ['id', 'userId', 'createdAt', 'betAmount', 'winningAmount', 'currencyId'],
           order: [['createdAt', 'DESC']],
           limit: 50,
-          include: [  
+          include: [
             { model: UserModel, as: 'user', attributes: ['userName'] },
             { model: GameModel, as: 'game', attributes: ['id', 'name'] }
           ]

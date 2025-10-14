@@ -497,7 +497,7 @@ export default class SystemController {
     }
   }
 
-   /**
+  /**
 * Controller method to get Winners list
 * @static
 * @param {object} req - object contains all the request params sent from the client
@@ -506,16 +506,15 @@ export default class SystemController {
 * @memberof SystemController
 */
 
-static async getLeaderboardByGame(req, res, next) {
-  try {
-    
-    const { result, successful, errors } = await GetLeaderboardByGameService.execute(
-      req.query, // args now include gameId
-      req.context
-    )
-    sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
-  } catch (error) {
-    next(error)
+  static async getLeaderboardByGame (req, res, next) {
+    try {
+      const { result, successful, errors } = await GetLeaderboardByGameService.execute(
+        req.query, // args now include gameId
+        req.context
+      )
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
   }
-}
 }
