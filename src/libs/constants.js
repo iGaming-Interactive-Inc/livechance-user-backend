@@ -14,7 +14,7 @@ export const SOCKET_NAMESPACES = {
   TRANSACTION: '/transaction',
   LIVE_WINS: '/live-wins',
   SYSTEM: '/system',
-  BONUS: '/bonus',
+  BONUS: '/bonus'
 }
 
 export const SOCKET_EMITTERS = {
@@ -373,4 +373,17 @@ export const DATE_OPTION = {
   DAY: 'day',
   WEEK: 'week',
   MONTH: 'month'
+}
+
+// Deposit events
+export const DEPOSIT_EVENTS = {
+  PAYMENT_SUCCEEDED: 'PAYMENT_SUCCEEDED',
+  PAYMENT_EXPIRED: 'PAYMENT_EXPIRED',
+  PAYMENT_CREATED: 'PAYMENT_CREATED'
+}
+
+// Withdrawal events
+export const WITHDRAWAL_EVENTS = {
+  PAYOUT_PAGE_STATUS_UPDATE: 'PAYOUT_PAGE_STATUS_UPDATE',
+  PAYOUT_PAGE_PENDING_STATUS_UPDATE: 'PAYOUT_PAGE_PENDING_STATUS_UPDATE'
 }

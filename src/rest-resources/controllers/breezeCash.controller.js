@@ -5,6 +5,7 @@ import CreatePayoutService from '../../services/breezePay/payoutPage.service.js'
 import DepositCallbackService from '../../services/breezePay/depositCallBack.service.js'
 import WithdrawCallbackService from '../../services/breezePay/withdarawCallBack.service.js'
 import GetPaymentPageService from '../../services/breezePay/getPaymentPage.service'
+import { DEPOSIT_EVENTS, WITHDRAWAL_EVENTS } from '../../libs/constants'
 /**
  * cryptoPay Controller for handling all the request of /cryptoPay
  *
@@ -63,47 +64,39 @@ export default class BreezeCashController {
      * @param {function} next - function to execute next middleware
      * @memberof CoinPayment
      */
-  static async depositCallback (req, res, next) {
-    try {
-      const { result, successful, errors } = await DepositCallbackService.execute(req.body, req.context)
-      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
-    } catch (error) {
-      next(error)
-    }
-  }
-
-  /**
-     * Controller method to handle the request for /deposit-callback
-     *
-     * @static
-     * @param {object} req - object contains all the request params sent from the client
-     * @param {object} res - object contains all the response params sent to the client
-     * @param {function} next - function to execute next middleware
-     * @memberof CoinPayment
-     */
-  static async withdrawCallback (req, res, next) {
-    try {
-      const { result, successful, errors } = await WithdrawCallbackService.execute(req.body, req.context)
-      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
-    } catch (error) {
-      next(error)
-    }
-  }
-
-  /**
-     * Controller method to handle the request for /deposit-callback
-     *
-     * @static
-     * @param {object} req - object contains all the request params sent from the client
-     * @param {object} res - object contains all the response params sent to the client
-     * @param {function} next - function to execute next middleware
-     * @memberof CoinPayment
-     */
   static async getPaymentPage (req, res, next) {
     try {
       const { result, successful, errors } = await GetPaymentPageService.execute(req.query, req.context)
-      // console.log(req.query, 'req.query=========')
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async breezeCashCallBack (req, res, next) {
+    try {
+      const type = req.body.type
+
+      // Convert constants object to array of values
+      const depositEvents = Object.values(DEPOSIT_EVENTS)
+      const withdrawalEvents = Object.values(WITHDRAWAL_EVENTS)
+
+      if (depositEvents.includes(type)) {
+        const { result, successful, errors } = await DepositCallbackService.execute(req.body, req.context)
+        return sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+      }
+
+      if (withdrawalEvents.includes(type)) {
+        const { result, successful, errors } = await WithdrawCallbackService.execute(req.body, req.context)
+        return sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+      }
+
+      // Unknown event type
+      return sendResponse({ req, res, next }, {
+        result: null,
+        successful: false,
+        serviceErrors: [`Unknown webhook type: ${type}`]
+      })
     } catch (error) {
       next(error)
     }

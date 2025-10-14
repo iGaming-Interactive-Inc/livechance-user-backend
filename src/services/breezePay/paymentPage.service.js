@@ -59,9 +59,9 @@ export default class CreatePaymentPageService extends ServiceBase {
       }
       // console.log('Payload for payment page:', payload)
 
-      if (!existingUser || !existingUser.customerId) {
-        return this.addError('CustomerNotFoundError', 'Customer ID not found for this user')
-      }
+      // if (!existingUser || !existingUser.customerId) {
+      //   return this.addError('CustomerNotFoundError', 'Customer ID not found for this user')
+      // }
 
       const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payment_pages`
       const apiKey = config.get('breezecash.breezecash_api_key')

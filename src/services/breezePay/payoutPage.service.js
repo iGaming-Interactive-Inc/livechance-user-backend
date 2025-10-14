@@ -39,10 +39,6 @@ export default class CreatePayoutService extends ServiceBase {
         transaction: sequelizeTransaction
       })
 
-      if (!existingUser || !existingUser.customerId) {
-        return this.addError('CustomerNotFoundError', 'Customer ID not found for this user')
-      }
-
       // ✅ Prepare payout payload
       const payload = {
         amount: this.args.amount, // e.g. 5000 (in smallest currency unit)
@@ -51,21 +47,18 @@ export default class CreatePayoutService extends ServiceBase {
           referenceId: existingUser.id,
           email: existingUser.email
         },
-        clientReferenceId: existingUser.customerId, // Unique reference for this payout
-        // clientReferenceId: '<unique client reference ID>',
+        clientReferenceId: `cus_${userId}_${Date.now()}`,
         releaseMethod: 'AUTOMATIC',
-        // referenceId: `payout-${Date.now()}`,
-        // description: this.args.description || 'User withdrawal payout',
-        // customer: {
-        //   id: existingUser.customerId
-        // },
         successReturnUrl: 'https://www.livechance.com',
-        failReturnUrl: 'https://www.livechance.com'
+        failureReturnUrl: 'https://www.livechance.com'
+
       }
 
-      // console.log('Payout Payload:=========', payload)
+      // if (!existingUser || !existingUser.customerId) {
+      //   return this.addError('CustomerNotFoundError', 'Customer ID not found for this user')
+      // }
 
-      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payouts?livemode=false`
+      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payout_pages?livemode=false`
       const apiKey = config.get('breezecash.breezecash_api_key')
 
       const headers = {
@@ -75,8 +68,6 @@ export default class CreatePayoutService extends ServiceBase {
       console.log('Headers:=', headers)
 
       const response = await axios.post(apiUrl, payload, { headers })
-
-      // console.log(' Breeze Payout Response:======', response)
 
       return { data: response.data, successful: true }
     } catch (error) {

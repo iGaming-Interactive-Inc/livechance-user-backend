@@ -35,20 +35,11 @@ breezeCashRoutes
   )
 
 breezeCashRoutes
-  .route('/deposit-callback').post(
+  .route('/callback').post(
     contextMiddleware(true),
     requestValidationMiddleware(),
     authenticationMiddleWare,
-    BreezeCashController.depositCallback,
-    responseValidationMiddleware()
-  )
-
-breezeCashRoutes
-  .route('/withdraw-callback').post(
-    contextMiddleware(true),
-    requestValidationMiddleware(),
-    authenticationMiddleWare,
-    BreezeCashController.withdrawCallback,
+    BreezeCashController.breezeCashCallBack,
     responseValidationMiddleware()
   )
 
