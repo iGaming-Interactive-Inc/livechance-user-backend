@@ -71,7 +71,7 @@ export default class SignupService extends ServiceBase {
       lastName: this.args.lastName,
       email: this.args?.email?.toLowerCase?.(),
       userName: this.args?.userName?.toLowerCase?.(),
-      referrerCode: this.args.referrerCode,
+      referrerCode: this.args.referrerCode === '' ? null : this.args.referrerCode,
       affiliatedBy: this.args.affiliatedBy,
       dateOfBirth: this.args.dateOfBirth,
       emailVerified: false
