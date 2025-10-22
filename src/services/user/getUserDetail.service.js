@@ -1,5 +1,5 @@
 import { getCachedData } from '../../helpers/redis.helpers'
-import { DEFAULT_GAME_ID } from '../../libs/constants'
+import { BONUS_TYPES, DEFAULT_GAME_ID } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 import { getServerSeedCacheKey } from '../../utils/user.utils'
 import crypto from 'crypto'
@@ -16,10 +16,13 @@ export default class GetUserDetailService extends ServiceBase {
       dbModels: {
         User: UserModel,
         Wallet: WalletModel,
-        Currency: CurrencyModel
+        Currency: CurrencyModel,
+        UserBonus: UserBonusModel,
+        Bonus: BonusModel,
       },
       sequelizeTransaction
     } = this.context
+    let welcomeBonus = null
 
     const user = await UserModel.findOne({
       where: {
@@ -41,12 +44,27 @@ export default class GetUserDetailService extends ServiceBase {
       transaction: sequelizeTransaction
     })
 
+    if (+user.signInCount === 1) {
+      const userBonus = await UserBonusModel.findOne({
+        where: { userId: this.context.auth.id, bonusType: BONUS_TYPES.REGISTRATION },
+        include: [
+          {
+            model: BonusModel,
+            required: false,
+            as: 'bonus'
+          }
+        ],
+        transaction: sequelizeTransaction
+      })
+      welcomeBonus = userBonus?.toJSON() || null
+    }
+
     const serverSeedHash = {
       rouletteGameServerSeedHash: crypto.createHash('sha256').update(await getCachedData(getServerSeedCacheKey(user.id, DEFAULT_GAME_ID.ROULETTE))).digest('hex'),
       blackJackGameServerSeedHash: crypto.createHash('sha256').update(await getCachedData(getServerSeedCacheKey(user.id, DEFAULT_GAME_ID.BLACKJACK))).digest('hex'),
       diceGameServerSeedHash: crypto.createHash('sha256').update(await getCachedData(getServerSeedCacheKey(user.id, DEFAULT_GAME_ID.DICE))).digest('hex')
     }
 
-    return { user: user.toJSON(), serverSeedHash }
+    return { user: user.toJSON(), serverSeedHash, ...(welcomeBonus ? { welcomeBonus } : {}) }
   }
 }
