@@ -41,10 +41,11 @@ export default class LoginService extends ServiceBase {
       password: this.args.password,
       userToken: this.args.userToken
     }
+    let welcomeBonus = null
 
-    const { dbModels: { 
-      User: UserModel, 
-      LoginLog: LoginLogModel, 
+    const { dbModels: {
+      User: UserModel,
+      LoginLog: LoginLogModel,
       UserBonus: UserBonusModel,
       Bonus: BonusModel
     }, sequelizeTransaction } = this.context
@@ -61,7 +62,7 @@ export default class LoginService extends ServiceBase {
     }
 
     const user = await UserModel.findOne({ where: whereCondition, transaction: sequelizeTransaction })
-    
+
     if (!user) return this.addError('UserNotExistsErrorType', `user with email: ${userObj.userNameOrEmail} not found`)
 
       if (!user.emailVerified) return this.addError('EmailNotVerifiedErrorType', `email: ${userObj.userNameOrEmail} is not verified`)
@@ -84,9 +85,9 @@ export default class LoginService extends ServiceBase {
         ],
         transaction: sequelizeTransaction
       })
-      BonusEmitter.emitBonus(userBonus, userId)
-      user.signInCount += 1
+      welcomeBonus = userBonus?.toJSON() || null
     }
+    user.signInCount += 1
 
     user.signInIp =
       (this.context.req.headers['x-forwarded-for'] || '').split(',')[0] ||
@@ -145,6 +146,13 @@ export default class LoginService extends ServiceBase {
     const payload = ''
     const zegocloudToken = generateToken04(APP_ID, userId, ZEGO_SECRET_KEY, 3600, payload)
 
-    return { accessToken, serverSeedHash: { rouletteGameServerSeedHash, blackJackGameServerSeedHash, diceGameServerSeedHash }, message, user: user.toJSON(), zegocloudToken }
+    return {
+      accessToken,
+      serverSeedHash: { rouletteGameServerSeedHash, blackJackGameServerSeedHash, diceGameServerSeedHash },
+      message,
+      user: user.toJSON(),
+      zegocloudToken,
+      ...(welcomeBonus ? { welcomeBonus } : {})
+    }
   }
 }
