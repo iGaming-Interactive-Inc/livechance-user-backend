@@ -6,6 +6,7 @@ import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import jwt from 'jsonwebtoken'
 import config from '../../configs/app.config'
 import HandleBonusWageringService from '../bonus/handleBonusWagering.service'
+import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 
 const schema = {
   type: 'object',
@@ -155,7 +156,11 @@ export default class St8DebitCallbackService extends ServiceBase {
 
       await CasinoTransactionModel.create(transactionObject, { transaction: sequelizeTransaction })
 
+      // Track wagering in OLD system (UserBonus) - for backward compatibility
       await HandleBonusWageringService.execute({ userId: userDetail.id, userWalletId: userWallet.id, betAmount: +amount }, this.context)
+
+      // Track wagering in NEW system (WalletSource) - for redemption module
+      await HandleMultiSourceWageringService.execute({ userId: userDetail.id, userWalletId: userWallet.id, betAmount: +amount }, this.context)
 
       responseObject.status = 'ok'
       responseObject.balance = String(balance)

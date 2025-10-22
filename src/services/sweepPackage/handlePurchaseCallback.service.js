@@ -1,0 +1,222 @@
+import ServiceBase from '../../libs/serviceBase'
+import {
+  SOURCE_TYPES,
+  TURNAROUND_MULTIPLIERS,
+  WALLET_SOURCE_STATUS,
+  TRANSACTION_STATUS,
+  TRANSACTION_TYPES,
+  USER_TYPES,
+  PAYMENT_METHODS,
+  BONUS_TYPES
+} from '../../libs/constants'
+import ajv from '../../libs/ajv'
+import { plus, times, divide } from 'number-precision'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import { syncWalletSourceToScCoin } from '../../helpers/walletSync.helper'
+
+const schema = {
+  type: 'object',
+  properties: {
+    pageId: { type: 'string' },
+    status: { type: ['number', 'null', 'string'] },
+    amount: { type: ['number', 'null'] },
+    bonusId: { type: ['number', 'null'] },
+  },
+  required: ['pageId', 'status', 'amount']
+}
+
+const constraints = ajv.compile(schema)
+
+/**
+ * Service to handle sweep package purchase callback from BreezePay
+ * Creates wallet sources for purchased SC with proper turnaround tracking
+ * @export
+ * @class HandleSweepPackagePurchaseCallbackService
+ * @extends {ServiceBase}
+ */
+export default class HandleSweepPackagePurchaseCallbackService extends ServiceBase {
+  async run () {
+    const {
+      dbModels: {
+        PaymentTransaction: PaymentTransactionModel,
+        Wallet: WalletModel,
+        Currency: CurrencyModel,
+        WalletSource: WalletSourceModel,
+        Bonus: BonusModel
+      },
+      sequelizeTransaction
+    } = this.context
+
+    const {
+      pageId,
+      status,
+      amount,
+      bonusId
+    } = this.args
+
+    try {
+      // Find the transaction
+      const transaction = await PaymentTransactionModel.findOne({
+        where: { paymentGatewayTxnId: pageId },
+        transaction: sequelizeTransaction
+      })
+
+      if (!transaction) {
+        return { status: 404, message: 'Transaction not found' }
+      }
+
+      // If already completed, return early
+      if (transaction.status === TRANSACTION_STATUS.PAID) {
+        return { status: 200, message: 'Transaction already processed' }
+      }
+
+      if (status === 'PAID') {
+        const userId = transaction.actioneeId
+        const packageDetails = transaction.moreDetails || {}
+
+        let bonus = null
+        let expiryDays = 30 // Default 30 days
+
+        if (!bonusId) {
+          bonus = await BonusModel.findOne({
+            where: { bonusType: BONUS_TYPES.PURCHASE }
+          })
+        } else {
+          bonus = await BonusModel.findOne({
+            where: { id: bonusId },
+            transaction: sequelizeTransaction
+          })
+        }
+
+        // Get SC and GC wallets
+        const scWallet = await WalletModel.findOne({
+          where: { ownerId: userId },
+          include: [{
+            model: CurrencyModel,
+            as: 'currency',
+            where: { code: 'SC' }
+          }],
+          lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+          transaction: sequelizeTransaction
+        })
+
+        const gcWallet = await WalletModel.findOne({
+          where: { ownerId: userId },
+          include: [{
+            model: CurrencyModel,
+            as: 'currency',
+            where: { code: 'GC' }
+          }],
+          lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+          transaction: sequelizeTransaction
+        })
+
+        if (!scWallet || !gcWallet) {
+          return this.addError('WalletsNotFoundErrorType', 'SC or GC wallet not found')
+        }
+
+        // Calculate amounts
+        const baseSweepCoin = parseFloat(packageDetails.sweepCoin) || 0
+        const bonusPercentage = parseFloat(packageDetails.bonusPercentage) || 0
+        const bonusSweepCoin = times(baseSweepCoin, divide(bonusPercentage, 100))
+        const totalSweepCoin = plus(baseSweepCoin, bonusSweepCoin)
+        const goldCoin = parseFloat(packageDetails.goldCoin) || 0
+
+        // Update SC wallet
+        scWallet.amount = plus(scWallet.amount, totalSweepCoin)
+        await scWallet.save({ transaction: sequelizeTransaction })
+
+        // Update GC wallet
+        gcWallet.amount = plus(gcWallet.amount, goldCoin)
+        await gcWallet.save({ transaction: sequelizeTransaction })
+
+        // Create WalletSource for purchased SC (includes base + bonus)
+        // All purchased SC requires 1x turnaround as per requirements
+        const walletSource = await WalletSourceModel.create({
+          userId,
+          walletId: scWallet.id,
+          sourceType: SOURCE_TYPES.PURCHASE,
+          initialAmount: totalSweepCoin,
+          turnaroundMultiplier: bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.PURCHASE,
+          requiredPlaythrough: times(totalSweepCoin, bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.PURCHASE),
+          completedPlaythrough: 0,
+          redeemableAmount: 0,
+          status: WALLET_SOURCE_STATUS.ACTIVE,
+          transactionId: transaction.transactionId,
+          expiresAt: null // Purchases don't expire
+        }, {
+          transaction: sequelizeTransaction
+        })
+
+        // Update transaction status
+        transaction.status = TRANSACTION_STATUS.PAID
+        transaction.isSuccess = true
+        transaction.moreDetails = {
+          ...packageDetails,
+          baseSweepCoin,
+          bonusSweepCoin,
+          totalSweepCoin,
+          goldCoin,
+          walletSourceId: walletSource.id
+        }
+        await transaction.save({ transaction: sequelizeTransaction })
+
+        // Create separate transaction for GC
+        await PaymentTransactionModel.create({
+          actioneeType: USER_TYPES.USER,
+          actioneeId: userId,
+          amount: goldCoin,
+          status: TRANSACTION_STATUS.PAID,
+          transactionType: TRANSACTION_TYPES.DEPOSIT,
+          targetWalletId: gcWallet.walletId,
+          currencyId: gcWallet.currencyId,
+          paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
+          isSuccess: true,
+          moreDetails: {
+            packageId: packageDetails.packageId,
+            relatedTransaction: transaction.transactionId
+          }
+        }, {
+          transaction: sequelizeTransaction
+        })
+
+        // Sync wallet.scCoin fields with wallet_sources
+        await syncWalletSourceToScCoin({
+          wallet: scWallet,
+          WalletSourceModel,
+          transaction: sequelizeTransaction
+        })
+
+        // Emit wallet updates (includes updated scCoin fields)
+        WalletEmitter.emitUserWalletBalance(scWallet?.toJSON(), userId)
+        WalletEmitter.emitUserWalletBalance(gcWallet?.toJSON(), userId)
+
+        return {
+          status: 200,
+          message: 'Purchase processed successfully',
+          sweepCoin: {
+            base: baseSweepCoin,
+            bonus: bonusSweepCoin,
+            total: totalSweepCoin
+          },
+          goldCoin,
+          walletSourceId: walletSource.id,
+          scCoin: scWallet.scCoin // Return updated scCoin breakdown
+        }
+      } else if (status === 'EXPIRED' || status === 'CANCELLED') {
+        transaction.status = TRANSACTION_STATUS[status]
+        await transaction.save({ transaction: sequelizeTransaction })
+        return { status: 200, message: `Transaction ${status.toLowerCase()}` }
+      } else if (status === 'PENDING') {
+        transaction.status = TRANSACTION_STATUS.PENDING
+        await transaction.save({ transaction: sequelizeTransaction })
+        return { status: 200, message: 'Transaction pending' }
+      }
+
+      return { status: 202, message: 'Unknown status' }
+    } catch (error) {
+      console.error('HandleSweepPackagePurchaseCallbackService Error:', error)
+      return this.addError('CallbackProcessingErrorType', error.message || 'Error processing callback')
+    }
+  }
+}

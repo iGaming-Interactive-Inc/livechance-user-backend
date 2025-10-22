@@ -16,6 +16,15 @@ const getSweepPackagesSchema = {
   },
 }
 
+const purchaseSweepPackageSchema = {
+  bodySchema: {
+    type: 'object',
+    properties: {
+      packageId: { type: 'number' }
+    },
+    required: ['packageId']
+  }
+}
 
 const sweepPackageRoutes = express.Router()
 
@@ -28,6 +37,18 @@ sweepPackageRoutes
     authenticationMiddleWare,
     requestValidationMiddleware(getSweepPackagesSchema),
     SweepPackageController.getAllSweepPackages,
+    responseValidationMiddleware()
+  )
+
+// route ---> /sweep-package/purchase
+sweepPackageRoutes
+  .route('/purchase')
+  .post(
+    rateLimiterMiddleware(10, 15),
+    contextMiddleware(true),
+    authenticationMiddleWare,
+    requestValidationMiddleware(purchaseSweepPackageSchema),
+    SweepPackageController.purchaseSweepPackage,
     responseValidationMiddleware()
   )
 

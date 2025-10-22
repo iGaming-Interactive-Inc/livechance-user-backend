@@ -7,9 +7,10 @@ export default class CustomerRequest extends ServiceBase {
     try {
       const {
         dbModels: { User: UserModel },
-        auth: { id: userId },
         sequelizeTransaction
       } = this.context
+
+      const userId = this.args.userId || this.context.auth.id
 
       const existingUser = await UserModel.findOne({
         where: { id: userId },
@@ -21,7 +22,7 @@ export default class CustomerRequest extends ServiceBase {
       }
 
       const payload = JSON.stringify({
-        referenceId: existingUser.id,
+        referenceId: existingUser.userName,
         email: existingUser.email,
         // firstName: existingUser.firstName,
         // middleName: 'K',

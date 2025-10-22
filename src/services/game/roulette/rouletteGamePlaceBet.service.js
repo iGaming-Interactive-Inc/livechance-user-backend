@@ -6,19 +6,20 @@ import { generateServerSeedHash } from '../../../helpers/encryption.helpers'
 import { getCachedData } from '../../../helpers/redis.helpers'
 import { BET_RESULT, DEFAULT_GAME_ID, ROULETTE_ACCEPTED_BET_TYPES, TRANSACTION_STATUS } from '../../../libs/constants'
 import ServiceBase from '../../../libs/serviceBase'
-import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 import RouletteGameEmitter from '../../../socket-resources/emitters/rouletteGame.emitter'
 import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
-import { ROULETTE_BETS, ROULETTE_BET_TYPES, ROULETTE_PAYOUTS } from '../../../utils/roulette.utils'
 import { getServerSeedCacheKey } from '../../../utils/user.utils'
-import sendSlackNotification from '../../betterStack/slackNotifier.service'
-import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
 import CreateCreditTransactionService from '../common/createCreditTransaction.service'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
 import RouletteGameGenerateResult from './rouletteGameGenerateResult.service'
 import RouletteGameBetsService from './roulleteGameGetBets.service'
+import { ROULETTE_BETS, ROULETTE_BET_TYPES, ROULETTE_PAYOUTS } from '../../../utils/roulette.utils'
+import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
+import HandleMultiSourceWageringService from '../../wagering/handleMultiSourceWagering.service'
+import sendSlackNotification from '../../betterStack/slackNotifier.service'
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
 
 /**
  *
@@ -226,7 +227,12 @@ export default class RouletteGamePlaceBetService extends ServiceBase {
       // }
       await userWallet.save({ transaction: sequelizeTransaction })
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
+
+      // Track wagering in OLD system (UserBonus) - for backward compatibility
       await HandleBonusWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
+
+      // Track wagering in NEW system (WalletSource) - for redemption module
+      await HandleMultiSourceWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
 
       const debitTransaction = await CreateDebitTransactionService.run({
         betData: rouletteGameBet,

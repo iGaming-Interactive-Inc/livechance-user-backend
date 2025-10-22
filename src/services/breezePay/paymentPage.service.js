@@ -2,6 +2,8 @@ import axios from 'axios'
 import config from '../../configs/app.config'
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
+import moment from 'moment'
+import { PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS, TRANSACTION_TYPES, USER_TYPES } from '../../libs/constants'
 // import { v4 as uuidv4 } from 'uuid'
 
 const schema = {
@@ -10,9 +12,10 @@ const schema = {
     currencyCode: { type: 'string' },
     // network: { type: 'string' },
     // code: { type: 'string' },
-    amount: { type: 'number' }
+    amount: { type: 'number' },
+    packageId: { type: ['string', 'number'] }
   },
-  required: ['currencyCode', 'amount']
+  required: ['currencyCode', 'amount', 'packageId']
 }
 
 const constraints = ajv.compile(schema)
@@ -29,7 +32,13 @@ export default class CreatePaymentPageService extends ServiceBase {
   async run () {
     try {
       const {
-        dbModels: { User: UserModel },
+        dbModels: {
+          User: UserModel,
+          PaymentTransaction: PaymentTransactionModel,
+          Wallet: WalletModel,
+          Currency: CurrencyModel,
+          SweepPackage: SweepPackageModel
+        },
         auth: { id: userId },
         sequelizeTransaction
       } = this.context
@@ -52,7 +61,7 @@ export default class CreatePaymentPageService extends ServiceBase {
         // clientReferenceId: `order-${existingUser.customerId}`,
         clientReferenceId: `order-cus_${userId}_${Date.now()}`,
         customer: {
-          referenceId: existingUser.id
+          referenceId: existingUser.userName
         },
         successReturnUrl: 'https://www.livechance.com',
         failReturnUrl: 'https://www.livechance.com'
@@ -73,6 +82,97 @@ export default class CreatePaymentPageService extends ServiceBase {
 
       const response = await axios.post(apiUrl, payload, { headers })
       // console.log('Breeze Payment Page Response:///////////////', response.data)
+
+      const primaryCurrencyWallet = await WalletModel.findOne({
+        where: { ownerId: userId, primary: true },
+        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+        transaction: sequelizeTransaction
+      })
+
+      // Get SweepPackage Details
+      const sweepPackage = await SweepPackageModel.findOne({
+        where: { id: this.args.packageId },
+        transaction: sequelizeTransaction
+      })
+
+      if (!sweepPackage) {
+        return this.addError('InvalidPackageError', 'The specified sweep package does not exist')
+      }
+
+      const pageId = response?.data?.data?.id
+
+      // Get SC and GC wallets
+      const scWallet = await WalletModel.findOne({
+        where: { ownerId: userId },
+        include: [{
+          model: CurrencyModel,
+          as: 'currency',
+          where: { code: 'SC' }
+        }],
+        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+        transaction: sequelizeTransaction
+      })
+
+      // const gcWallet = await WalletModel.findOne({
+      //   where: { ownerId: userId },
+      //   include: [{
+      //     model: CurrencyModel,
+      //     as: 'currency',
+      //     where: { code: 'GC' }
+      //   }],
+      //   lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+      //   transaction: sequelizeTransaction
+      // })
+
+      const scWalletTransactionObj = {
+        actioneeType: USER_TYPES.USER,
+        actioneeId: userId,
+        amount: this.args.amount,
+        targetWalletId: scWallet.id,
+        status: TRANSACTION_STATUS.UNPAID,
+        paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
+        paymentGateway: PAYMENT_GATEWAY.BREEZE_CASH,
+        transactionType: TRANSACTION_TYPES.DEPOSIT,
+        transactionDateTime: moment().format('yyyy-MM-DD:HH:mm:ss'),
+        currencyId: scWallet.currencyId,
+        isSuccess: false,
+        paymentGatewayTxnId: pageId,
+        moreDetails: {
+          isPurchase: true,
+          packageId: sweepPackage.id,
+          sweepCoin: sweepPackage.sweepCoin,
+          goldCoin: sweepPackage.goldCoin,
+          bonusPercentage: sweepPackage.bonusPercentage
+        },
+        primaryWalletId: primaryCurrencyWallet.id,
+        chargeCurrency: this.args.currencyCode,
+        receivedCurrency: 'SC',
+        receivedAmount: sweepPackage.sweepCoin
+      }
+
+      // const gcWalletTransactionObj = {
+      //   actioneeType: USER_TYPES.USER,
+      //   actioneeId: userId,
+      //   amount: this.args.amount,
+      //   targetWalletId: gcWallet.id,
+      //   status: TRANSACTION_STATUS.UNPAID,
+      //   paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
+      //   paymentGateway: PAYMENT_GATEWAY.BREEZE_CASH,
+      //   transactionType: TRANSACTION_TYPES.DEPOSIT,
+      //   transactionDateTime: moment().format('yyyy-MM-DD:HH:mm:ss'),
+      //   currencyId: gcWallet.currencyId,
+      //   isSuccess: false,
+      //   paymentGatewayTxnId: pageId,
+      //   moreDetails: { isPurchase: true },
+      //   primaryWalletId: primaryCurrencyWallet.id,
+      //   chargeCurrency: this.args.currencyCode,
+      //   receivedCurrency: 'GC',
+      //   receivedAmount: sweepPackage.goldCoin,
+      // }
+
+      await PaymentTransactionModel.create(scWalletTransactionObj, { transaction: sequelizeTransaction })
+      // await PaymentTransactionModel.create(gcWalletTransactionObj, { transaction: sequelizeTransaction })
+
       return { data: response.data, successful: true }
     } catch (error) {
       // console.log('===================error', error)

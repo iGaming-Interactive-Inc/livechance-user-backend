@@ -6,12 +6,13 @@ import APIError from '../../../errors/api.error'
 import ajv from '../../../libs/ajv'
 import { ATOMIC_ROULETTE_BET_TYPES, BET_RESULT, DEFAULT_GAME_ID, ROULETTE_GAME_STATE } from '../../../libs/constants'
 import ServiceBase from '../../../libs/serviceBase'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
 import { ROULETTE_BET_TYPES } from '../../../utils/atomicRoulette.utils'
-import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
+import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
+import HandleMultiSourceWageringService from '../../wagering/handleMultiSourceWagering.service'
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 const constraints = ajv.compile({
   type: 'object',
   properties: {
@@ -145,7 +146,13 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
       }, this.context)
 
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
+
+      // Track wagering in OLD system (UserBonus) - for backward compatibility
       await HandleBonusWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
+
+      // Track wagering in NEW system (WalletSource) - for redemption module
+      await HandleMultiSourceWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
+
       if (atomicRouletteGameBet.result === BET_RESULT.WON) {
         const liveWinPayload = {
           game: 'AtomicRoulette',

@@ -5,11 +5,12 @@ import { minus } from 'number-precision'
 import APIError from '../../../errors/api.error'
 import { CRASH_GAME_STATE, DEFAULT_GAME_ID } from '../../../libs/constants'
 import ServiceBase from '../../../libs/serviceBase'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
-import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
+import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
+import HandleMultiSourceWageringService from '../../wagering/handleMultiSourceWagering.service'
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 
 /**
  *
@@ -143,7 +144,11 @@ export default class CrashGamePlaceBetService extends ServiceBase {
 
       await userWallet.save({ transaction: sequelizeTransaction })
 
+      // Track wagering in OLD system (UserBonus) - for backward compatibility
       await HandleBonusWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
+
+      // Track wagering in NEW system (WalletSource) - for redemption module
+      await HandleMultiSourceWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
 
       await CreateDebitTransactionService.execute({
         gameId: DEFAULT_GAME_ID.CRASH,

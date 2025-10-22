@@ -6,6 +6,7 @@ import config from '../../configs/app.config'
 import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
 import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
+import { EMAIL_TEMPLATE_CATEGORY, SALT_ROUNDS, USER_TYPES } from '../../libs/constants'
 
 const schema = {
   type: 'object',
@@ -164,8 +165,7 @@ export default class SignupService extends ServiceBase {
       })
 
       // Bonus can be given after email verification if you want
-      // const primaryWallet = newUser.wallets.find(wallet => wallet.primary)
-      // await DistributeRegistrationBonusService.execute({ userId: newUser.id, userWalletId: primaryWallet.id }, this.context)
+      // await DistributeRegistrationBonusService.execute({ userId: newUser.id }, this.context)
 
       return {
         message: 'User Registered, please verify your email',

@@ -8,19 +8,20 @@ import { getCachedData } from '../../../helpers/redis.helpers'
 import ajv from '../../../libs/ajv'
 import { BET_RESULT, DEFAULT_GAME_ID } from '../../../libs/constants'
 import ServiceBase from '../../../libs/serviceBase'
-import DiceGameEmitter from '../../../socket-resources/emitters/diceGame.emitter'
-import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
 import { calculateOdds } from '../../../utils/math.utils'
 import { getServerSeedCacheKey } from '../../../utils/user.utils'
-import sendSlackNotification from '../../betterStack/slackNotifier.service'
-import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
 import CreateCreditTransactionService from '../common/createCreditTransaction.service'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
 import DiceGameGenerateResultService from './diceGameGenerateResult.service'
 import DiceGameBetService from './diceGameGetBet.service'
+import DiceGameEmitter from '../../../socket-resources/emitters/diceGame.emitter'
+import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
+import HandleMultiSourceWageringService from '../../wagering/handleMultiSourceWagering.service'
+import sendSlackNotification from '../../betterStack/slackNotifier.service'
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
 
 const schema = {
   type: 'object',
@@ -282,7 +283,11 @@ export default class DiceGamePlaceBetService extends ServiceBase {
 
       await userWallet.save({ transaction: sequelizeTransaction })
 
+      // Track wagering in OLD system (UserBonus) - for backward compatibility
       await HandleBonusWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
+
+      // Track wagering in NEW system (WalletSource) - for redemption module
+      await HandleMultiSourceWageringService.execute({ userId, userWalletId: userWallet.id, betAmount: +betAmount }, this.context)
 
       const debitTransaction = await CreateDebitTransactionService.execute({
         gameId: DEFAULT_GAME_ID.DICE,

@@ -6,6 +6,7 @@ import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 
 import { TRANSACTION_TYPES, USER_TYPES } from '../../libs/constants'
 import HandleBonusWageringService from '../bonus/handleBonusWagering.service'
+import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 
 const schemas = {
   type: 'object',
@@ -119,7 +120,14 @@ export default class JoinLiveStreamService extends ServiceBase {
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
 
       // 9) handle bonus wagering (keeps parity with place-bet flow)
+      // Track wagering in OLD system (UserBonus) - for backward compatibility
       await HandleBonusWageringService.execute(
+        { userId, userWalletId: userWallet.id, betAmount: +costToEnter },
+        this.context
+      )
+
+      // Track wagering in NEW system (WalletSource) - for redemption module
+      await HandleMultiSourceWageringService.execute(
         { userId, userWalletId: userWallet.id, betAmount: +costToEnter },
         this.context
       )

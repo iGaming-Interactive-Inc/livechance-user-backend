@@ -85,8 +85,37 @@ export const BONUS_TYPES = {
   FREESPINS: 'freespins',
   REFERRAL: 'referral',
   CASHBACK: 'cashback',
-  OTHER: 'other'
+  FESTIVE: 'festive',
+  OTHER: 'other',
+  PURCHASE: 'purchase',
 }
+
+export const SOURCE_TYPES = {
+  PURCHASE: 'purchase',
+  WELCOME: 'welcome',
+  CASHBACK: 'cashback',
+  FESTIVE: 'festive',
+  REFERRAL: 'referral',
+  DEPOSIT: 'deposit'
+}
+
+export const TURNAROUND_MULTIPLIERS = {
+  PURCHASE: 1,
+  WELCOME: 3,
+  CASHBACK: 5,
+  FESTIVE: 3,
+  REFERRAL: 3,
+  DEPOSIT: 1
+}
+
+export const WALLET_SOURCE_STATUS = {
+  ACTIVE: 'active',
+  COMPLETED: 'completed',
+  REDEEMED: 'redeemed',
+  EXPIRED: 'expired'
+}
+
+export const MINIMUM_REDEMPTION_AMOUNT = 100
 
 export const BONUS_STATUS = {
   ACTIVE: 'active',

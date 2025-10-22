@@ -7,6 +7,8 @@ import config from '../../configs/app.config'
 import { generateServerSeedHash } from '../../helpers/encryption.helpers'
 import { getUserTokenCacheKey } from '../../utils/user.utils'
 import { setData } from '../../helpers/redis.helpers'
+import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
+import CustomerRequest from '../breezePay/breezeCustomer.service'
 
 const schema = {
   type: 'object',
@@ -127,6 +129,22 @@ export default class VerifyEmailTokenService extends ServiceBase {
     )
     const cacheTokenKey = getUserTokenCacheKey(user.id)
     setData(cacheTokenKey, accessToken, config.get('jwt.loginTokenExpiry'))
+
+    // Bonus can be given after email verification if you want
+    try {
+      await DistributeRegistrationBonusService.execute({ userId: user.id }, this.context)
+    } catch (error) {
+      console.log('Error distributing registration bonus:', error)
+      return this.addError('BonusDistributionErrorType', 'Failed to distribute bonus')
+    }
+
+    // Creating Customer Id for Breeze Cash Integration
+    try {
+      await CustomerRequest.execute({ userId: user.id }, this.context)
+    } catch (error) {
+      console.log('Error creating customer ID:', error)
+      return this.addError('CustomerCreationErrorType', 'Failed to create customer ID')
+    }
 
     const { serverSeedHash: rouletteGameServerSeedHash } = await generateServerSeedHash(user.id, DEFAULT_GAME_ID.ROULETTE)
     const { serverSeedHash: blackJackGameServerSeedHash } = await generateServerSeedHash(user.id, DEFAULT_GAME_ID.BLACKJACK)

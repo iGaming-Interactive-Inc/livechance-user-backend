@@ -1,5 +1,5 @@
 import { getCachedData } from '../../helpers/redis.helpers'
-import { BONUS_TYPES, DEFAULT_GAME_ID } from '../../libs/constants'
+import { BONUS_TYPES, DEFAULT_GAME_ID, SOURCE_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 import { getServerSeedCacheKey } from '../../utils/user.utils'
 import crypto from 'crypto'
@@ -19,6 +19,7 @@ export default class GetUserDetailService extends ServiceBase {
         Currency: CurrencyModel,
         UserBonus: UserBonusModel,
         Bonus: BonusModel,
+        WalletSource: WalletSourceModel,
       },
       sequelizeTransaction
     } = this.context
@@ -58,6 +59,10 @@ export default class GetUserDetailService extends ServiceBase {
       })
       welcomeBonus = userBonus?.toJSON() || null
     }
+    const isFirstPurchaseDone = await WalletSourceModel.findOne({
+      where: { userId: this.context.auth.id, sourceType: SOURCE_TYPES.PURCHASE },
+      transaction: sequelizeTransaction,
+    })
 
     const serverSeedHash = {
       rouletteGameServerSeedHash: crypto.createHash('sha256').update(await getCachedData(getServerSeedCacheKey(user.id, DEFAULT_GAME_ID.ROULETTE))).digest('hex'),
@@ -65,6 +70,13 @@ export default class GetUserDetailService extends ServiceBase {
       diceGameServerSeedHash: crypto.createHash('sha256').update(await getCachedData(getServerSeedCacheKey(user.id, DEFAULT_GAME_ID.DICE))).digest('hex')
     }
 
-    return { user: user.toJSON(), serverSeedHash, ...(welcomeBonus ? { welcomeBonus } : {}) }
+    return {
+      user: {
+        ...user.toJSON(),
+        isFirstPurchaseDone: !!isFirstPurchaseDone
+      },
+      serverSeedHash,
+      ...(welcomeBonus ? { welcomeBonus } : {}),
+    }
   }
 }

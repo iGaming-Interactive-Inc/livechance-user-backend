@@ -1,8 +1,11 @@
 import { plus } from 'number-precision'
+import { Op } from 'sequelize'
 import ajv from '../../libs/ajv'
-import { TRANSACTION_STATUS } from '../../libs/constants'
+import { TRANSACTION_STATUS, WALLET_SOURCE_STATUS } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import { deductFromWalletSources } from '../../helpers/walletSync.helper'
+import CalculateRedeemableBalanceService from '../redemption/calculateRedeemableBalance.service'
 
 const schema = {
   type: 'object',
@@ -20,7 +23,12 @@ export default class WithdrawalCallbackService extends ServiceBase {
     // const responseObject = {}
     try {
       const {
-        dbModels: { Wallet: WalletModel, PaymentTransaction: PaymentTransactionModel, Currency: CurrencyModel },
+        dbModels: {
+          Wallet: WalletModel,
+          PaymentTransaction: PaymentTransactionModel,
+          Currency: CurrencyModel,
+          WalletSource: WalletSourceModel
+        },
         sequelizeTransaction
       } = this.context
 
@@ -57,15 +65,50 @@ export default class WithdrawalCallbackService extends ServiceBase {
 
       if (!walletInfo) return { status: 404, message: 'Wallet not found.' }
 
+      const result = await CalculateRedeemableBalanceService.run()
+
+      if (!result.isEligible) {
+        return this.addError('NotEligibleForRedemption', 'Redemption eligibility criteria not met.')
+      }
+
       // Handle different payout statuses
       switch (paymentStatus) {
         case 'CREATED':
           if (transaction.status === TRANSACTION_STATUS.COMPLETED) {
             return { status: 200, message: 'Transaction already completed...' }
           }
+
+          // Withdrawal successful - deduct from wallet sources and mark as REDEEMED
+          // Get wallet sources that are eligible for redemption (active or completed)
+          const walletSources = await WalletSourceModel.findAll({
+            where: {
+              walletId: walletInfo.id,
+              status: {
+                [Op.in]: [WALLET_SOURCE_STATUS.ACTIVE, WALLET_SOURCE_STATUS.COMPLETED]
+              }
+            },
+            lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletSourceModel },
+            transaction: sequelizeTransaction
+          })
+
+          if (walletSources.length > 0) {
+            // Deduct from sources and mark as REDEEMED when fully depleted
+            await deductFromWalletSources({
+              amount: withdrawAmount / 100, // Convert cents back to SC
+              walletSources,
+              wallet: walletInfo,
+              WalletSourceModel,
+              transaction: sequelizeTransaction
+            })
+          }
+
           transaction.status = TRANSACTION_STATUS.COMPLETED
           transaction.comments = 'The withdrawal was successful'
           await transaction.save({ transaction: sequelizeTransaction })
+
+          // Emit wallet update with new scCoin values
+          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+
           return { status: 200, message: 'Transaction successful.' }
 
         case 'EXPIRED':
