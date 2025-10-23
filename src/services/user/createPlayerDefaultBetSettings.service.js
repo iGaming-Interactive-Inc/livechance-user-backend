@@ -30,7 +30,7 @@ const schema = {
         value: { type: 'string' },
         label: { type: 'string' }
       }
-    },
+    }
   }
 }
 
@@ -62,11 +62,11 @@ export default class CreatePlayerDefaultBetSettingsService extends ServiceBase {
         transaction: sequelizeTransaction
       })
       if (playerBetSetting) {
-      await PlayerBetSettingModel.destroy({
-        where: { userId },
-        transaction: sequelizeTransaction
-      })
-    }
+        await PlayerBetSettingModel.destroy({
+          where: { userId },
+          transaction: sequelizeTransaction
+        })
+      }
       console.log('Previous Player Bet Settings Deleted for userId:', userId)
 
       const newPlayerBetSetting = await PlayerBetSettingModel.create({
@@ -74,7 +74,7 @@ export default class CreatePlayerDefaultBetSettingsService extends ServiceBase {
         userId: userId,
         maxSpins: maxSpins,
         defaultBet: defaultBet,
-        defaultBetAmount: defaultBetAmount,
+        defaultBetAmount: defaultBetAmount
       }, { transaction: sequelizeTransaction })
 
       return { data: newPlayerBetSetting }

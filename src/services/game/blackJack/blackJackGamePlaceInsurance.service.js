@@ -185,25 +185,24 @@ export default class BlackJackGamePlaceInsuranceService extends ServiceBase {
         transaction: sequelizeTransaction
       })
 
-       //When user wins in insurance policy ,emit winning data for leaderboard
-       if(blackJackGameBet.winningAmount>0) {
+      // When user wins in insurance policy ,emit winning data for leaderboard
+      if (blackJackGameBet.winningAmount > 0) {
         const leaderboardPayload = {
-        id: blackJackGameBet.id,
-        userId,
-        userName: user.userName,
-        gameId: DEFAULT_GAME_ID.BLACKJACK,
-        gameName: 'Blackjack',
-        betAmount: blackJackGameBet.betAmount,
-        winningAmount: blackJackGameBet.winningAmount,
-        createdAt: blackJackGameBet.createdAt,
-        currencyId: blackJackGameBet.currencyId
-      }
-      LeaderboardEmitter.emitLeaderboard({
-        gameId: DEFAULT_GAME_ID.BLACKJACK,
-        leaderboard: leaderboardPayload
-      })
-
+          id: blackJackGameBet.id,
+          userId,
+          userName: user.userName,
+          gameId: DEFAULT_GAME_ID.BLACKJACK,
+          gameName: 'Blackjack',
+          betAmount: blackJackGameBet.betAmount,
+          winningAmount: blackJackGameBet.winningAmount,
+          createdAt: blackJackGameBet.createdAt,
+          currencyId: blackJackGameBet.currencyId
         }
+        LeaderboardEmitter.emitLeaderboard({
+          gameId: DEFAULT_GAME_ID.BLACKJACK,
+          leaderboard: leaderboardPayload
+        })
+      }
 
       const winData = {
         userId: blackJackGameBet.userId,

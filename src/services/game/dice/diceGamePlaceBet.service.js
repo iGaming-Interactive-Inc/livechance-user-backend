@@ -207,18 +207,18 @@ export default class DiceGamePlaceBetService extends ServiceBase {
         DiceGameEmitter.emitDiceGamePlacedBets(bet.result)
 
         const leaderboardPayload = {
-        id: diceGameBet.id,
-        userId: userId,
-        userName: user.userName,
-        gameId: DEFAULT_GAME_ID.DICE,
-        gameName: 'Dice',
-        betAmount: betAmount.toString(),
-        winningAmount: winningAmount.toString(),
-        createdAt: new Date().toISOString(),
-        currencyId: currencyId
-      }        
-        LeaderboardEmitter.emitLeaderboard({ 
-          gameId: DEFAULT_GAME_ID.DICE, 
+          id: diceGameBet.id,
+          userId: userId,
+          userName: user.userName,
+          gameId: DEFAULT_GAME_ID.DICE,
+          gameName: 'Dice',
+          betAmount: betAmount.toString(),
+          winningAmount: winningAmount.toString(),
+          createdAt: new Date().toISOString(),
+          currencyId: currencyId
+        }
+        LeaderboardEmitter.emitLeaderboard({
+          gameId: DEFAULT_GAME_ID.DICE,
           leaderboard: leaderboardPayload
         })
 

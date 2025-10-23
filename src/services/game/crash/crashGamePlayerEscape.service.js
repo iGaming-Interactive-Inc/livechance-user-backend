@@ -138,21 +138,21 @@ export default class CrashGamePlayerEscapeService extends ServiceBase {
         createdAt: new Date().toISOString()
       }
 
-    const leaderboardPayload = {
-    id: crashGameBet.id,
-    userId: userId,
-    userName: user.userName,
-    gameId: DEFAULT_GAME_ID.CRASH,
-    gameName: 'Crash',
-    betAmount: crashGameBet.betAmount.toString(),
-    winningAmount: crashGameBet.winningAmount.toString(),
-    createdAt: crashGameBet.createdAt.toISOString(),
-    currencyId: userWallet.currency.id
-  }
-  LeaderboardEmitter.emitLeaderboard({
-    gameId: DEFAULT_GAME_ID.CRASH,
-    leaderboard: leaderboardPayload
-  })
+      const leaderboardPayload = {
+        id: crashGameBet.id,
+        userId: userId,
+        userName: user.userName,
+        gameId: DEFAULT_GAME_ID.CRASH,
+        gameName: 'Crash',
+        betAmount: crashGameBet.betAmount.toString(),
+        winningAmount: crashGameBet.winningAmount.toString(),
+        createdAt: crashGameBet.createdAt.toISOString(),
+        currencyId: userWallet.currency.id
+      }
+      LeaderboardEmitter.emitLeaderboard({
+        gameId: DEFAULT_GAME_ID.CRASH,
+        leaderboard: leaderboardPayload
+      })
       await LiveWinsEmitter.emitLiveWins(liveWinPayload)
     }
     await crashGameBet.save({ transaction: sequelizeTransaction })

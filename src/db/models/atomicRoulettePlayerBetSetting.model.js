@@ -20,10 +20,10 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.JSONB,
       allowNull: true
     },
-   defaultBetAmount: {
+    defaultBetAmount: {
       type: DataTypes.JSONB,
       allowNull: false
-    },
+    }
   }, {
     sequelize,
     underscored: true,
