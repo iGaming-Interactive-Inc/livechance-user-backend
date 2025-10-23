@@ -43,12 +43,14 @@ export default class LoginService extends ServiceBase {
     }
     let welcomeBonus = null
 
-    const { dbModels: {
-      User: UserModel,
-      LoginLog: LoginLogModel,
-      UserBonus: UserBonusModel,
-      Bonus: BonusModel
-    }, sequelizeTransaction } = this.context
+    const {
+      dbModels: {
+        User: UserModel,
+        LoginLog: LoginLogModel,
+        UserBonus: UserBonusModel,
+        Bonus: BonusModel
+      }, sequelizeTransaction
+    } = this.context
 
     const whereCondition = {
       [Op.or]: [
@@ -65,7 +67,7 @@ export default class LoginService extends ServiceBase {
 
     if (!user) return this.addError('UserNotExistsErrorType', `user with email: ${userObj.userNameOrEmail} not found`)
 
-      if (!user.emailVerified) return this.addError('EmailNotVerifiedErrorType', `email: ${userObj.userNameOrEmail} is not verified`)
+    if (!user.emailVerified) return this.addError('EmailNotVerifiedErrorType', `email: ${userObj.userNameOrEmail} is not verified`)
 
     if (!user.active) return this.addError('UserNotActiveErrorType', 'User is not active')
 

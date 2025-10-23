@@ -27,6 +27,5 @@ export default class GetPlayerDefaultDetailsService extends ServiceBase {
     return {
       message: 'No data found for given user'
     }
-
   }
 }

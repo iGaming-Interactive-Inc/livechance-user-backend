@@ -205,16 +205,16 @@ export default class RouletteGamePlaceBetService extends ServiceBase {
         await LiveWinsEmitter.emitLiveWins(liveWinPayload)
 
         const leaderboardPayload = {
-        id: rouletteGameBet.id,
-        userId,
-        userName: user.userName,
-        gameId: DEFAULT_GAME_ID.ROULETTE,
-        gameName: 'Roulette',
-        betAmount: betAmount.toString(),
-        winningAmount: winningAmount.toString(),
-        createdAt: rouletteGameBet.createdAt.toISOString(),
-        currencyId
-      }
+          id: rouletteGameBet.id,
+          userId,
+          userName: user.userName,
+          gameId: DEFAULT_GAME_ID.ROULETTE,
+          gameName: 'Roulette',
+          betAmount: betAmount.toString(),
+          winningAmount: winningAmount.toString(),
+          createdAt: rouletteGameBet.createdAt.toISOString(),
+          currencyId
+        }
 
         LeaderboardEmitter.emitLeaderboard({
           gameId: DEFAULT_GAME_ID.ROULETTE,

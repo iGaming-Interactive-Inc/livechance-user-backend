@@ -223,17 +223,14 @@ export default class CrashGameController {
     }
   }
 
-  
+  // Getting leaderboard details in sorted order
+  static async getLeaderboardDetails (req, res, next) {
+    try {
+      const { result, successful, errors } = await CrashGameLeaderboardService.execute(req.query, req.context)
 
-  //Getting leaderboard details in sorted order
-static async getLeaderboardDetails(req, res, next) {
-  try {
-    const { result, successful, errors } = await CrashGameLeaderboardService.execute(req.query, req.context)
-
-    sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
-  } catch (error) {
-    next(error)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
   }
-}
-
 }

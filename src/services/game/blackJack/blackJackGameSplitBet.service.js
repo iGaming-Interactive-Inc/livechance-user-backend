@@ -191,8 +191,8 @@ export default class BlackJackGameSplitBetService extends ServiceBase {
           currencyId: userWallet.currency.id
         }
         await LiveWinsEmitter.emitLiveWins(liveWinPayload)
-        
-       //When user wins by splitting , emit winning data for leaderboard
+
+        // When user wins by splitting , emit winning data for leaderboard
         const leaderboardPayload = {
           id: splitBet.id,
           userId,

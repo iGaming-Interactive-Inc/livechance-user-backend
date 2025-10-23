@@ -289,22 +289,22 @@ export default class BlackJackGamePlaceBetService extends ServiceBase {
             // slack notification
             await sendSlackNotification(`${user.userName} won the amount $${winningAmount} in AH BlackJack`)
           }
-          //When user wins by placing bet emit winning data for leaderboard
-           const leaderboardPayload = {
-              id: blackJackGameBet.id,
-              userId: userId,
-              userName: user.userName,
-              gameId: DEFAULT_GAME_ID.BLACKJACK,
-              gameName: 'Blackjack',
-              betAmount: betAmount.toString(),
-              winningAmount: winningAmount.toString(),
-              createdAt: blackJackGameBet.createdAt ? blackJackGameBet.createdAt.toISOString() : new Date().toISOString(),
-              currencyId: currencyId
-            }
-            LeaderboardEmitter.emitLeaderboard({
-              gameId: DEFAULT_GAME_ID.BLACKJACK,
-              leaderboard: leaderboardPayload
-            })
+          // When user wins by placing bet emit winning data for leaderboard
+          const leaderboardPayload = {
+            id: blackJackGameBet.id,
+            userId: userId,
+            userName: user.userName,
+            gameId: DEFAULT_GAME_ID.BLACKJACK,
+            gameName: 'Blackjack',
+            betAmount: betAmount.toString(),
+            winningAmount: winningAmount.toString(),
+            createdAt: blackJackGameBet.createdAt ? blackJackGameBet.createdAt.toISOString() : new Date().toISOString(),
+            currencyId: currencyId
+          }
+          LeaderboardEmitter.emitLeaderboard({
+            gameId: DEFAULT_GAME_ID.BLACKJACK,
+            leaderboard: leaderboardPayload
+          })
         }
       }
 

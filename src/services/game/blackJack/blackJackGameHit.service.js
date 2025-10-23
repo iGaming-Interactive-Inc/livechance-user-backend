@@ -200,18 +200,18 @@ export default class BlackJackGameHitService extends ServiceBase {
             // slack notification
             await sendSlackNotification(` ${user.userName} won the amount $${blackJackGameBet.winningAmount} in AH BlackJack `)
           }
-          //When user wins by hitting a card emit winning data for leaderboard
+          // When user wins by hitting a card emit winning data for leaderboard
           const leaderboardPayload = {
-          id: blackJackGameBet.id,
-          userId,
-          userName: user.userName,
-          gameId: DEFAULT_GAME_ID.BLACKJACK,
-          gameName: 'Blackjack',
-          betAmount: blackJackGameBet.betAmount.toString(),
-          winningAmount: winningAmount.toString(),
-          currencyId: blackJackGameBet.currencyId,
-          createdAt: (blackJackGameBet.createdAt ? blackJackGameBet.createdAt.toISOString() : new Date().toISOString())
-        }
+            id: blackJackGameBet.id,
+            userId,
+            userName: user.userName,
+            gameId: DEFAULT_GAME_ID.BLACKJACK,
+            gameName: 'Blackjack',
+            betAmount: blackJackGameBet.betAmount.toString(),
+            winningAmount: winningAmount.toString(),
+            currencyId: blackJackGameBet.currencyId,
+            createdAt: (blackJackGameBet.createdAt ? blackJackGameBet.createdAt.toISOString() : new Date().toISOString())
+          }
           LeaderboardEmitter.emitLeaderboard({
             gameId: DEFAULT_GAME_ID.BLACKJACK,
             leaderboard: leaderboardPayload
