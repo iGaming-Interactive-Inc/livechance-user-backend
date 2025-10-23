@@ -1,9 +1,12 @@
+import axios from 'axios'
 import bcrypt from 'bcrypt'
-// import { Op } from 'sequelize'
+import { Op } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
-import { SALT_ROUNDS, AFFILIATE_STATUS, USER_TYPES } from '../../libs/constants'
+import { SALT_ROUNDS, AFFILIATE_STATUS, USER_TYPES, EMAIL_TEMPLATE_CATEGORY } from '../../libs/constants'
+import config from '../../configs/app.config'
+import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
 
 const schema = {
   type: 'object',
@@ -31,11 +34,10 @@ export default class SignupService extends ServiceBase {
 
   async run () {
     const {
-      dbModels: { User: UserModel, UserToken: UserTokenModel, Affiliate: AffiliateModel, Currency, Wallet: WalletModel },
+      dbModels: { User: UserModel, UserToken: UserTokenModel, Affiliate: AffiliateModel, Currency, Wallet: WalletModel, CrmTemplate: CrmTemplateModel },
       sequelizeTransaction
     } = this.context
 
-    // Create user object
     const userObj = {
       firstName: this.args.firstName,
       lastName: this.args.lastName,
@@ -44,10 +46,9 @@ export default class SignupService extends ServiceBase {
       referrerCode: this.args.referrerCode,
       affiliatedBy: this.args.affiliatedBy,
       dateOfBirth: this.args.dateOfBirth,
-      emailVerified: true // For testing purposes
+      emailVerified: false // user created as unverified
     }
 
-    // Check if user exists
     const existingUser = await UserModel.findOne({
       where: { email: userObj.email },
       paranoid: false,
@@ -61,9 +62,16 @@ export default class SignupService extends ServiceBase {
     // Hash password
     userObj.encryptedPassword = await bcrypt.hash(this.args.password, SALT_ROUNDS)
 
-    // Prepare wallets
-    const currencies = await Currency.findAll({ transaction: sequelizeTransaction, raw: true })
+    // Create email verification token
+    const token = uuid()
+    userObj.UserTokens = [{
+      token,
+      tokenType: 'email',
+      actioneeType: USER_TYPES.USER
+    }]
 
+    // Prepare wallets for all currencies
+    const currencies = await Currency.findAll({ transaction: sequelizeTransaction, raw: true })
     const wallets = []
     currencies.forEach(currency => {
       if (!currency.isFiat && currency.network?.length) {
@@ -85,35 +93,29 @@ export default class SignupService extends ServiceBase {
     })
     userObj.wallets = wallets
 
-    // Create email verification token
-    const token = uuid()
-    userObj.UserTokens = [
-      {
-        token,
-        tokenType: 'email',
-        actioneeType: USER_TYPES.USER
-      }
-    ]
-
     try {
-      // Optional: check referral
+      // Check referral
       if (userObj.referrerCode) {
-        await UserModel.findOne({
+        const referrerUser = await UserModel.findOne({
           where: { referralCode: userObj.referrerCode },
           paranoid: false,
           transaction: sequelizeTransaction
         })
-        // handle invalid referral if needed
+        if (!referrerUser) {
+          return this.addError('InvalidReferralCodeErrorType', `User with referralCode ${userObj.referrerCode} not found`)
+        }
       }
 
-      // Optional: check affiliate
+      // Check affiliate
       if (userObj.affiliatedBy) {
-        await AffiliateModel.findOne({
+        const affiliate = await AffiliateModel.findOne({
           where: { code: userObj.affiliatedBy, status: AFFILIATE_STATUS.ACTIVE },
           paranoid: false,
           transaction: sequelizeTransaction
         })
-        // handle invalid affiliate if needed
+        if (!affiliate) {
+          return this.addError('InvalidAffiliateCodeErrorType', `Affiliate code ${userObj.affiliatedBy} not found`)
+        }
       }
 
       // Create user with wallets and token
@@ -126,9 +128,37 @@ export default class SignupService extends ServiceBase {
         attributes: { exclude: ['encryptedPassword'] }
       })
 
+      // Send welcome / verification email
+      const crmTemplate = await CrmTemplateModel.findOne({
+        where: { category: EMAIL_TEMPLATE_CATEGORY.WELCOME_AND_VERIFY_EMAIL },
+        transaction: sequelizeTransaction
+      })
+
+      if (!crmTemplate) {
+        return this.addError('SomethingWentWrongErrorType', 'Email template not found.')
+      }
+
+      const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${newUser.id}/${token}`
+      const emailData = {
+        email: newUser.email,
+        verifyEmailUrl,
+        appName: config.get('app.appName'),
+        name: newUser.userName || 'User'
+      }
+
+      await axios.post(`${config.get('game_engine_url')}/api/v1/mail/send-mail`, {
+        email: newUser.email,
+        crmId: crmTemplate.id,
+        emailDynamicData: emailData
+      })
+
+      // Bonus can be given after email verification if you want
+      // const primaryWallet = newUser.wallets.find(wallet => wallet.primary)
+      // await DistributeRegistrationBonusService.execute({ userId: newUser.id, userWalletId: primaryWallet.id }, this.context)
+
       return {
-        message: 'User Registered',
-        user: newUser.toJSON()
+        message: 'User Registered, please verify your email',
+        newUser: newUser.toJSON()
       }
     } catch (e) {
       console.error('Signup error:', e)
