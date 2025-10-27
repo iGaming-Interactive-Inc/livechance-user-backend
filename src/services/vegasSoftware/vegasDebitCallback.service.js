@@ -1,10 +1,11 @@
-import ServiceBase from '../../libs/serviceBase'
-import ajv from '../../libs/ajv'
+import axios from 'axios'
 import jwt from 'jsonwebtoken'
-import config from '../../configs/app.config'
 import { minus } from 'number-precision'
-import { getMode } from '../../utils/game.utils'
+import ajv from '../../libs/ajv'
+import ServiceBase from '../../libs/serviceBase'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import { getMode } from '../../utils/game.utils'
+import config from '../../configs/app.config'
 
 const schema = {
   type: 'object',
@@ -217,6 +218,49 @@ export default class VegasDebitCallbackService extends ServiceBase {
       console.log('Debit transaction successful for user:', user.id)
       console.log('Amount debited:', debitAmount, 'New balance:', newBalance)
       console.log('---------======================= VegasDebitCallbackService ---- END =======================---------')
+
+      // This code here is responsible to send XP calculation job to the XP queue
+      // -------------------- XP JOB ENQUEUE SECTION --------------------
+      try {
+        // XP Calculation Inputs
+        const xpPayload = {
+          userId,
+          betId: transaction.id.toString(),
+          game: game.name,
+          blueChipsPlayed: 0,
+          liveCashPlayed: 0,
+          totalXpEarned: 0
+        }
+
+        /**
+         * currencyId = 1 → LiveCash
+         * currencyId = 2 → BlueChips
+         *
+         * XP Rules (from your leveling system doc):
+         *  - 1 XP per 100,000 BlueChips played
+         *  - 10 XP per 1 LiveCash played
+         */
+        if (currency === 'SC') {
+          // LiveCash
+          xpPayload.liveCashPlayed = +debitAmount
+          xpPayload.totalXpEarned = +debitAmount * 10
+        } else if (currency === 'GC') {
+          // BlueChips
+          xpPayload.blueChipsPlayed = +debitAmount
+          xpPayload.totalXpEarned = +debitAmount / 100000
+        }
+
+        console.log('📊 Sending XP job payload:', xpPayload)
+
+        await axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
+          timeout: 5000 // prevent hanging
+        })
+      } catch (xpError) {
+        console.error('❌ Failed to enqueue XP calculation job:', xpError.message)
+        // Do not rethrow — XP queue failure should never block bet placement
+      }
+
+      // End of XP calculation job code
 
       return response
     } catch (error) {

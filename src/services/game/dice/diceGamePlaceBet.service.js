@@ -1,23 +1,26 @@
-import ajv from '../../../libs/ajv'
-import APIError from '../../../errors/api.error'
-import ServiceBase from '../../../libs/serviceBase'
+import axios from 'axios'
+import config from '../../../configs/app.config'
+
 import { minus, plus, times } from 'number-precision'
-import { calculateOdds } from '../../../utils/math.utils'
-import { getCachedData } from '../../../helpers/redis.helpers'
-import GameSettingsService from '../common/gameSettings.service'
-import { getServerSeedCacheKey } from '../../../utils/user.utils'
-import DiceGameGenerateResultService from './diceGameGenerateResult.service'
-import { DEFAULT_GAME_ID, BET_RESULT } from '../../../libs/constants'
-import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
-import CreateDebitTransactionService from '../common/createDebitTransaction.service'
-import CreateCreditTransactionService from '../common/createCreditTransaction.service'
+import APIError from '../../../errors/api.error'
 import { generateServerSeedHash } from '../../../helpers/encryption.helpers'
-import DiceGameBetService from './diceGameGetBet.service'
+import { getCachedData } from '../../../helpers/redis.helpers'
+import ajv from '../../../libs/ajv'
+import { BET_RESULT, DEFAULT_GAME_ID } from '../../../libs/constants'
+import ServiceBase from '../../../libs/serviceBase'
 import DiceGameEmitter from '../../../socket-resources/emitters/diceGame.emitter'
-import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
-import sendSlackNotification from '../../betterStack/slackNotifier.service'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
+import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
+import { calculateOdds } from '../../../utils/math.utils'
+import { getServerSeedCacheKey } from '../../../utils/user.utils'
+import sendSlackNotification from '../../betterStack/slackNotifier.service'
+import HandleBonusWageringService from '../../bonus/handleBonusWagering.service'
+import CreateCreditTransactionService from '../common/createCreditTransaction.service'
+import CreateDebitTransactionService from '../common/createDebitTransaction.service'
+import GameSettingsService from '../common/gameSettings.service'
+import DiceGameGenerateResultService from './diceGameGenerateResult.service'
+import DiceGameBetService from './diceGameGetBet.service'
 
 const schema = {
   type: 'object',
@@ -233,6 +236,49 @@ export default class DiceGamePlaceBetService extends ServiceBase {
         }
         await LiveWinsEmitter.emitLiveWins(liveWinPayload)
       }
+
+      // This code here is responsible to send XP calculation job to the XP queue
+      // -------------------- XP JOB ENQUEUE SECTION --------------------
+      try {
+        // XP Calculation Inputs
+        const xpPayload = {
+          userId,
+          betId: diceGameBet.id,
+          game: 'Dice',
+          blueChipsPlayed: 0,
+          liveCashPlayed: 0,
+          totalXpEarned: 0
+        }
+
+        /**
+         * currencyId = 1 → LiveCash
+         * currencyId = 2 → BlueChips
+         *
+         * XP Rules (from your leveling system doc):
+         *  - 1 XP per 100,000 BlueChips played
+         *  - 10 XP per 1 LiveCash played
+         */
+        if (+currencyId === 1) {
+          // LiveCash
+          xpPayload.liveCashPlayed = betAmount
+          xpPayload.totalXpEarned = betAmount * 10
+        } else if (+currencyId === 2) {
+          // BlueChips
+          xpPayload.blueChipsPlayed = betAmount
+          xpPayload.totalXpEarned = betAmount / 100000
+        }
+
+        console.log('📊 Sending XP job payload:', xpPayload)
+
+        await axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
+          timeout: 5000 // prevent hanging
+        })
+      } catch (xpError) {
+        console.error('❌ Failed to enqueue XP calculation job:', xpError.message)
+        // Do not rethrow — XP queue failure should never block bet placement
+      }
+
+      // End of XP calculation job code
 
       await userWallet.save({ transaction: sequelizeTransaction })
 

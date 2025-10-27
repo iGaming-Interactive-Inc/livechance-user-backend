@@ -2,27 +2,38 @@ import axios from 'axios'
 import bcrypt from 'bcrypt'
 import { Op } from 'sequelize'
 import { v4 as uuid } from 'uuid'
+import config from '../../configs/app.config'
 import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
-import { SALT_ROUNDS, AFFILIATE_STATUS, USER_TYPES, EMAIL_TEMPLATE_CATEGORY } from '../../libs/constants'
-import config from '../../configs/app.config'
 import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
 
 const schema = {
   type: 'object',
   properties: {
+    email: { type: 'string' },
     firstName: { type: 'string' },
     lastName: { type: 'string' },
-    email: { type: 'string' },
-    password: { type: 'string', pattern: '(?=.*[A-Z])', minLength: 5 },
+    phone: { type: 'string' },
+    password: {
+      type: 'string',
+      pattern: '(?=.*[A-Z])',
+      minLength: 5
+    },
     userName: { type: 'string' },
-    referrerCode: { type: 'string' },
-    affiliatedBy: { type: 'string' },
-    dateOfBirth: { type: 'string' },
+    active: { type: 'boolean' },
+    emailVerified: { type: 'boolean' },
+    userType: { type: 'string' },
     country: { type: 'string' },
-    countryCode: { type: 'string' }
+    // ✅ Leveling and RakeBack Defaults — FIXED
+    level: { type: 'number', default: 1 },
+    currentXp: { type: 'number', default: 0 },
+    nextLevelXp: { type: 'number', default: 1000 },
+    lifetimeXp: { type: 'number', default: 0 },
+    rakeBackPercentage: { type: 'number', default: 0 },
+    totalRakeBackEarned: { type: 'number', default: 0 }
   },
-  required: ['email', 'password', 'userName']
+  required: ['email', 'password', 'userName'],
+  additionalProperties: false
 }
 
 const constraints = ajv.compile(schema)

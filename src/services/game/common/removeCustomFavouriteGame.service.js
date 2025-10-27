@@ -42,7 +42,7 @@ export default class RemoveCustomFavoriteGameService extends ServiceBase {
       transaction: sequelizeTransaction
     })
     return {
-      message: 'Favourite Game Removed Sucessfully'
+      message: 'Favorite Game Removed Successfully'
     }
   }
 }

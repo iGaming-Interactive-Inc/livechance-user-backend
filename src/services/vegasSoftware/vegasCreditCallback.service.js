@@ -1,11 +1,11 @@
-import ServiceBase from '../../libs/serviceBase'
-import ajv from '../../libs/ajv'
 import jwt from 'jsonwebtoken'
-import config from '../../configs/app.config'
 import { plus } from 'number-precision'
-import { getMode } from '../../utils/game.utils'
-import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import config from '../../configs/app.config'
+import ajv from '../../libs/ajv'
+import ServiceBase from '../../libs/serviceBase'
 import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import { getMode } from '../../utils/game.utils'
 
 const schema = {
   type: 'object',
@@ -211,6 +211,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
       if (currency === 'GC') {
         response.gold_coins = newBalance.toString()
       }
+
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
       if (creditAmount > 0) {
         const liveWinPayload = {
