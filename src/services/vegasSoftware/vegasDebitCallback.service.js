@@ -226,12 +226,11 @@ export default class VegasDebitCallbackService extends ServiceBase {
         const xpPayload = {
           userId,
           betId: transaction.id.toString(),
-          game: game.name,
+          game: `Casino_${game.id}`,
           blueChipsPlayed: 0,
           liveCashPlayed: 0,
           totalXpEarned: 0
         }
-
         /**
          * currencyId = 1 → LiveCash
          * currencyId = 2 → BlueChips
