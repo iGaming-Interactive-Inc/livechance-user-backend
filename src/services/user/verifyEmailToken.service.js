@@ -115,7 +115,8 @@ export default class VerifyEmailTokenService extends ServiceBase {
     }
     await user.update(
       {
-        emailVerified: true
+        emailVerified: true,
+        signInCount: 1
       },
       {
         individualHooks: true,
