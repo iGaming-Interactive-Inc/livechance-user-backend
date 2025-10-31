@@ -1,5 +1,5 @@
 import { Op } from 'sequelize'
-import { WALLET_SOURCE_STATUS } from '../libs/constants'
+import { SOURCE_TYPES, WALLET_SOURCE_STATUS } from '../libs/constants'
 
 /**
  * Mapping of source types to scCoin fields
@@ -11,7 +11,7 @@ import { WALLET_SOURCE_STATUS } from '../libs/constants'
  * Note: PSC is for tracking purchase history. WSC includes PSC's redeemable amount since purchases are withdrawable.
  */
 export const SOURCE_TYPE_TO_COIN_FIELD = {
-  purchase: 'psc',      // Purchased Sweep Coins - tracks purchase amount
+  deposit: 'psc',      // Purchased Sweep Coins - tracks purchase amount
   welcome: 'wsc',       // Withdrawable Sweep Coins (welcome bonus) - uses redeemable amount
   referral: 'wsc',      // Withdrawable Sweep Coins (referral bonus) - uses redeemable amount
   cashback: 'bsc',      // Bonus Sweep Coins (cashback) - uses redeemable amount
@@ -75,7 +75,7 @@ export async function syncWalletSourceToScCoin ({ wallet, WalletSourceModel, tra
     // If completedPlaythrough is 0, redeemableAmount stays 0
 
     // Add to appropriate totals
-    if (source.sourceType === 'purchase') {
+    if (source.sourceType === SOURCE_TYPES.DEPOSIT) {
       // Track total purchase amount in PSC
       totals.psc += source.initialAmount
       // Also add redeemable amount to WSC (purchases are withdrawable)
@@ -138,7 +138,7 @@ export function calculateRedeemableBreakdown (walletSources) {
     const locked = source.initialAmount - redeemable
 
     // Aggregate by coin type - IMPORTANT: WSC includes purchases + bonuses
-    if (source.sourceType === 'purchase') {
+    if (source.sourceType === SOURCE_TYPES.DEPOSIT) {
       // Track total purchase amount in PSC
       breakdown.psc.total += source.initialAmount
       breakdown.psc.redeemable += redeemable

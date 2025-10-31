@@ -87,11 +87,9 @@ export const BONUS_TYPES = {
   CASHBACK: 'cashback',
   FESTIVE: 'festive',
   OTHER: 'other',
-  PURCHASE: 'purchase',
 }
 
 export const SOURCE_TYPES = {
-  PURCHASE: 'purchase',
   WELCOME: 'welcome',
   CASHBACK: 'cashback',
   FESTIVE: 'festive',
@@ -100,7 +98,6 @@ export const SOURCE_TYPES = {
 }
 
 export const TURNAROUND_MULTIPLIERS = {
-  PURCHASE: 1,
   WELCOME: 3,
   CASHBACK: 5,
   FESTIVE: 3,

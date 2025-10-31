@@ -79,7 +79,7 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
 
         if (!bonusId) {
           bonus = await BonusModel.findOne({
-            where: { bonusType: BONUS_TYPES.PURCHASE }
+            where: { bonusType: BONUS_TYPES.DEPOSIT }
           })
         } else {
           bonus = await BonusModel.findOne({
@@ -135,14 +135,15 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         const walletSource = await WalletSourceModel.create({
           userId,
           walletId: scWallet.id,
-          sourceType: SOURCE_TYPES.PURCHASE,
+          sourceType: SOURCE_TYPES.DEPOSIT,
           initialAmount: totalSweepCoin,
-          turnaroundMultiplier: bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.PURCHASE,
-          requiredPlaythrough: times(totalSweepCoin, bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.PURCHASE),
+          turnaroundMultiplier: bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.DEPOSIT,
+          requiredPlaythrough: times(totalSweepCoin, bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.DEPOSIT),
           completedPlaythrough: 0,
           redeemableAmount: 0,
           status: WALLET_SOURCE_STATUS.ACTIVE,
           transactionId: transaction.transactionId,
+          bonusId: bonus.id,
           expiresAt: null // Purchases don't expire
         }, {
           transaction: sequelizeTransaction

@@ -27,18 +27,19 @@ export default (sequelize, DataTypes) => {
     sourceType: {
       type: DataTypes.STRING,
       allowNull: false,
-      comment: 'purchase, welcome, cashback, festive, referral'
+      comment: 'deposit, welcome, cashback, festive, referral'
     },
     initialAmount: {
       type: DataTypes.DOUBLE,
       allowNull: false,
-      defaultValue: 0.0
+      defaultValue: 0.0,
+      comment: 'FIXED - Original amount used for playthrough calculation only'
     },
     turnaroundMultiplier: {
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 1,
-      comment: '1x for purchase, 3x for welcome/festive, 5x for cashback'
+      comment: '1x for deposit, 1x for welcome/festive, 5x for cashback'
     },
     requiredPlaythrough: {
       type: DataTypes.DOUBLE,

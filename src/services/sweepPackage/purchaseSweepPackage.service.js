@@ -109,7 +109,7 @@ export default class PurchaseSweepPackageService extends ServiceBase {
         clientReferenceId: transaction.transactionId,
         customer: {
           email: user.email,
-          referenceId: user.id.toString()
+          referenceId: user.userName
         },
         successRedirectUrl: `${config.get('user_frontend_app_url')}/purchase-success`,
         failureRedirectUrl: `${config.get('user_frontend_app_url')}/purchase-failed`,

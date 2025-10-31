@@ -7,9 +7,9 @@ const walletSource = {
     id: { type: 'number' },
     userId: { type: 'number' },
     walletId: { type: 'number' },
-    sourceType: { 
+    sourceType: {
       type: 'string',
-      enum: ['purchase', 'welcome', 'cashback', 'festive', 'referral', 'deposit']
+      enum: ['welcome', 'cashback', 'festive', 'referral', 'deposit']
     },
     initialAmount: { type: 'number' },
     turnaroundMultiplier: { type: 'number' },

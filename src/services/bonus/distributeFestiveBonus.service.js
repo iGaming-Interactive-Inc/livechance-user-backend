@@ -78,7 +78,7 @@ export default class DistributeFestiveBonusService extends ServiceBase {
 
     if (!bonusId) {
       bonus = await BonusModel.findOne({
-        where: { bonusType: BONUS_TYPES.PURCHASE }
+        where: { bonusType: BONUS_TYPES.FESTIVE }
       })
     } else {
       bonus = await BonusModel.findOne({

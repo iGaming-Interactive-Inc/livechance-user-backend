@@ -60,7 +60,7 @@ export default class GetUserDetailService extends ServiceBase {
       welcomeBonus = userBonus?.toJSON() || null
     }
     const isFirstPurchaseDone = await WalletSourceModel.findOne({
-      where: { userId: this.context.auth.id, sourceType: SOURCE_TYPES.PURCHASE },
+      where: { userId: this.context.auth.id, sourceType: SOURCE_TYPES.DEPOSIT },
       transaction: sequelizeTransaction,
     })
 
