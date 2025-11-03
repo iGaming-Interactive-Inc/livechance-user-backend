@@ -35,6 +35,12 @@ export default (sequelize, DataTypes) => {
       defaultValue: 0.0,
       comment: 'FIXED - Original amount used for playthrough calculation only'
     },
+    currentBalance: {
+      type: DataTypes.DOUBLE,
+      allowNull: false,
+      defaultValue: 0.0,
+      comment: 'DYNAMIC - Tracks actual remaining balance after wins/losses'
+    },
     turnaroundMultiplier: {
       type: DataTypes.INTEGER,
       allowNull: false,

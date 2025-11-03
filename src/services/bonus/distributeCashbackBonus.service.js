@@ -128,6 +128,7 @@ export default class DistributeCashbackBonusService extends ServiceBase {
       walletId: scWallet.id,
       sourceType: SOURCE_TYPES.CASHBACK,
       initialAmount: amount,
+      currentBalance: amount, // Initialize currentBalance with initial amount
       turnaroundMultiplier: bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.CASHBACK,
       requiredPlaythrough: times(amount, bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.CASHBACK),
       completedPlaythrough: 0,

@@ -201,11 +201,31 @@ export default class DiceGamePlaceBetService extends ServiceBase {
       await userWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
 
       userWallet.amount = minus(userWallet.amount, betAmount)
+
+      // Import the new service at the top of this file
+      const UpdateWalletSourceBalancesService = (await import('../../wagering/updateWalletSourceBalances.service.js')).default
+
+      // Update wallet source balances - deduct bet amount
+      await UpdateWalletSourceBalancesService.execute({
+        userId,
+        userWalletId: userWallet.id,
+        changeAmount: betAmount,
+        changeType: 'bet'
+      }, this.context)
+
       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
       // const liveWinPayload = null
 
       if (betResult === BET_RESULT.WON) {
         userWallet.amount = plus(userWallet.amount, winningAmount)
+
+        // Update wallet source balances - add winning amount
+        await UpdateWalletSourceBalancesService.execute({
+          userId,
+          userWalletId: userWallet.id,
+          changeAmount: winningAmount,
+          changeType: 'win'
+        }, this.context)
 
         const bet = await DiceGameBetService.execute({ betId: diceGameBet.id }, this.context)
         DiceGameEmitter.emitDiceGamePlacedBets(bet.result)

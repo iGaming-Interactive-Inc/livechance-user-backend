@@ -137,6 +137,7 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
           walletId: scWallet.id,
           sourceType: SOURCE_TYPES.DEPOSIT,
           initialAmount: totalSweepCoin,
+          currentBalance: totalSweepCoin, // Initialize currentBalance with initial amount
           turnaroundMultiplier: bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.DEPOSIT,
           requiredPlaythrough: times(totalSweepCoin, bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.DEPOSIT),
           completedPlaythrough: 0,

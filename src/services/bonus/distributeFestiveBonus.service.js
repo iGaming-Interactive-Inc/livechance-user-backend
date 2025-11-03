@@ -131,6 +131,7 @@ export default class DistributeFestiveBonusService extends ServiceBase {
       walletId: scWallet.id,
       sourceType: SOURCE_TYPES.FESTIVE,
       initialAmount: amount,
+      currentBalance: amount, // Initialize currentBalance with initial amount
       turnaroundMultiplier: bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.FESTIVE,
       requiredPlaythrough: times(amount, bonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.FESTIVE),
       completedPlaythrough: 0,

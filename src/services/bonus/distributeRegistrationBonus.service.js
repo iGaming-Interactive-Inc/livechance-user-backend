@@ -126,6 +126,7 @@ export default class DistributeRegistrationBonusService extends ServiceBase {
           walletId: scWallet.id,
           sourceType: SOURCE_TYPES.WELCOME,
           initialAmount: bonusAmount,
+          currentBalance: bonusAmount, // Initialize currentBalance with initial amount
           turnaroundMultiplier: +newUserBonus?.wageringMultiplier || TURNAROUND_MULTIPLIERS.WELCOME,
           requiredPlaythrough: times(bonusAmount, +newUserBonus?.wageringMultiplier),
           completedPlaythrough: 0,

@@ -12,6 +12,7 @@ const walletSource = {
       enum: ['welcome', 'cashback', 'festive', 'referral', 'deposit']
     },
     initialAmount: { type: 'number' },
+    currentBalance: { type: 'number' },
     turnaroundMultiplier: { type: 'number' },
     requiredPlaythrough: { type: 'number' },
     completedPlaythrough: { type: 'number' },
