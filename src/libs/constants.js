@@ -71,7 +71,8 @@ export const TRANSACTION_TYPES = {
   TIP_DEBIT: 'tip_debit',
   USER_BET_ON_HOST_BOARD: 'user_bet_on_host_board',
   DEPOSIT_MONEY_TO_WALLET: 'deposit_money_to_wallet',
-  ENTRY_FEE: 'entry_fee'
+  ENTRY_FEE: 'entry_fee',
+  HOST_COMPENSATION: 'host_compensation'
 }
 
 export const VENDORS = {
@@ -87,6 +88,7 @@ export const BONUS_TYPES = {
   CASHBACK: 'cashback',
   FESTIVE: 'festive',
   OTHER: 'other',
+  PURCHASE: 'purchase'
 }
 
 export const SOURCE_TYPES = {
@@ -412,4 +414,9 @@ export const DEPOSIT_EVENTS = {
 export const WITHDRAWAL_EVENTS = {
   PAYOUT_PAGE_STATUS_UPDATE: 'PAYOUT_PAGE_STATUS_UPDATE',
   PAYOUT_PAGE_PENDING_STATUS_UPDATE: 'PAYOUT_PAGE_PENDING_STATUS_UPDATE'
+}
+
+export const STREAM_COMMISSIONS = {
+  TOTAL_PLAY: 0.05, // 5%
+  TIP_COMMISSION: 0.20 // 20%
 }
