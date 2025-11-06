@@ -146,7 +146,7 @@ export default class CreatePaymentPageService extends ServiceBase {
         },
         primaryWalletId: primaryCurrencyWallet.id,
         chargeCurrency: this.args.currencyCode,
-        receivedCurrency: 'SC',
+        receivedCurrency: this.args.currencyCode,
         receivedAmount: sweepPackage.sweepCoin
       }
 

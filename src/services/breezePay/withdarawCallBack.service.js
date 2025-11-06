@@ -9,7 +9,13 @@ import CalculateRedeemableBalanceService from '../redemption/calculateRedeemable
 
 const schema = {
   type: 'object',
-  required: []
+  properties: {
+    type: { type: 'string' },
+    status: { type: 'string' },
+    pageId: { type: 'string' },
+    amount: { type: 'number' }
+  },
+  required: ['status', 'pageId', 'amount']
 }
 
 const constraints = ajv.compile(schema)
@@ -33,18 +39,16 @@ export default class WithdrawalCallbackService extends ServiceBase {
       } = this.context
 
       const {
-        id: cryptoPayId,
-        // status: withdrawStatus,
-        charged_amount: withdrawAmount
-        // status_text: statusText
-      } = this.args.data
+        pageId,
+        amount: withdrawAmount
+      } = this.args
 
       // const userId = this.args.data.customer_id
       // const customId = this.args.data.custom_id
-      const paymentStatus = this.args.data.status
+      const paymentStatus = this.args.status
 
       const transaction = await PaymentTransactionModel.findOne({
-        where: { paymentGatewayTxnId: cryptoPayId },
+        where: { paymentGatewayTxnId: pageId },
         transaction: sequelizeTransaction
       })
 
@@ -166,7 +170,7 @@ export default class WithdrawalCallbackService extends ServiceBase {
           return { status: 202, message: 'Unknown transaction status.' }
       }
     } catch (error) {
-      return this.addError('')
+      return this.addError('RedemptionCallbackError', 'Failed to do redemption' || error.message)
     }
   }
 }

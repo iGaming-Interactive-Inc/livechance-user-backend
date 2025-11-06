@@ -72,7 +72,9 @@ export const TRANSACTION_TYPES = {
   USER_BET_ON_HOST_BOARD: 'user_bet_on_host_board',
   DEPOSIT_MONEY_TO_WALLET: 'deposit_money_to_wallet',
   ENTRY_FEE: 'entry_fee',
-  HOST_COMPENSATION: 'host_compensation'
+  HOST_COMPENSATION: 'host_compensation',
+  REDEMPTION: 'redemption',
+  CREATED: 'created',
 }
 
 export const VENDORS = {
