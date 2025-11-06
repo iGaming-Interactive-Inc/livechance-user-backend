@@ -133,21 +133,15 @@ export default class EndLiveStreamService extends ServiceBase {
     if (!amount || amount <= 0) return
 
     // Step 1️⃣ - Find wallet or create it if missing
-    let wallet = await WalletModel.findOne({
+    const wallet = await WalletModel.findOne({
       where: { ownerId: userId, currencyId },
       transaction: sequelizeTransaction
     })
 
     if (!wallet) {
-      wallet = await WalletModel.create(
-        {
-          ownerId: userId,
-          currencyId,
-          amount: 0,
-          primary: false
-        },
-        { transaction: sequelizeTransaction }
-      )
+      return {
+        message: 'Wallet not found'
+      }
     }
 
     // Step 2️⃣ - Update balance
