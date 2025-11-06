@@ -13,6 +13,7 @@ import ajv from '../../libs/ajv'
 import { plus, times, divide } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { syncWalletSourceToScCoin } from '../../helpers/walletSync.helper'
+import sendSlackNotification from '../betterStack/slackNotifier.service'
 
 const schema = {
   type: 'object',
@@ -192,6 +193,12 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         // Emit wallet updates (includes updated scCoin fields)
         WalletEmitter.emitUserWalletBalance(scWallet?.toJSON(), userId)
         WalletEmitter.emitUserWalletBalance(gcWallet?.toJSON(), userId)
+
+        if (+amount) {
+          await sendSlackNotification(
+            `You have successfully made purchase of the amount $${amount}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`
+          )
+        }
 
         return {
           status: 200,
