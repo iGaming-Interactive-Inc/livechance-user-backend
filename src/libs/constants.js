@@ -417,6 +417,6 @@ export const WITHDRAWAL_EVENTS = {
 }
 
 export const STREAM_COMMISSIONS = {
-  TOTAL_PLAY: 0.05, // 5%
+  TOTAL_PLAY: 0.015, // 1.5% previously 0.5%
   TIP_COMMISSION: 0.20 // 20%
 }
