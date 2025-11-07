@@ -35,6 +35,9 @@ export default class WithdrawalCallbackService extends ServiceBase {
           Currency: CurrencyModel,
           WalletSource: WalletSourceModel
         },
+        auth: {
+          id: userId
+        },
         sequelizeTransaction
       } = this.context
 
@@ -69,11 +72,13 @@ export default class WithdrawalCallbackService extends ServiceBase {
 
       if (!walletInfo) return { status: 404, message: 'Wallet not found.' }
 
-      const result = await CalculateRedeemableBalanceService.run()
+      const { result, successful, errors } = await CalculateRedeemableBalanceService.execute({ userId }, this.context)
 
-      if (!result.isEligible) {
+      if (!result.isEligible || !successful) {
         return this.addError('NotEligibleForRedemption', 'Redemption eligibility criteria not met.')
       }
+
+      console.log(`🔍 REDEMPTION DATA: Total redeemable: ${result.redeemableBalance}, WSC: ${result.scCoin.wsc}, BSC: ${result.scCoin.bsc}`)
 
       // Handle different payout statuses
       switch (paymentStatus) {
@@ -82,7 +87,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
             return { status: 200, message: 'Transaction already completed...' }
           }
 
-          // Withdrawal successful - deduct from wallet sources and mark as REDEEMED
+          console.log(`🔍 WITHDRAWAL DEBUG: Processing CREATED status for pageId: ${pageId}`)
+          console.log(`🔍 WITHDRAWAL DEBUG: Withdrawal amount: ${withdrawAmount} SC`)
+          console.log(`🔍 WITHDRAWAL DEBUG: Wallet before - amount: ${walletInfo.amount}, scCoin:`, JSON.stringify(walletInfo.scCoin, null, 2))
+
           // Get wallet sources that are eligible for redemption (active or completed)
           const walletSources = await WalletSourceModel.findAll({
             where: {
@@ -95,15 +103,28 @@ export default class WithdrawalCallbackService extends ServiceBase {
             transaction: sequelizeTransaction
           })
 
+          console.log(`🔍 WITHDRAWAL DEBUG: Found ${walletSources.length} eligible wallet sources`)
+
           if (walletSources.length > 0) {
-            // Deduct from sources and mark as REDEEMED when fully depleted
+            // Use redemption data from CalculateRedeemableBalanceService
+            // This avoids recalculation and maintains consistency
             await deductFromWalletSources({
-              amount: withdrawAmount / 100, // Convert cents back to SC
+              amount: withdrawAmount,
               walletSources,
               wallet: walletInfo,
               WalletSourceModel,
-              transaction: sequelizeTransaction
+              transaction: sequelizeTransaction,
+              redemptionData: result // Pass the calculated redemption data
             })
+
+            // Reload wallet to get updated scCoin values
+            await walletInfo.reload({ transaction: sequelizeTransaction })
+
+            console.log(`🔍 WITHDRAWAL DEBUG: Wallet after - amount: ${walletInfo.amount}, scCoin:`, JSON.stringify(walletInfo.scCoin, null, 2))
+          } else {
+            console.log(`⚠️ WITHDRAWAL WARNING: No eligible wallet sources found`)
+            walletInfo.amount = Math.max(0, walletInfo.amount - withdrawAmount)
+            await walletInfo.save({ transaction: sequelizeTransaction })
           }
 
           transaction.status = TRANSACTION_STATUS.COMPLETED

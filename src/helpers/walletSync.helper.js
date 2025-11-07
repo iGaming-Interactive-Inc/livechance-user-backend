@@ -63,8 +63,9 @@ export async function syncWalletSourceToScCoin ({ wallet, WalletSourceModel, tra
     const coinField = SOURCE_TYPE_TO_COIN_FIELD[source.sourceType]
     if (!coinField) continue
 
-    // Track total balance from sources
-    totalSourcesBalance += source.currentBalance || source.initialAmount
+    // Track total balance from sources (handle null/undefined currentBalance)
+    const sourceCurrentBalance = source.currentBalance ?? source.initialAmount
+    totalSourcesBalance += sourceCurrentBalance
 
     // Calculate playthrough progress
     const progress = source.requiredPlaythrough > 0
@@ -81,17 +82,17 @@ export async function syncWalletSourceToScCoin ({ wallet, WalletSourceModel, tra
 
     // Calculate profit (if currentBalance > initialAmount, user won more than they started with)
     // Profit is ALWAYS immediately withdrawable
-    const profit = Math.max(0, source.currentBalance - source.initialAmount)
+    const profit = Math.max(0, sourceCurrentBalance - source.initialAmount)
 
     // Total redeemable for this source = unlocked portion + profit
     // BUT: if currentBalance < lockedAmount, user lost money and can't even withdraw the unlocked portion fully
     let totalRedeemable = 0
-    if (source.currentBalance >= source.initialAmount) {
+    if (sourceCurrentBalance >= source.initialAmount) {
       // User has profit - can withdraw unlocked portion + profit
       totalRedeemable = redeemableFromPlaythrough + profit
-    } else if (source.currentBalance > lockedAmount) {
+    } else if (sourceCurrentBalance > lockedAmount) {
       // User lost some, but has more than locked amount - can withdraw (currentBalance - lockedAmount)
-      totalRedeemable = Math.max(0, source.currentBalance - lockedAmount)
+      totalRedeemable = Math.max(0, sourceCurrentBalance - lockedAmount)
     } else {
       // User lost too much - currentBalance <= lockedAmount, nothing withdrawable yet
       totalRedeemable = 0
@@ -182,6 +183,9 @@ export function calculateRedeemableBreakdown (walletSources) {
     const coinField = SOURCE_TYPE_TO_COIN_FIELD[source.sourceType]
     if (!coinField) continue
 
+    // Handle null/undefined currentBalance
+    const sourceCurrentBalance = source.currentBalance ?? source.initialAmount
+
     // Calculate playthrough progress
     const progress = source.requiredPlaythrough > 0
       ? Math.min(source.completedPlaythrough / source.requiredPlaythrough, 1)
@@ -191,17 +195,17 @@ export function calculateRedeemableBreakdown (walletSources) {
     const lockedAmount = source.initialAmount * (1 - progress)
 
     // Calculate profit (if currentBalance > initialAmount, user won more than they started with)
-    const profit = Math.max(0, source.currentBalance - source.initialAmount)
+    const profit = Math.max(0, sourceCurrentBalance - source.initialAmount)
 
     // Calculate redeemable amount
     let redeemable = 0
-    if (source.currentBalance >= source.initialAmount) {
+    if (sourceCurrentBalance >= source.initialAmount) {
       // User has profit - can withdraw unlocked portion + profit
       const redeemableFromPlaythrough = source.initialAmount * progress
       redeemable = redeemableFromPlaythrough + profit
-    } else if (source.currentBalance > lockedAmount) {
+    } else if (sourceCurrentBalance > lockedAmount) {
       // User lost some, but has more than locked amount
-      redeemable = Math.max(0, source.currentBalance - lockedAmount)
+      redeemable = Math.max(0, sourceCurrentBalance - lockedAmount)
     } else {
       // User lost too much - nothing withdrawable yet
       redeemable = 0
@@ -211,7 +215,7 @@ export function calculateRedeemableBreakdown (walletSources) {
     if (source.sourceType === SOURCE_TYPES.DEPOSIT) {
       // Track total purchase amount in PSC (for record-keeping)
       breakdown.psc.total += source.initialAmount
-      breakdown.psc.currentBalance += source.currentBalance
+      breakdown.psc.currentBalance += sourceCurrentBalance
       breakdown.psc.redeemable += redeemable
       breakdown.psc.locked += Math.max(0, lockedAmount)
       breakdown.psc.profit += profit
@@ -224,14 +228,14 @@ export function calculateRedeemableBreakdown (walletSources) {
     } else if (coinField === 'wsc') {
       // Welcome/Referral bonuses - add to WSC
       breakdown.wsc.total += source.initialAmount
-      breakdown.wsc.currentBalance += source.currentBalance
+      breakdown.wsc.currentBalance += sourceCurrentBalance
       breakdown.wsc.redeemable += redeemable
       breakdown.wsc.locked += Math.max(0, lockedAmount)
       breakdown.wsc.profit += profit
     } else if (coinField === 'bsc') {
       // Cashback/Festive bonuses - add to BSC
       breakdown.bsc.total += source.initialAmount
-      breakdown.bsc.currentBalance += source.currentBalance
+      breakdown.bsc.currentBalance += sourceCurrentBalance
       breakdown.bsc.redeemable += redeemable
       breakdown.bsc.locked += Math.max(0, lockedAmount)
       breakdown.bsc.profit += profit
@@ -258,10 +262,10 @@ export function calculateRedeemableBreakdown (walletSources) {
  * @returns {number} Balance discrepancy (positive = untracked profit, negative = untracked losses)
  */
 export function calculateUntrackedProfit ({ wallet, walletSources }) {
-  // Sum of all currentBalance from sources
+  // Sum of all currentBalance from sources (handle null/undefined)
   let totalSourcesBalance = 0
   for (const source of walletSources) {
-    totalSourcesBalance += source.currentBalance || source.initialAmount
+    totalSourcesBalance += source.currentBalance ?? source.initialAmount
   }
 
   // Positive = untracked profit, Negative = untracked losses
@@ -282,7 +286,7 @@ export function getTotalRedeemable (breakdown) {
 
 /**
  * Proportionally deduct amount from wallet sources
- * Updates both wallet_sources and wallet.scCoin fields
+ * Uses pre-calculated redemption data to avoid recalculation and maintain consistency
  *
  * @param {Object} params
  * @param {number} params.amount - Amount to deduct
@@ -290,61 +294,109 @@ export function getTotalRedeemable (breakdown) {
  * @param {Object} params.wallet - Wallet instance
  * @param {Object} params.WalletSourceModel - WalletSource model
  * @param {Object} params.transaction - Sequelize transaction
+ * @param {Object} params.redemptionData - Pre-calculated redemption data from CalculateRedeemableBalanceService
  * @returns {Promise<Array>} Updated sources
  */
-export async function deductFromWalletSources ({ amount, walletSources, wallet, WalletSourceModel, transaction }) {
-  let remainingToDeduct = amount
-  const updatedSources = []
+export async function deductFromWalletSources ({ amount, walletSources, wallet, WalletSourceModel, transaction, redemptionData }) {
+  console.log(`🔍 WITHDRAWAL: Starting withdrawal of ${amount} SC`)
+  console.log(`🔍 WITHDRAWAL: Wallet amount before: ${wallet.amount}`)
 
-  // Calculate breakdown to deduct proportionally
-  const breakdown = calculateRedeemableBreakdown(walletSources)
-  const totalRedeemable = getTotalRedeemable(breakdown)
-
+  // Validate we have enough redeemable balance
+  const totalRedeemable = redemptionData.redeemableBalance
   if (totalRedeemable < amount) {
     throw new Error(`Insufficient redeemable balance. Available: ${totalRedeemable}, Requested: ${amount}`)
   }
 
-  // Deduct from each source proportionally based on redeemable amount
+  // Step 1: Deduct from wallet.amount
+  const newWalletAmount = Math.max(0, wallet.amount - amount)
+  await wallet.update({ amount: newWalletAmount }, { transaction })
+  console.log(`🔍 WITHDRAWAL: Updated wallet.amount to ${newWalletAmount}`)
+
+  // Step 2: Build a map of source redeemable amounts from redemptionData
+  const sourceRedeemableMap = {}
+  for (const sourceData of redemptionData.sources) {
+    sourceRedeemableMap[sourceData.id] = {
+      redeemableAmount: sourceData.redeemableAmount,
+      currentBalance: sourceData.currentBalance,
+      initialAmount: sourceData.initialAmount,
+      lockedAmount: sourceData.lockedAmount,
+      isPlaythroughCompleted: sourceData.completedPlaythrough >= sourceData.requiredPlaythrough
+    }
+  }
+
+  // Step 3: Deduct proportionally from each source
+  let remainingToDeduct = amount
+  const updatedSources = []
+
   for (const source of walletSources) {
-    if (remainingToDeduct <= 0) break
+    if (remainingToDeduct <= 0.001) break
 
-    // Calculate redeemable for this source
-    const progress = source.requiredPlaythrough > 0
-      ? source.completedPlaythrough / source.requiredPlaythrough
-      : 0
-
-    let sourceRedeemable = 0
-    if (source.completedPlaythrough >= source.requiredPlaythrough) {
-      sourceRedeemable = source.initialAmount
-    } else if (source.completedPlaythrough > 0) {
-      sourceRedeemable = source.initialAmount * progress
+    const sourceData = sourceRedeemableMap[source.id]
+    if (!sourceData || sourceData.redeemableAmount <= 0.001) {
+      console.log(`🔍 WITHDRAWAL: Skipping source ${source.id} - no redeemable amount`)
+      continue
     }
 
-    if (sourceRedeemable <= 0) continue
+    // Calculate how much to deduct from this source (proportionally)
+    const proportion = sourceData.redeemableAmount / totalRedeemable
+    const toDeduct = Math.min(sourceData.redeemableAmount, amount * proportion, remainingToDeduct)
 
-    // Calculate proportion to deduct from this source
-    const proportion = sourceRedeemable / totalRedeemable
-    const toDeductFromSource = Math.min(sourceRedeemable, amount * proportion)
+    console.log(`🔍 WITHDRAWAL: Source ${source.id} - redeemable: ${sourceData.redeemableAmount}, proportion: ${(proportion * 100).toFixed(2)}%, deducting: ${toDeduct}`)
 
-    // Deduct from source
-    const newInitialAmount = source.initialAmount - toDeductFromSource
-    const newRedeemableAmount = source.redeemableAmount - toDeductFromSource
+    // Update currentBalance
+    const newCurrentBalance = Math.max(0, sourceData.currentBalance - toDeduct)
 
-    // Mark as REDEEMED if fully depleted, otherwise keep current status
-    const newStatus = newInitialAmount <= 0.01 ? WALLET_SOURCE_STATUS.REDEEMED : source.status
+    // Calculate new redeemable amount after deduction
+    const progress = source.requiredPlaythrough > 0
+      ? Math.min(source.completedPlaythrough / source.requiredPlaythrough, 1)
+      : 0
 
+    const newLockedAmount = source.initialAmount * (1 - progress)
+    const newProfit = Math.max(0, newCurrentBalance - source.initialAmount)
+
+    let newRedeemableAmount = 0
+    if (newCurrentBalance >= source.initialAmount) {
+      // Has profit - redeemable = unlocked portion + profit
+      const redeemableFromPlaythrough = source.initialAmount * progress
+      newRedeemableAmount = redeemableFromPlaythrough + newProfit
+    } else if (newCurrentBalance > newLockedAmount) {
+      // Lost some but more than locked
+      newRedeemableAmount = Math.max(0, newCurrentBalance - newLockedAmount)
+    } else {
+      // All redeemable withdrawn
+      newRedeemableAmount = 0
+    }
+
+    // Determine new status
+    let newStatus = source.status
+    if (newRedeemableAmount <= 0.001) {
+      if (sourceData.isPlaythroughCompleted) {
+        newStatus = WALLET_SOURCE_STATUS.REDEEMED
+        console.log(`🔍 WITHDRAWAL: Source ${source.id} - Marking as REDEEMED (playthrough completed)`)
+      } else {
+        newStatus = WALLET_SOURCE_STATUS.ACTIVE
+        console.log(`🔍 WITHDRAWAL: Source ${source.id} - Keeping ACTIVE (locked: ${newLockedAmount.toFixed(2)})`)
+      }
+    }
+
+    // Update the source
     await source.update({
-      initialAmount: Math.max(0, newInitialAmount),
-      redeemableAmount: Math.max(0, newRedeemableAmount),
+      currentBalance: Number(newCurrentBalance) || 0,
+      redeemableAmount: Number(newRedeemableAmount) || 0,
       status: newStatus
     }, { transaction })
 
+    console.log(`🔍 WITHDRAWAL: Source ${source.id} updated - currentBalance: ${newCurrentBalance}, redeemableAmount: ${newRedeemableAmount}, status: ${newStatus}`)
+
     updatedSources.push(source)
-    remainingToDeduct -= toDeductFromSource
+    remainingToDeduct -= toDeduct
   }
 
-  // Sync wallet.scCoin fields after deduction
-  await syncWalletSourceToScCoin({ wallet, WalletSourceModel, transaction })
+  console.log(`🔍 WITHDRAWAL: Remaining after deduction: ${remainingToDeduct.toFixed(4)}`)
+
+  // Step 4: Sync wallet.scCoin fields
+  const updatedScCoin = await syncWalletSourceToScCoin({ wallet, WalletSourceModel, transaction })
+  console.log(`🔍 WITHDRAWAL: Updated scCoin - WSC: ${updatedScCoin.wsc}, BSC: ${updatedScCoin.bsc}`)
 
   return updatedSources
 }

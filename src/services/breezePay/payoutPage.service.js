@@ -40,6 +40,8 @@ export default class CreatePayoutService extends ServiceBase {
         sequelizeTransaction
       } = this.context
 
+      const decimalAmountConvertedIntoCents = +this.args.amount * 100
+
       // Fetch user details
       const existingUser = await UserModel.findOne({
         where: { id: userId },
@@ -48,10 +50,10 @@ export default class CreatePayoutService extends ServiceBase {
 
       // ✅ Prepare payout payload
       const payload = {
-        amount: this.args.amount, // e.g. 5000 (in smallest currency unit)
-        fundingCurrency: this.args.currencyCode, // e.g. "USD"
+        amount: +decimalAmountConvertedIntoCents, // e.g. 5000 (in smallest currency unit)
+        fundingCurrency: 'USDC', // e.g. "USD"
         customer: {
-          referenceId: existingUser.id,
+          referenceId: existingUser.userName,
           email: existingUser.email
         },
         clientReferenceId: `cus_${userId}_${Date.now()}`,
@@ -76,6 +78,12 @@ export default class CreatePayoutService extends ServiceBase {
 
       const response = await axios.post(apiUrl, payload, { headers })
 
+      const primaryCurrencyWallet = await WalletModel.findOne({
+        where: { ownerId: userId, primary: true },
+        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+        transaction: sequelizeTransaction
+      })
+
       const pageId = response?.data?.data?.id
 
       // Get SC and GC wallets
@@ -93,7 +101,7 @@ export default class CreatePayoutService extends ServiceBase {
       const scWalletTransactionObj = {
         actioneeType: USER_TYPES.USER,
         actioneeId: userId,
-        amount: this.args.amount,
+        amount: +this.args.amount,
         sourceWalletId: scWallet.id,
         status: TRANSACTION_STATUS.CREATED,
         paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
@@ -105,12 +113,12 @@ export default class CreatePayoutService extends ServiceBase {
         paymentGatewayTxnId: pageId,
         moreDetails: {
           isRedemption: true,
-          sweepCoin: this.args.amount,
+          sweepCoin: +this.args.amount,
         },
         primaryWalletId: primaryCurrencyWallet.id,
         chargeCurrency: this.args.currencyCode,
         receivedCurrency: this.args.currencyCode,
-        receivedAmount: this.args.amount
+        receivedAmount: +this.args.amount
       }
 
       await PaymentTransactionModel.create(scWalletTransactionObj, { transaction: sequelizeTransaction })

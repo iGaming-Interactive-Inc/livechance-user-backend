@@ -89,5 +89,7 @@
 	"AccessDenied": "AccessDenied",
 	"Access denied: Only US users are allowed": "Access denied: Only US users are allowed",
 	"LiveStreamNotFoundErrorType": "LiveStreamNotFoundErrorType",
-	"Live Stream not found for corresponding host": "Live Stream not found for corresponding host"
+	"Live Stream not found for corresponding host": "Live Stream not found for corresponding host",
+	"RedemptionCallbackError": "RedemptionCallbackError",
+	"Failed to process redemption callback": "Failed to process redemption callback"
 }

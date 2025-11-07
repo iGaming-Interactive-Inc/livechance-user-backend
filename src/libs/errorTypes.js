@@ -678,3 +678,19 @@ export const InvalidPasswordErrorType = {
   description: 'Invalid meeting Password',
   errorCode: 3079
 }
+
+export const NotEligibleForRedemption = {
+  name: 'NotEligibleForRedemption',
+  statusCode: StatusCodes.BAD_REQUEST,
+  isOperational: true,
+  description: 'User is not eligible for redemption',
+  errorCode: 3080
+}
+
+export const RedemptionCallbackError = {
+  name: 'RedemptionCallbackError',
+  statusCode: StatusCodes.BAD_REQUEST,
+  isOperational: true,
+  description: 'Failed to process redemption callback',
+  errorCode: 3081
+}
