@@ -1,8 +1,9 @@
-import { DEFAULT_GAME_ID, STREAM_COMMISSIONS, TRANSACTION_TYPES } from '../../libs/constants'
+import { DEFAULT_GAME_ID, STREAM_COMMISSIONS, TRANSACTION_TYPES, USER_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 import AtomicRouletteEmitter from '../../socket-resources/emitters/atomicRoulette.emitter'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { plus } from 'number-precision'
+import { Op } from 'sequelize'
 
 export default class EndLiveStreamService extends ServiceBase {
   async run () {
@@ -37,8 +38,12 @@ export default class EndLiveStreamService extends ServiceBase {
     const meetingId = liveStream.meetingId
 
     // 🔹 2. Calculate total plays (sum of bets per currency)
+    // ✅ Exclude bets placed by the host themselves
     const bets = await BetModel.findAll({
-      where: { meetingId },
+      where: {
+        meetingId,
+        userId: { [Op.ne]: userId }
+      },
       attributes: ['betAmount', 'currencyId'],
       transaction: sequelizeTransaction
     })
@@ -48,6 +53,7 @@ export default class EndLiveStreamService extends ServiceBase {
       return { message: 'Meeting ended - no bets placed, no compensation.' }
     }
 
+    // Group totals by currency
     const totals = bets.reduce((acc, bet) => {
       acc[bet.currencyId] = (acc[bet.currencyId] || 0) + Number(bet.betAmount)
       return acc
@@ -61,7 +67,7 @@ export default class EndLiveStreamService extends ServiceBase {
 
     const transactions = []
 
-    // 🔹 3. Handle wallet updates
+    // 🔹 3. Handle wallet updates & transaction creation
     await this._handleWalletCredit({
       userId,
       amount: liveCashComp,
@@ -117,7 +123,7 @@ export default class EndLiveStreamService extends ServiceBase {
     )
   }
 
-  // 🔸 Helper: Handle wallet creation + crediting + transaction + emitter
+  // 🔸 Helper: Handle wallet crediting + transaction + emitter
   async _handleWalletCredit ({
     userId,
     amount,
@@ -132,32 +138,32 @@ export default class EndLiveStreamService extends ServiceBase {
   }) {
     if (!amount || amount <= 0) return
 
-    // Step 1️⃣ - Find wallet or create it if missing
+    // Step 1️⃣ - Find wallet
     const wallet = await WalletModel.findOne({
       where: { ownerId: userId, currencyId },
       transaction: sequelizeTransaction
     })
 
     if (!wallet) {
-      return {
-        message: 'Wallet not found'
-      }
+      return { message: 'Wallet not found' }
     }
 
     // Step 2️⃣ - Update balance
     wallet.amount = plus(wallet.amount, amount)
     await wallet.save({ transaction: sequelizeTransaction })
 
-    // Step 3️⃣ - Create transaction
+    // Step 3️⃣ - Create transaction entry
     const transactionData = {
-      userId,
-      hostId: userId,
+      actioneeType: USER_TYPES.USER,
+      actioneeId: userId,
+      targetWalletId: wallet.id,
       amount,
       currencyId,
+      status: 'success',
       gameId,
       meetingId,
       transactionType: TRANSACTION_TYPES.HOST_COMPENSATION,
-      description
+      comments: description
     }
 
     transactions.push(transactionData)

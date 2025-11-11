@@ -422,3 +422,8 @@ export const STREAM_COMMISSIONS = {
   TOTAL_PLAY: 0.015, // 1.5% previously 0.5%
   TIP_COMMISSION: 0.20 // 20%
 }
+
+export const STREAM_CURRENCY_MAP = {
+  LIVE_CASH: 1, // or your LiveCash currencyId
+  BLUE_CHIPS: 2 // or your BlueChips currencyId
+}
