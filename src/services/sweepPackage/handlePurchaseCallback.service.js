@@ -14,6 +14,7 @@ import { plus, times, divide } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { syncWalletSourceToScCoin } from '../../helpers/walletSync.helper'
 import sendSlackNotification from '../betterStack/slackNotifier.service'
+import CreateReferralCommissionService from '../user/createReferralCommissions.service'
 
 const schema = {
   type: 'object',
@@ -21,7 +22,7 @@ const schema = {
     pageId: { type: 'string' },
     status: { type: ['number', 'null', 'string'] },
     amount: { type: ['number', 'null'] },
-    bonusId: { type: ['number', 'null'] },
+    bonusId: { type: ['number', 'null'] }
   },
   required: ['pageId', 'status', 'amount']
 }
@@ -36,6 +37,10 @@ const constraints = ajv.compile(schema)
  * @extends {ServiceBase}
  */
 export default class HandleSweepPackagePurchaseCallbackService extends ServiceBase {
+  get constraints () {
+    return constraints
+  }
+
   async run () {
     const {
       dbModels: {
@@ -74,9 +79,9 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
       if (status === 'PAID') {
         const userId = transaction.actioneeId
         const packageDetails = transaction.moreDetails || {}
-
+        console.log('====packageDetails====', packageDetails)
         let bonus = null
-        let expiryDays = 30 // Default 30 days
+        // const expiryDays = 30 // Default 30 days
 
         if (!bonusId) {
           bonus = await BonusModel.findOne({
@@ -130,6 +135,16 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         // Update GC wallet
         gcWallet.amount = plus(gcWallet.amount, goldCoin)
         await gcWallet.save({ transaction: sequelizeTransaction })
+
+        // Call referral commissions service
+        const referralArgs = {
+          eventType: 'deposit',
+          referredUserId: userId, // The one who made the purchase
+          amount: Number(baseSweepCoin) / 1.01,
+          transactionId: transaction.transactionId
+        }
+        console.log('====referralArgs====', referralArgs, 'baseSweepCoin:', baseSweepCoin)
+        await CreateReferralCommissionService.execute(referralArgs, this.context)
 
         // Create WalletSource for purchased SC (includes base + bonus)
         // All purchased SC requires 1x turnaround as per requirements

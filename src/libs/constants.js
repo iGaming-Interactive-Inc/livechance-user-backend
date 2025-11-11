@@ -75,6 +75,7 @@ export const TRANSACTION_TYPES = {
   HOST_COMPENSATION: 'host_compensation',
   REDEMPTION: 'redemption',
   CREATED: 'created',
+  REFERRAL_COMMISSION: 'referral_commission'
 }
 
 export const VENDORS = {
@@ -426,4 +427,8 @@ export const STREAM_COMMISSIONS = {
 export const STREAM_CURRENCY_MAP = {
   LIVE_CASH: 1, // or your LiveCash currencyId
   BLUE_CHIPS: 2 // or your BlueChips currencyId
+}
+
+export const REFERRAL_COMMISSIONS = {
+  DEPOSIT: 5 // 5% commission on referred user's deposit
 }

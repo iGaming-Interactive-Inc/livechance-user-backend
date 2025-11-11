@@ -77,7 +77,7 @@ export default class EndLiveStreamService extends ServiceBase {
       sequelizeTransaction,
       gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
       meetingId,
-      description: `Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - LiveCash`,
+      description: `Total LiveCash player ${liveCashTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - LiveCash`,
       transactions
     })
 
@@ -90,7 +90,7 @@ export default class EndLiveStreamService extends ServiceBase {
       sequelizeTransaction,
       gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
       meetingId,
-      description: `Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - BlueChips`,
+      description: `Total BlueChip player ${blueChipTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - BlueChips`,
       transactions
     })
 
