@@ -108,10 +108,12 @@ export default class SendTipService extends ServiceBase {
 
       // ✅ Create payment transaction for the tip
       await PaymentTransactionModel.create({
+        actioneeType: USER_TYPES.USER,
+        actioneeId: hostId,
         userId: senderId,
         hostId,
         amount: updatedTipAmount,
-        currencyId,
+        currencyId: '2',
         transactionType: TRANSACTION_TYPES.TIP_TRANSACTION,
         status: TRANSACTION_STATUS.SUCCESS,
         referenceTransactionId: creditTransaction.transactionId, // Optional: tie to credit txn
