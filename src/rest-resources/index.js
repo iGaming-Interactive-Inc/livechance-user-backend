@@ -17,7 +17,7 @@ app.use(bodyParser.urlencoded({ extended: true }))
 
 app.use(bodyParser.json({
   verify: (req, res, buf) => {
-    req.rawBody = buf.toString() // keep raw body
+    req.rawBody = buf // keep raw body as Buffer for signature verification
   }
 }))
 

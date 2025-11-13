@@ -392,6 +392,11 @@ const config = convict({
       format: String,
       default: '',
       env: 'BREEZE_CASH_API_URL'
+    },
+    breezecash_webhook_secret: {
+      format: String,
+      default: '',
+      env: 'BREEZE_CASH_WEBHOOK_SECRET'
     }
   },
 

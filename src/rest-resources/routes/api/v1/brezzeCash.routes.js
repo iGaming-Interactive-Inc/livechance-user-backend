@@ -38,7 +38,8 @@ breezeCashRoutes
   .route('/callback').post(
     contextMiddleware(true),
     requestValidationMiddleware(),
-    authenticationMiddleWare,
+    // Note: No authentication middleware - webhooks come from Breeze servers
+    // Security is handled via signature verification in the service
     BreezeCashController.breezeCashCallBack,
     responseValidationMiddleware()
   )

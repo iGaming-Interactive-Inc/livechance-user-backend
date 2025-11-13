@@ -6,16 +6,50 @@ import ServiceBase from '../../libs/serviceBase'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { deductFromWalletSources } from '../../helpers/walletSync.helper'
 import CalculateRedeemableBalanceService from '../redemption/calculateRedeemableBalance.service'
+import { verifyBreezeWebhookSignature, logWebhookEvent } from '../../helpers/breezeWebhook.helper'
 
 const schema = {
   type: 'object',
   properties: {
-    type: { type: 'string' },
-    status: { type: 'string' },
-    pageId: { type: 'string' },
-    amount: { type: 'number' }
+    type: {
+      type: 'string',
+      enum: ['PAYOUT_PAGE_STATUS_UPDATE', 'PAYOUT_PAGE_PENDING_STATUS_UPDATE']
+    },
+    data: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        status: {
+          type: 'string',
+          enum: ['CREATED', 'PENDING', 'PROCESSING', 'PROCESSED', 'REFUNDED', 'CANCELLED', 'EXPIRED']
+        },
+        pendingStatus: {
+          type: 'string',
+          enum: ['PENDING_USER_CONFIRMATION', 'PENDING_USER_ONBOARDING', 'PENDING_INTERNAL_REVIEW', 'PENDING_MERCHANT_RELEASE']
+        },
+        amount: { type: 'number' },
+        fundingCurrency: { type: 'string' },
+        clientReferenceId: { type: 'string' },
+        releaseMethod: { type: 'string' },
+        merchant: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            livemode: { type: 'boolean' }
+          }
+        },
+        customer: {
+          type: 'object',
+          properties: {
+            email: { type: 'string' }
+          }
+        }
+      },
+      required: ['id', 'status', 'amount']
+    },
+    signature: { type: 'string' }
   },
-  required: ['status', 'pageId', 'amount']
+  required: ['type', 'data', 'signature']
 }
 
 const constraints = ajv.compile(schema)
@@ -35,20 +69,46 @@ export default class WithdrawalCallbackService extends ServiceBase {
           Currency: CurrencyModel,
           WalletSource: WalletSourceModel
         },
-        auth: {
-          id: userId
-        },
         sequelizeTransaction
       } = this.context
 
+      // Extract data from webhook payload
       const {
-        pageId,
-        amount: withdrawAmount
+        type: webhookType,
+        data: payoutData,
+        signature
       } = this.args
 
-      // const userId = this.args.data.customer_id
-      // const customId = this.args.data.custom_id
-      const paymentStatus = this.args.status
+      const {
+        id: pageId,
+        status: paymentStatus,
+        pendingStatus,
+        amount: withdrawAmountInCents
+      } = payoutData
+
+      const withdrawAmount = withdrawAmountInCents / 100 // Convert cents to standard currency unit
+
+      console.log(`\n==========withdrawAmount ${withdrawAmount} BREEZE WITHDRAWAL WEBHOOK RECEIVED ==========`)
+
+      // Log webhook event for debugging
+      logWebhookEvent(this.args)
+
+      // Get raw body from context for signature verification
+      const rawBody = this.context.rawBody
+
+      if (!rawBody) {
+        console.error('❌ BREEZE WEBHOOK: Raw body not available for signature verification')
+        return this.addError('MissingRawBodyError', 'Raw request body required for signature verification')
+      }
+
+      // Verify webhook signature for security using raw body
+      const isValidSignature = verifyBreezeWebhookSignature(rawBody, signature)
+      if (!isValidSignature) {
+        console.error(`❌ BREEZE WEBHOOK: Invalid signature for pageId: ${pageId}`)
+        return this.addError('InvalidSignatureError', 'Webhook signature verification failed')
+      }
+
+      console.log(`✅ BREEZE WEBHOOK: Signature verified successfully for pageId: ${pageId}`)
 
       const transaction = await PaymentTransactionModel.findOne({
         where: { paymentGatewayTxnId: pageId },
@@ -72,6 +132,9 @@ export default class WithdrawalCallbackService extends ServiceBase {
 
       if (!walletInfo) return { status: 404, message: 'Wallet not found.' }
 
+      // Get userId from the transaction record
+      const userId = transaction.actioneeId
+
       const { result, successful, errors } = await CalculateRedeemableBalanceService.execute({ userId }, this.context)
 
       if (!result.isEligible || !successful) {
@@ -80,14 +143,57 @@ export default class WithdrawalCallbackService extends ServiceBase {
 
       console.log(`🔍 REDEMPTION DATA: Total redeemable: ${result.redeemableBalance}, WSC: ${result.scCoin.wsc}, BSC: ${result.scCoin.bsc}`)
 
-      // Handle different payout statuses
+      // Handle different payout statuses according to Breeze documentation
       switch (paymentStatus) {
         case 'CREATED':
-          if (transaction.status === TRANSACTION_STATUS.COMPLETED) {
-            return { status: 200, message: 'Transaction already completed...' }
+          // Payout page created - initial state, no action needed on wallet yet
+          transaction.status = TRANSACTION_STATUS.CREATED
+          transaction.comments = 'Payout page has been created successfully'
+          await transaction.save({ transaction: sequelizeTransaction })
+          return { status: 200, message: 'Payout page created.' }
+
+        case 'PENDING':
+          // Handle sub-statuses for PENDING state
+          transaction.status = TRANSACTION_STATUS.PENDING
+
+          if (pendingStatus) {
+            switch (pendingStatus) {
+              case 'PENDING_USER_CONFIRMATION':
+                transaction.comments = 'Waiting for customer to provide payout method and details'
+                break
+              case 'PENDING_USER_ONBOARDING':
+                transaction.comments = 'Waiting for customer to complete KYC verification'
+                break
+              case 'PENDING_INTERNAL_REVIEW':
+                transaction.comments = 'Waiting for internal checks to be completed'
+                break
+              case 'PENDING_MERCHANT_RELEASE':
+                transaction.comments = 'Waiting for merchant to release the payout'
+                break
+              default:
+                transaction.comments = 'The withdrawal is pending'
+            }
+          } else {
+            transaction.comments = 'The withdrawal is pending'
           }
 
-          console.log(`🔍 WITHDRAWAL DEBUG: Processing CREATED status for pageId: ${pageId}`)
+          await transaction.save({ transaction: sequelizeTransaction })
+          return { status: 200, message: 'Transaction is pending.', pendingStatus }
+
+        case 'PROCESSING':
+          // Breeze is interacting with third-party providers to send funds
+          transaction.status = TRANSACTION_STATUS.PROCESSING
+          transaction.comments = 'Breeze is processing the payout through third-party providers'
+          await transaction.save({ transaction: sequelizeTransaction })
+          return { status: 200, message: 'Transaction is processing.' }
+
+        case 'PROCESSED':
+          // Funds successfully sent - this is the completion state
+          if (transaction.status === TRANSACTION_STATUS.COMPLETED) {
+            return { status: 200, message: 'Transaction already completed.' }
+          }
+
+          console.log(`🔍 WITHDRAWAL DEBUG: Processing PROCESSED status for pageId: ${pageId}`)
           console.log(`🔍 WITHDRAWAL DEBUG: Withdrawal amount: ${withdrawAmount} SC`)
           console.log(`🔍 WITHDRAWAL DEBUG: Wallet before - amount: ${walletInfo.amount}, scCoin:`, JSON.stringify(walletInfo.scCoin, null, 2))
 
@@ -128,67 +234,47 @@ export default class WithdrawalCallbackService extends ServiceBase {
           }
 
           transaction.status = TRANSACTION_STATUS.COMPLETED
-          transaction.comments = 'The withdrawal was successful'
+          transaction.comments = 'Funds successfully sent to customer (crypto confirmed or bank accepted)'
           await transaction.save({ transaction: sequelizeTransaction })
 
           // Emit wallet update with new scCoin values
           WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
 
-          return { status: 200, message: 'Transaction successful.' }
-
-        case 'EXPIRED':
-          transaction.status = TRANSACTION_STATUS.EXPIRED
-          transaction.comments = 'The withdrawal was expired'
-          walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
-          await walletInfo.save({ transaction: sequelizeTransaction })
-          await transaction.save({ transaction: sequelizeTransaction })
-          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
-          return { status: 200, message: 'Transaction expired' }
-
-        case 'CANCELLED':
-          transaction.status = TRANSACTION_STATUS.CANCELLED
-          transaction.comments = 'The withdrawal was cancelled'
-          walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
-          await walletInfo.save({ transaction: sequelizeTransaction })
-          await transaction.save({ transaction: sequelizeTransaction })
-          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
-          return { status: 200, message: 'Transaction cancelled.' }
-
-        case 'PENDING':
-          transaction.status = TRANSACTION_STATUS.PENDING
-          transaction.comments = 'The withdrawal is pending'
-          await transaction.save({ transaction: sequelizeTransaction })
-          return { status: 200, message: 'Transaction is pending.' }
-
-        case 'sent':
-          transaction.status = TRANSACTION_STATUS.SENT
-          transaction.comments = 'The withdrawal is on sent'
-          await transaction.save({ transaction: sequelizeTransaction })
-          return { status: 200, message: 'Transaction is sent.' }
-
-        case 'PROCESSING':
-          transaction.status = TRANSACTION_STATUS.PROCESSING
-          transaction.comments = 'The withdrawal is on processing'
-          await transaction.save({ transaction: sequelizeTransaction })
-          return { status: 200, message: 'Transaction is processing.' }
-
-          // case 'on_hold':
-          //   transaction.status = TRANSACTION_STATUS.ON_HOLD
-          //   transaction.comments = 'The withdrawal is on hold'
-          //   await transaction.save({ transaction: sequelizeTransaction })
-          //   return { status: 200, message: 'Transaction is on hold.' }
+          return { status: 200, message: 'Transaction completed successfully.' }
 
         case 'REFUNDED':
+          // Funds rejected by third-party provider and credited back
           transaction.status = TRANSACTION_STATUS.REFUNDED
-          transaction.comments = 'The withdrawal has been refunded'
+          transaction.comments = 'Funds rejected by provider (invalid bank account/details) and refunded'
           walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
           await walletInfo.save({ transaction: sequelizeTransaction })
           await transaction.save({ transaction: sequelizeTransaction })
           WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
           return { status: 200, message: 'Transaction has been refunded.' }
 
+        case 'CANCELLED':
+          // Payout page cancelled by merchant before processing
+          transaction.status = TRANSACTION_STATUS.CANCELLED
+          transaction.comments = 'The payout was cancelled by merchant'
+          walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
+          await walletInfo.save({ transaction: sequelizeTransaction })
+          await transaction.save({ transaction: sequelizeTransaction })
+          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+          return { status: 200, message: 'Transaction cancelled.' }
+
+        case 'EXPIRED':
+          // Payout page expired - customer never acted on it
+          transaction.status = TRANSACTION_STATUS.EXPIRED
+          transaction.comments = 'The payout page expired before customer completed action'
+          walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
+          await walletInfo.save({ transaction: sequelizeTransaction })
+          await transaction.save({ transaction: sequelizeTransaction })
+          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+          return { status: 200, message: 'Transaction expired.' }
+
         default:
-          return { status: 202, message: 'Unknown transaction status.' }
+          console.warn(`⚠️ Unknown payout status: ${paymentStatus}`)
+          return { status: 202, message: `Unknown transaction status: ${paymentStatus}` }
       }
     } catch (error) {
       return this.addError('RedemptionCallbackError', 'Failed to do redemption' || error.message)

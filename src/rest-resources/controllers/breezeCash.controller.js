@@ -75,29 +75,45 @@ export default class BreezeCashController {
 
   static async breezeCashCallBack (req, res, next) {
     try {
-      const type = req.body.type
+      const { type, data } = req.body
+
+      console.log(`📥 BREEZE CALLBACK: Received webhook type: ${type}`)
+
+      // Add rawBody to context for signature verification
+      req.context.rawBody = req.rawBody
 
       // Convert constants object to array of values
       const depositEvents = Object.values(DEPOSIT_EVENTS)
       const withdrawalEvents = Object.values(WITHDRAWAL_EVENTS)
 
       if (depositEvents.includes(type)) {
-        const { result, successful, errors } = await DepositCallbackService.execute(req.body, req.context)
+        // For deposit callbacks, extract data for backward compatibility
+        const depositPayload = {
+          type,
+          status: data?.status,
+          pageId: data?.pageId,
+          amount: data?.amount,
+          ...req.body
+        }
+        const { result, successful, errors } = await DepositCallbackService.execute(depositPayload, req.context)
         return sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
       }
 
       if (withdrawalEvents.includes(type)) {
+        // For withdrawal callbacks, pass the full webhook structure
         const { result, successful, errors } = await WithdrawCallbackService.execute(req.body, req.context)
         return sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
       }
 
       // Unknown event type
+      console.warn(`⚠️ BREEZE CALLBACK: Unknown webhook type: ${type}`)
       return sendResponse({ req, res, next }, {
         result: null,
         successful: false,
         serviceErrors: [`Unknown webhook type: ${type}`]
       })
     } catch (error) {
+      console.error('❌ BREEZE CALLBACK: Error processing webhook', error)
       next(error)
     }
   }

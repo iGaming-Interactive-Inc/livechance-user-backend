@@ -694,3 +694,19 @@ export const RedemptionCallbackError = {
   description: 'Failed to process redemption callback',
   errorCode: 3081
 }
+
+export const InvalidSignatureError = {
+  name: 'InvalidSignatureError',
+  statusCode: StatusCodes.BAD_REQUEST,
+  isOperational: true,
+  description: 'Webhook signature verification failed',
+  errorCode: 3082
+}
+
+const MissingRawBodyError = {
+  name: 'MissingRawBodyError',
+  statusCode: StatusCodes.BAD_REQUEST,
+  isOperational: true,
+  description: 'Raw body is required for signature verification',
+  errorCode: 3083
+}
