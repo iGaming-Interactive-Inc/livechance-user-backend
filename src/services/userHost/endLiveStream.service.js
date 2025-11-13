@@ -1,9 +1,17 @@
-import { DEFAULT_GAME_ID, STREAM_COMMISSIONS, TRANSACTION_TYPES, USER_TYPES } from '../../libs/constants'
+import { Op } from 'sequelize'
+import { plus } from 'number-precision'
 import ServiceBase from '../../libs/serviceBase'
 import AtomicRouletteEmitter from '../../socket-resources/emitters/atomicRoulette.emitter'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
-import { plus } from 'number-precision'
-import { Op } from 'sequelize'
+import {
+  DEFAULT_GAME_ID,
+  STREAM_COMMISSIONS,
+  TRANSACTION_STATUS,
+  TRANSACTION_TYPES,
+  USER_TYPES,
+  PAYMENT_METHODS,
+  SOURCE_TYPES
+} from '../../libs/constants'
 
 export default class EndLiveStreamService extends ServiceBase {
   async run () {
@@ -12,14 +20,14 @@ export default class EndLiveStreamService extends ServiceBase {
         User: UserModel,
         LiveStreamMetadata: LiveStreamMetadataModel,
         AtomicRouletteBet: BetModel,
-        Transaction: TransactionModel,
-        Wallet: WalletModel
+        Wallet: WalletModel,
+        PaymentTransaction: PaymentTransactionModel
       },
       sequelizeTransaction,
       auth: { id: userId }
     } = this.context
 
-    // 🔹 1. Fetch active stream and user
+    // 1️⃣ Fetch host and active stream
     const userDetails = await UserModel.findOne({
       where: { id: userId, isLiveStreamingActive: true },
       include: {
@@ -29,35 +37,35 @@ export default class EndLiveStreamService extends ServiceBase {
       },
       transaction: sequelizeTransaction
     })
-
-    if (!userDetails) return this.addError('userNotFoundErrorType')
+    console.log('✌️userDetails --->', userDetails)
+    if (!userDetails) return this.addError('UserNotFoundErrorType')
 
     const liveStream = userDetails?.liveStreams?.[0]
     if (!liveStream) return this.addError('ActiveLiveStreamNotFoundErrorType')
 
     const meetingId = liveStream.meetingId
 
-    // 🔹 2. Calculate total plays (sum of bets per currency)
-    // ✅ Exclude bets placed by the host themselves
+    // 2️⃣ Calculate total plays (excluding host)
     const bets = await BetModel.findAll({
       where: {
         meetingId,
-        userId: { [Op.ne]: userId }
+        userId: { [Op.ne]: userId } // exclude host’s own bets
       },
       attributes: ['betAmount', 'currencyId'],
       transaction: sequelizeTransaction
     })
+    console.log('✌️bets --->', bets)
 
     if (!bets.length) {
-      await this._endStream(liveStream, userDetails, sequelizeTransaction)
+      await this.endStream(liveStream, userDetails, sequelizeTransaction)
       return { message: 'Meeting ended - no bets placed, no compensation.' }
     }
 
-    // Group totals by currency
     const totals = bets.reduce((acc, bet) => {
       acc[bet.currencyId] = (acc[bet.currencyId] || 0) + Number(bet.betAmount)
       return acc
     }, {})
+    console.log('✌️totals --->', totals)
 
     const liveCashTotal = totals[1] || 0
     const blueChipTotal = totals[2] || 0
@@ -65,39 +73,33 @@ export default class EndLiveStreamService extends ServiceBase {
     const liveCashComp = liveCashTotal * STREAM_COMMISSIONS.TOTAL_PLAY
     const blueChipComp = blueChipTotal * STREAM_COMMISSIONS.TOTAL_PLAY
 
-    const transactions = []
-
-    // 🔹 3. Handle wallet updates & transaction creation
-    await this._handleWalletCredit({
+    // 3️⃣ Handle wallet updates + PaymentTransaction creation
+    await this.handleWalletCredit({
       userId,
       amount: liveCashComp,
       currencyId: 1,
       WalletModel,
-      TransactionModel,
+      PaymentTransactionModel,
       sequelizeTransaction,
-      gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
       meetingId,
-      description: `Total LiveCash player ${liveCashTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - LiveCash`,
-      transactions
+      description: `Total LiveCash played ${liveCashTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - LiveCash`
     })
 
-    await this._handleWalletCredit({
+    await this.handleWalletCredit({
       userId,
       amount: blueChipComp,
       currencyId: 2,
       WalletModel,
-      TransactionModel,
+      PaymentTransactionModel,
       sequelizeTransaction,
-      gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
       meetingId,
-      description: `Total BlueChip player ${blueChipTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - BlueChips`,
-      transactions
+      description: `Total BlueChip played ${blueChipTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - BlueChips`
     })
 
-    // 🔹 4. End the stream
-    await this._endStream(liveStream, userDetails, sequelizeTransaction)
+    // 4️⃣ End stream
+    await this.endStream(liveStream, userDetails, sequelizeTransaction)
 
-    // 🔹 5. Emit socket event for end of stream
+    // 5️⃣ Emit socket event
     AtomicRouletteEmitter.emitAtomicRouletteStreamEnded({
       meetingId,
       message: 'Stream ended - host compensated successfully'
@@ -113,7 +115,7 @@ export default class EndLiveStreamService extends ServiceBase {
   }
 
   // 🔸 Helper: End stream properly
-  async _endStream (liveStream, userDetails, transaction) {
+  async endStream (liveStream, userDetails, transaction) {
     userDetails.isLiveStreamingActive = false
     await userDetails.save({ transaction })
 
@@ -123,53 +125,53 @@ export default class EndLiveStreamService extends ServiceBase {
     )
   }
 
-  // 🔸 Helper: Handle wallet crediting + transaction + emitter
-  async _handleWalletCredit ({
+  // 🔸 Helper: Wallet credit + PaymentTransaction creation
+  async handleWalletCredit ({
     userId,
     amount,
     currencyId,
     WalletModel,
-    TransactionModel,
+    PaymentTransactionModel,
     sequelizeTransaction,
-    gameId,
     meetingId,
-    description,
-    transactions
+    description
   }) {
     if (!amount || amount <= 0) return
 
-    // Step 1️⃣ - Find wallet
     const wallet = await WalletModel.findOne({
       where: { ownerId: userId, currencyId },
       transaction: sequelizeTransaction
     })
+    if (!wallet) return this.addError('WalletNotFoundErrorType')
 
-    if (!wallet) {
-      return { message: 'Wallet not found' }
-    }
-
-    // Step 2️⃣ - Update balance
+    // Update wallet balance
     wallet.amount = plus(wallet.amount, amount)
     await wallet.save({ transaction: sequelizeTransaction })
 
-    // Step 3️⃣ - Create transaction entry
-    const transactionData = {
-      actioneeType: USER_TYPES.USER,
-      actioneeId: userId,
-      targetWalletId: wallet.id,
-      amount,
-      currencyId,
-      status: 'success',
-      gameId,
-      meetingId,
-      transactionType: TRANSACTION_TYPES.HOST_COMPENSATION,
-      comments: description
-    }
+    // Create payment transaction
+    await PaymentTransactionModel.create(
+      {
+        actioneeType: USER_TYPES.USER,
+        actioneeId: userId,
+        amount,
+        status: TRANSACTION_STATUS.PAID,
+        transactionType: TRANSACTION_TYPES.HOST_COMPENSATION,
+        targetWalletId: wallet.walletId,
+        currencyId,
+        paymentMethod: PAYMENT_METHODS.SYSTEM,
+        isSuccess: true,
+        moreDetails: {
+          sourceType: SOURCE_TYPES.HOST_COMPENSATION,
+          meetingId,
+          gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
+          commissionRate: STREAM_COMMISSIONS.TOTAL_PLAY
+        },
+        comments: description
+      },
+      { transaction: sequelizeTransaction }
+    )
 
-    transactions.push(transactionData)
-    await TransactionModel.create(transactionData, { transaction: sequelizeTransaction })
-
-    // Step 4️⃣ - Emit wallet balance to frontend
+    // Emit updated wallet balance
     WalletEmitter.emitUserWalletBalance(wallet.toJSON(), wallet.ownerId)
   }
 }

@@ -11,7 +11,7 @@ export default class CreateReferralCommissionService extends ServiceBase {
         WalletSource: WalletSourceModel,
         ReferralCommission: ReferralCommissionModel,
         Wallet: WalletModel,
-        Transaction: TransactionModel
+        PaymentTransaction: PaymentTransactionModel
       },
       sequelizeTransaction
     } = this.context
@@ -23,6 +23,7 @@ export default class CreateReferralCommissionService extends ServiceBase {
       transactionId = null,
       walletSourceId = null
     } = this.args
+    console.log('✌️this.args --->', this.args)
 
     // === Step 1: Validate args ===
     if (!referredUserId || !amount) {
@@ -37,7 +38,9 @@ export default class CreateReferralCommissionService extends ServiceBase {
       },
       transaction: sequelizeTransaction
     })
-    console.log('✌️totalDeposits --->', totalDeposits)
+    console.log('✌️referredUserId --->', referredUserId)
+
+    console.log('✌️ totalDeposits --->', totalDeposits)
 
     if (!totalDeposits || totalDeposits >= 1000) {
       return {
@@ -51,85 +54,90 @@ export default class CreateReferralCommissionService extends ServiceBase {
       where: { id: referredUserId },
       attributes: ['id', 'referrerCode']
     })
-    console.log('✌️referredUser --->', referredUser)
+    console.log('✌️ referredUser --->', referredUser)
 
-    if (!referredUser || !referredUser.referrerCode) {
+    if (!referredUser || !referredUser.referrerCode === null) {
+      console.log('✌️No referrer found for this user.')
       return { success: false, message: 'No referrer found for this user.' }
     }
 
     const referrerUser = await UserModel.findOne({
       where: { userName: referredUser.referrerCode },
-      include: [
-        {
-          model: WalletModel,
-          as: 'wallets'
-        }
-      ],
+      include: [{ model: WalletModel, as: 'wallets' }],
       transaction: sequelizeTransaction
     })
+    console.log('✌️referrerUser --->', referrerUser)
 
     if (!referrerUser) {
+      console.log('✌️Referrer user not found.')
       return { success: false, message: 'Referrer user not found.' }
     }
 
     // === Step 4: Calculate commission ===
     const commissionRate = REFERRAL_COMMISSIONS.DEPOSIT / 100
     const commissionAmount = round(times(amount, commissionRate), 2)
-    console.log('✌️commissionAmount --->', commissionAmount)
+    console.log('✌️ commissionAmount --->', commissionAmount)
 
     // === Step 5: Get referrer wallet ===
     const referrerWallet = referrerUser.wallets?.[0]
     if (!referrerWallet) {
       return { success: false, message: 'Referrer wallet not found.' }
     }
-    console.log('✌️commissionAmount --->', commissionAmount)
 
     // === Step 6: Credit wallet ===
     referrerWallet.amount = plus(referrerWallet.amount, commissionAmount)
     await referrerWallet.save({ transaction: sequelizeTransaction })
+    console.log('✌️ referrerWallet after credit --->', referrerWallet)
 
-    console.log('✌️referrerWallet after credit --->', referrerWallet)
-
-    // === Step 7: Create transaction record (safe wrapped) ===
+    // === Step 7: Create payment transaction record (safe wrapped) ===
     try {
-      const creatingTransactionForCommission = await TransactionModel.create({
-        actioneeId: referrerUser.id,
-        actioneeType: 'USER',
-        walletId: referrerWallet.id,
-        transactionType: TRANSACTION_TYPES.REFERRAL_COMMISSION,
-        amount: commissionAmount,
-        remarks: `Referral commission from user ID ${referredUserId}`,
-        meta: { eventType, transactionId, walletSourceId }
-      }, { transaction: sequelizeTransaction })
-      console.log('✌️creatingTransactionForCommission --->', creatingTransactionForCommission)
+      const paymentTxn = await PaymentTransactionModel.create(
+        {
+          actioneeType: 'USER',
+          actioneeId: referrerUser.id,
+          amount: commissionAmount,
+          convertedAmount: commissionAmount,
+          targetWalletId: referrerWallet.id,
+          primaryWalletId: referrerWallet.id,
+          transactionType: TRANSACTION_TYPES.REFERRAL_COMMISSION,
+          status: 'SUCCESS',
+          isSuccess: true,
+          currencyId: 1, // assuming SC or main currency ID
+          comments: `Referral commission from user ID ${referredUserId}`,
+          moreDetails: { eventType, transactionId, walletSourceId }
+        },
+        { transaction: sequelizeTransaction }
+      )
+      console.log('💰 Created PaymentTransaction --->', paymentTxn.id)
     } catch (error) {
-      console.log('❌ Error while creating referral transaction:', error)
+      console.log('❌ Error while creating PaymentTransaction:', error)
     }
 
     // === Step 8: Log in referral_commissions table (safe wrapped) ===
     try {
-      await ReferralCommissionModel.create({
-        referrerId: referrerUser.id,
-        referredUserId,
-        eventType,
-        commissionType: 'deposit',
-        commissionPercentage: commissionRate * 100,
-        commissionAmount,
-        baseAmount: amount,
-        transactionId,
-        walletSourceId,
-        status: 'credited'
-      }, { transaction: sequelizeTransaction })
+      await ReferralCommissionModel.create(
+        {
+          referrerId: referrerUser.id,
+          referredUserId,
+          commissionType: 'deposit',
+          commissionPercentage: commissionRate * 100,
+          commissionAmount,
+          transactionId,
+          walletSourceId,
+          status: 'credited'
+        },
+        { transaction: sequelizeTransaction }
+      )
     } catch (error) {
       console.log('❌ Error while creating referral commission record:', error)
     }
 
-    // 🔹 Emit updated wallet balance to frontend
+    // === Step 9: Emit updated wallet balance to frontend ===
     WalletEmitter.emitUserWalletBalance(referrerWallet.toJSON(), referrerUser.id)
 
     return {
       success: true,
-      message: 'Referral commission credited and emitted successfully.',
+      message: 'Referral commission credited successfully.',
       data: {
         referrerId: referrerUser.id,
         referredUserId,

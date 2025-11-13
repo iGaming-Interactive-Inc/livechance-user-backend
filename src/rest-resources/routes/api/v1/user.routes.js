@@ -831,7 +831,7 @@ userRoutes
     responseValidationMiddleware(postGenerateReferralTokenSchemas)
   )
 
-// transaction list route
+// Payment transaction list route
 userRoutes
   .route('/transaction-list')
   .get(
