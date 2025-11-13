@@ -75,7 +75,8 @@ export const TRANSACTION_TYPES = {
   HOST_COMPENSATION: 'host_compensation',
   REDEMPTION: 'redemption',
   CREATED: 'created',
-  REFERRAL_COMMISSION: 'referral_commission'
+  REFERRAL_COMMISSION: 'referral_commission',
+  TIP_TRANSACTION: 'tip_transaction'
 }
 
 export const VENDORS = {

@@ -15,14 +15,16 @@ const schema = {
   properties: {
     tipAmount: { type: 'number' },
     hostId: { type: 'string' },
-    liveStreamId: { type: 'string' }
+    liveStreamId: { type: 'string' },
+    currencyId: { type: 'string' }
   },
-  required: ['tipAmount', 'hostId', 'liveStreamId']
+  required: ['tipAmount', 'hostId', 'liveStreamId', 'currencyId']
 }
-const constriants = ajv.compile(schema)
+const constraints = ajv.compile(schema)
+
 export default class SendTipService extends ServiceBase {
-  get constriants () {
-    return constriants
+  get constraints () {
+    return constraints
   }
 
   async run () {
@@ -32,10 +34,13 @@ export default class SendTipService extends ServiceBase {
         User: UserModel,
         Wallet: WalletModel,
         Chat: UserChatModel,
-        LiveStreamMetadata: LiveStreamModel
-      }, sequelizeTransaction,
+        LiveStreamMetadata: LiveStreamModel,
+        PaymentTransaction: PaymentTransactionModel // <-- ADD THIS
+      },
+      sequelizeTransaction,
       auth: { id: senderId }
     } = this.context
+
     const liveStreamExist = await LiveStreamModel.findOne({
       where: {
         meetingId: liveStreamId,
@@ -43,12 +48,12 @@ export default class SendTipService extends ServiceBase {
         isLiveStreamActive: true
       }
     })
-
     if (!liveStreamExist) return this.addError('LiveStreamNotFoundErrorType')
 
     const gameSettings = (await GameSettingsService.execute({ gameId: '5' }, this.context)).result
     const deductedAmount = (gameSettings.dataValues.tipHouseEdge / 100) * tipAmount
     const updatedTipAmount = minus(tipAmount, deductedAmount)
+
     const sender = await UserModel.findOne({
       where: { id: senderId },
       transaction: sequelizeTransaction
@@ -56,7 +61,7 @@ export default class SendTipService extends ServiceBase {
     if (!sender) return this.addError('UserNotExistsErrorType')
 
     const senderWallet = await WalletModel.findOne({
-      where: { ownerId: senderId, currencyId: currencyId, ownerType: USER_TYPES.USER },
+      where: { ownerId: senderId, currencyId, ownerType: USER_TYPES.USER },
       lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
       transaction: sequelizeTransaction
     })
@@ -64,16 +69,19 @@ export default class SendTipService extends ServiceBase {
 
     await senderWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
     if (+senderWallet.amount < +updatedTipAmount) return this.addError('NotEnoughBalanceErrorType')
+
     await senderWallet.set({ amount: senderWallet.amount - updatedTipAmount }).save({ transaction: sequelizeTransaction })
 
     const receiverWallet = await WalletModel.findOne({
-      where: { ownerId: hostId, currencyId: currencyId },
+      where: { ownerId: hostId, currencyId },
       lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
       transaction: sequelizeTransaction
     })
 
     await receiverWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
-    await receiverWallet.set({ nonCashAmount: plus((+receiverWallet.nonCashAmount), (+updatedTipAmount)) }).save({ transaction: sequelizeTransaction })
+    await receiverWallet.set({
+      nonCashAmount: plus(+receiverWallet.nonCashAmount, +updatedTipAmount)
+    }).save({ transaction: sequelizeTransaction })
 
     const debitTransaction = await CreateHostWalletTransactionDebit.run({
       sourceWalletId: senderWallet.id,
@@ -83,7 +91,6 @@ export default class SendTipService extends ServiceBase {
       hostId,
       transactionType: TRANSACTION_TYPES.TIP_DEBIT,
       meetingId: liveStreamId
-
     }, this.context)
 
     let creditTransaction
@@ -98,6 +105,22 @@ export default class SendTipService extends ServiceBase {
         transactionType: TRANSACTION_TYPES.TIP_CREDIT,
         meetingId: liveStreamId
       }, this.context)
+
+      // ✅ Create payment transaction for the tip
+      await PaymentTransactionModel.create({
+        userId: senderId,
+        hostId,
+        amount: updatedTipAmount,
+        currencyId,
+        transactionType: TRANSACTION_TYPES.TIP_TRANSACTION,
+        status: TRANSACTION_STATUS.SUCCESS,
+        referenceTransactionId: creditTransaction.transactionId, // Optional: tie to credit txn
+        metadata: {
+          liveStreamId,
+          tipAmount,
+          deductedHouseEdge: deductedAmount
+        }
+      }, { transaction: sequelizeTransaction })
     } catch (error) {
       await creditTransaction?.set({ status: TRANSACTION_STATUS.FAILED })
     } finally {
@@ -117,32 +140,29 @@ export default class SendTipService extends ServiceBase {
       containTip: true
     })
 
-    LiveChatsEmitter.emitLiveChats(
-      {
-        user: {
-          userName: sender.userName,
-          profileImageUrl: sender.profileImageUrl
-        },
-        id: userChat.id,
-        message,
-        userId: sender.id,
-        hostId,
-        meetingId: liveStreamId,
-        containTip: true,
-        createdAt: new Date()
-      }
-    )
+    LiveChatsEmitter.emitLiveChats({
+      user: {
+        userName: sender.userName,
+        profileImageUrl: sender.profileImageUrl
+      },
+      id: userChat.id,
+      message,
+      userId: sender.id,
+      hostId,
+      meetingId: liveStreamId,
+      containTip: true,
+      createdAt: new Date()
+    })
+
     WalletEmitter.emitUserWalletBalance(senderWallet?.toJSON(), senderWallet.ownerId)
     HostWalletEmitter.emitHostWalletBalance(receiverWallet?.toJSON(), receiverWallet.ownerId)
 
-    // transaction emitter
     TransactionEmitter.emitTransaction({
       ...creditTransaction?.toJSON(),
       amount: updatedTipAmount,
       debitTransactionId: debitTransaction?.transactionId
     })
-    return {
-      message: 'Tip sent successfully'
-    }
+
+    return { message: 'Tip sent successfully' }
   }
 }

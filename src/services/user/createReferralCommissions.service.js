@@ -23,7 +23,6 @@ export default class CreateReferralCommissionService extends ServiceBase {
       transactionId = null,
       walletSourceId = null
     } = this.args
-    console.log('✌️this.args --->', this.args)
 
     // === Step 1: Validate args ===
     if (!referredUserId || !amount) {
@@ -38,9 +37,6 @@ export default class CreateReferralCommissionService extends ServiceBase {
       },
       transaction: sequelizeTransaction
     })
-    console.log('✌️referredUserId --->', referredUserId)
-
-    console.log('✌️ totalDeposits --->', totalDeposits)
 
     if (!totalDeposits || totalDeposits >= 1000) {
       return {
@@ -54,10 +50,8 @@ export default class CreateReferralCommissionService extends ServiceBase {
       where: { id: referredUserId },
       attributes: ['id', 'referrerCode']
     })
-    console.log('✌️ referredUser --->', referredUser)
 
     if (!referredUser || !referredUser.referrerCode === null) {
-      console.log('✌️No referrer found for this user.')
       return { success: false, message: 'No referrer found for this user.' }
     }
 
@@ -66,17 +60,14 @@ export default class CreateReferralCommissionService extends ServiceBase {
       include: [{ model: WalletModel, as: 'wallets' }],
       transaction: sequelizeTransaction
     })
-    console.log('✌️referrerUser --->', referrerUser)
 
     if (!referrerUser) {
-      console.log('✌️Referrer user not found.')
       return { success: false, message: 'Referrer user not found.' }
     }
 
     // === Step 4: Calculate commission ===
     const commissionRate = REFERRAL_COMMISSIONS.DEPOSIT / 100
     const commissionAmount = round(times(amount, commissionRate), 2)
-    console.log('✌️ commissionAmount --->', commissionAmount)
 
     // === Step 5: Get referrer wallet ===
     const referrerWallet = referrerUser.wallets?.[0]
@@ -87,7 +78,6 @@ export default class CreateReferralCommissionService extends ServiceBase {
     // === Step 6: Credit wallet ===
     referrerWallet.amount = plus(referrerWallet.amount, commissionAmount)
     await referrerWallet.save({ transaction: sequelizeTransaction })
-    console.log('✌️ referrerWallet after credit --->', referrerWallet)
 
     // === Step 7: Create payment transaction record (safe wrapped) ===
     try {
