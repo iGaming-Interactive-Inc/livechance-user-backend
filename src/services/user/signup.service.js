@@ -1,12 +1,10 @@
 import axios from 'axios'
 import bcrypt from 'bcrypt'
-import { Op } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 import config from '../../configs/app.config'
 import ajv from '../../libs/ajv'
+import { AFFILIATE_STATUS, EMAIL_TEMPLATE_CATEGORY, SALT_ROUNDS, USER_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
-import DistributeRegistrationBonusService from '../bonus/distributeRegistrationBonus.service'
-import { EMAIL_TEMPLATE_CATEGORY, SALT_ROUNDS, USER_TYPES } from '../../libs/constants'
 
 const schema = {
   type: 'object',
@@ -25,6 +23,8 @@ const schema = {
     emailVerified: { type: 'boolean' },
     userType: { type: 'string' },
     country: { type: 'string' },
+    referrerCode: { type: 'string' }, // ✅ Referral Code
+    affiliatedBy: { type: 'string' }, // ✅ Affiliate Code
     // ✅ Leveling and RakeBack Defaults — FIXED
     level: { type: 'number', default: 1 },
     currentXp: { type: 'number', default: 0 },
@@ -46,7 +46,14 @@ export default class SignupService extends ServiceBase {
 
   async run () {
     const {
-      dbModels: { User: UserModel, UserToken: UserTokenModel, Affiliate: AffiliateModel, Currency, Wallet: WalletModel, CrmTemplate: CrmTemplateModel },
+      dbModels: {
+        User: UserModel,
+        UserToken: UserTokenModel,
+        Affiliate: AffiliateModel,
+        Currency,
+        Wallet: WalletModel,
+        CrmTemplate: CrmTemplateModel
+      },
       sequelizeTransaction
     } = this.context
 
@@ -109,7 +116,7 @@ export default class SignupService extends ServiceBase {
       // Check referral
       if (userObj.referrerCode) {
         const referrerUser = await UserModel.findOne({
-          where: { referralCode: userObj.referrerCode },
+          where: { userName: userObj.referrerCode },
           paranoid: false,
           transaction: sequelizeTransaction
         })
