@@ -101,8 +101,15 @@ export default class WithdrawalCallbackService extends ServiceBase {
         return this.addError('MissingRawBodyError', 'Raw request body required for signature verification')
       }
 
-      // Verify webhook signature for security using raw body
-      const isValidSignature = verifyBreezeWebhookSignature(rawBody, signature)
+      // Parse raw body to get the data field
+      const parsedBody = JSON.parse(rawBody.toString('utf8'))
+      const dataFromRawBody = parsedBody.data
+
+      console.log("============ Data from raw body: =============", dataFromRawBody)
+
+      // Verify webhook signature for security
+      // According to Breeze docs: signature is generated from the 'data' field only
+      const isValidSignature = verifyBreezeWebhookSignature(dataFromRawBody, signature)
       if (!isValidSignature) {
         console.error(`❌ BREEZE WEBHOOK: Invalid signature for pageId: ${pageId}`)
         return this.addError('InvalidSignatureError', 'Webhook signature verification failed')
@@ -234,12 +241,15 @@ export default class WithdrawalCallbackService extends ServiceBase {
           }
 
           transaction.status = TRANSACTION_STATUS.COMPLETED
+          transaction.isSuccess = true
           transaction.comments = 'Funds successfully sent to customer (crypto confirmed or bank accepted)'
           await transaction.save({ transaction: sequelizeTransaction })
 
           // Emit wallet update with new scCoin values
-          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
-
+          WalletEmitter.emitUserWalletBalance({
+            ...walletInfo.toJSON(),
+            closePayoutPage: true
+          }, walletInfo.ownerId)
           return { status: 200, message: 'Transaction completed successfully.' }
 
         case 'REFUNDED':
