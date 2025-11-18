@@ -1,7 +1,6 @@
-import ServiceBase from '../../libs/serviceBase'
-import ajv from '../../libs/ajv'
 import _ from 'lodash'
-import { Op } from 'sequelize'
+import ajv from '../../libs/ajv'
+import ServiceBase from '../../libs/serviceBase'
 
 const schema = {
   type: 'object',
@@ -45,13 +44,13 @@ export default class TransactionList extends ServiceBase {
     // 🧠 Custom condition:
     // If transactionType is either 'tip_transaction' or 'host_compensation',
     // we include BOTH in the query.
-    if (transactionType === 'tip_transaction' || transactionType === 'host_compensation') {
-      whereCondition.transactionType = {
-        [Op.in]: ['tip_transaction', 'host_compensation']
-      }
-    } else if (transactionType) {
-      whereCondition.transactionType = transactionType
-    }
+    // if (transactionType === 'tip_transaction' || transactionType === 'host_compensation') {
+    //   whereCondition.transactionType = {
+    //     [Op.in]: ['tip_transaction', 'host_compensation']
+    //   }
+    // } else if (transactionType) {
+    whereCondition.transactionType = transactionType
+    // }
 
     const filterCategory = _.omitBy(whereCondition, _.isNil)
 
