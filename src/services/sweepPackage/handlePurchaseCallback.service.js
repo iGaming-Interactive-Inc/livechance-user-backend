@@ -180,23 +180,23 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         await transaction.save({ transaction: sequelizeTransaction })
 
         // Create separate transaction for GC
-        await PaymentTransactionModel.create({
-          actioneeType: USER_TYPES.USER,
-          actioneeId: userId,
-          amount: goldCoin,
-          status: TRANSACTION_STATUS.PAID,
-          transactionType: TRANSACTION_TYPES.DEPOSIT,
-          targetWalletId: gcWallet.walletId,
-          currencyId: gcWallet.currencyId,
-          paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
-          isSuccess: true,
-          moreDetails: {
-            packageId: packageDetails.packageId,
-            relatedTransaction: transaction.transactionId
-          }
-        }, {
-          transaction: sequelizeTransaction
-        })
+        // await PaymentTransactionModel.create({
+        //   actioneeType: USER_TYPES.USER,
+        //   actioneeId: userId,
+        //   amount: goldCoin,
+        //   status: TRANSACTION_STATUS.PAID,
+        //   transactionType: TRANSACTION_TYPES.DEPOSIT,
+        //   targetWalletId: gcWallet.walletId,
+        //   currencyId: gcWallet.currencyId,
+        //   paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
+        //   isSuccess: true,
+        //   moreDetails: {
+        //     packageId: packageDetails.packageId,
+        //     relatedTransaction: transaction.transactionId
+        //   }
+        // }, {
+        //   transaction: sequelizeTransaction
+        // })
 
         // Sync wallet.scCoin fields with wallet_sources
         await syncWalletSourceToScCoin({
