@@ -34,6 +34,7 @@ import ToggleCurrencyService from '../../services/user/toggleCurrency.service'
 import JoinAStreamService from '../../services/user/joinAStream.service'
 import CreatePlayerDefaultBetSettingsService from '../../services/user/createPlayerDefaultBetSettings.service'
 import GetPlayerDefaultDetailsService from '../../services/user/getPlayerDefaultDetails.service'
+import GetReferralCommissionService from '../../services/user/getReferralCommissions.service'
 /**
  * User Controller for handling all the request of /user path
  *
@@ -591,6 +592,22 @@ export default class UserController {
   static async playerBetDetails (req, res, next) {
     try {
       const { result, successful, errors } = await GetPlayerDefaultDetailsService.execute(req.query, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  /**
+   * This controller is responsible for fetching referral commission details
+   * @param {object} req - object contains all the request params sent from the client
+   * @param {object} res - object contains all the response params sent to the client
+   * @param {function} next - function to execute next middleware
+   * @memberof UserController
+   */
+  static async getUserCommissionDetails (req, res, next) {
+    try {
+      const { result, successful, errors } = await GetReferralCommissionService.execute(req.query, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)

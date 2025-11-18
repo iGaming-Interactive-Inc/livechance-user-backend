@@ -94,7 +94,7 @@ export default class CreateReferralCommissionService extends ServiceBase {
           isSuccess: true,
           currencyId: 1, // assuming SC or main currency ID
           comments: `Referral commission from user ID ${referredUserId}`,
-          moreDetails: { eventType, transactionId, walletSourceId }
+          moreDetails: { eventType, transactionId, walletSourceId, referredUserId }
         },
         { transaction: sequelizeTransaction }
       )

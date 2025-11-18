@@ -46,7 +46,6 @@ export default class CreateCreditTransactionService extends ServiceBase {
     let transactionData
     const transactionType = betData.transactionType ? betData.transactionType : TRANSACTION_TYPES.WIN
 
-
     try {
       if (betData?.winningAmount && +betData?.winningAmount >= 25 && transactionType === TRANSACTION_TYPES.WIN) {
         await sendSlackNotification(`You won the amount $${betData.winningAmount}`)

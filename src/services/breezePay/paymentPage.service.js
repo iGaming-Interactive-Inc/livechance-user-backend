@@ -175,7 +175,7 @@ export default class CreatePaymentPageService extends ServiceBase {
 
       return { data: response.data, successful: true }
     } catch (error) {
-      // console.log('===================error', error)
+      console.log('===================error', error)
 
       console.error('Error creating payment page:', error.response?.data || error.message)
       return this.addError('SomethingWentWrongErrorType', 'Failed to create payment page')

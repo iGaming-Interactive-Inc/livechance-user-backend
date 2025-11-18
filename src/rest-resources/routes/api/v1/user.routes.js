@@ -6,7 +6,7 @@ import authenticationMiddleWare from '../../../middlewares/authentication.middle
 import requestValidationMiddleware from '../../../middlewares/requestValidation.middleware'
 import responseValidationMiddleware from '../../../middlewares/responseValidation.middleware'
 import { rateLimiterMiddleware } from '../../../middlewares/rateLimiter.middleware'
-import geoBlockMiddleware from '../../../middlewares/geoBlock.middleware'
+// import geoBlockMiddleware from '../../../middlewares/geoBlock.middleware'
 
 const postSendVerifyEmailSchemas = {
   bodySchema: {
@@ -941,6 +941,17 @@ userRoutes
     authenticationMiddleWare,
     requestValidationMiddleware(),
     UserController.playerBetDetails,
+    responseValidationMiddleware()
+  )
+
+// user-referral-details route
+userRoutes
+  .route('/user-referral-details')
+  .get(
+    rateLimiterMiddleware(100, 15),
+    contextMiddleware(false),
+    authenticationMiddleWare,
+    UserController.getUserCommissionDetails,
     responseValidationMiddleware()
   )
 

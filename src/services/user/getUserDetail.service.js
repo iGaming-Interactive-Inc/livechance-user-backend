@@ -1,10 +1,9 @@
+import crypto from 'crypto'
 import { getCachedData } from '../../helpers/redis.helpers'
+import { syncWalletSourceToScCoin } from '../../helpers/walletSync.helper'
 import { BONUS_TYPES, DEFAULT_GAME_ID, SOURCE_TYPES, TRANSACTION_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 import { getServerSeedCacheKey } from '../../utils/user.utils'
-import crypto from 'crypto'
-import { syncWalletSourceToScCoin } from '../../helpers/walletSync.helper'
-import { Op } from 'sequelize'
 
 /**
  * Provides service to show user details
@@ -21,8 +20,7 @@ export default class GetUserDetailService extends ServiceBase {
         Currency: CurrencyModel,
         UserBonus: UserBonusModel,
         Bonus: BonusModel,
-        WalletSource: WalletSourceModel,
-        Transaction: TransactionModel,
+        WalletSource: WalletSourceModel
       },
       sequelizeTransaction,
       sequelize
@@ -65,7 +63,7 @@ export default class GetUserDetailService extends ServiceBase {
     }
     const isFirstPurchaseDone = await WalletSourceModel.findOne({
       where: { userId: this.context.auth.id, sourceType: SOURCE_TYPES.DEPOSIT },
-      transaction: sequelizeTransaction,
+      transaction: sequelizeTransaction
     })
 
     // CRITICAL FIX: Sync wallet.scCoin fields with wallet_sources before returning
@@ -139,10 +137,10 @@ export default class GetUserDetailService extends ServiceBase {
         totalBets: {
           totalGCBets: (totalGCBets || 0).toFixed(2),
           totalSCBets: (totalSCBets || 0).toFixed(2)
-        },
+        }
       },
       serverSeedHash,
-      ...(welcomeBonus ? { welcomeBonus } : {}),
+      ...(welcomeBonus ? { welcomeBonus } : {})
     }
   }
 }
