@@ -32,13 +32,14 @@ export default class TransactionList extends ServiceBase {
       },
       auth: { id: userId }
     } = this.context
-    const { limit, offset, transactionType, paymentGateway, status } = this.args
+    const { limit, offset, transactionType, paymentGateway, status, paymentGatewayTxnId } = this.args
 
     const whereCondition = {
       paymentGateway,
       actioneeId: userId,
       transactionType,
-      status
+      status,
+      paymentGatewayTxnId
     }
 
     // 🧠 Custom condition:
@@ -49,8 +50,15 @@ export default class TransactionList extends ServiceBase {
     //     [Op.in]: ['tip_transaction', 'host_compensation']
     //   }
     // } else if (transactionType) {
-    whereCondition.transactionType = transactionType
+    // whereCondition.transactionType = transactionType
     // }
+
+    if (transactionType === 'deposit' && paymentGatewayTxnId !== null) {
+      whereCondition.paymentGateway = 'breezeCash'
+    } else {
+      // Normal behavior
+      whereCondition.paymentGateway = paymentGateway
+    }
 
     const filterCategory = _.omitBy(whereCondition, _.isNil)
 
