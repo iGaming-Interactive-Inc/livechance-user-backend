@@ -26,7 +26,10 @@ export default function vegasSoftwareHashValidationMiddleware (hashType) {
         })
       }
 
-      const body = parse(req.rawBody)
+      // const body = parse(req.rawBody) // This is taking rawString as Buffer
+
+      const rawString = req.rawBody.toString('utf8') // Convert Buffer to UTF-8 string
+      const body = parse(rawString)
 
       // Validate hash based on request type
       const isValidHash = validateVegasHashByType(body, hashType)
