@@ -58,7 +58,8 @@ export default class CreateDebitTransactionService extends ServiceBase {
         debitTransactionId: `${transactionType}-${gameId}-${betData.id}`,
         transactionId: `${paymentMethod}-${transactionType}-${gameId}-${betData.id}`,
         status: TRANSACTION_STATUS.SUCCESS,
-        comments: specialRemark ?? null
+        comments: specialRemark ?? null,
+        currencyId: betData.currencyId
       }, { transaction: sequelizeTransaction })
     } catch (error) {
       throw new APIError({ name: 'Internal', description: error.message })

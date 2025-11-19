@@ -80,6 +80,10 @@ export default (sequelize, DataTypes) => {
     tipHouseEdge: {
       type: DataTypes.DOUBLE,
       allowNull: true
+    },
+    currencyId: {
+      type: DataTypes.BIGINT,
+      allowNull: true
     }
   }, {
     sequelize,

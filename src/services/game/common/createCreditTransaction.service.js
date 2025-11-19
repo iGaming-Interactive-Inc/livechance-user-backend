@@ -63,7 +63,8 @@ export default class CreateCreditTransactionService extends ServiceBase {
         paymentMethod: PAYMENT_METHODS.GAME,
         transactionId: `${PAYMENT_METHODS.GAME}-${transactionType}-${gameId}-${betData.id}`,
         debitTransactionId: debitTransaction.transactionId,
-        status: TRANSACTION_STATUS.SUCCESS
+        status: TRANSACTION_STATUS.SUCCESS,
+        currencyId: betData.currencyId
       }, { transaction: sequelizeTransaction })
     } catch (error) {
       throw new APIError({ name: 'Internal', description: error.message })
