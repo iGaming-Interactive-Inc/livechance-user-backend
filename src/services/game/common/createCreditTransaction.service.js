@@ -1,7 +1,7 @@
 import APIError from '../../../errors/api.error'
 import { PAYMENT_METHODS, TRANSACTION_STATUS, TRANSACTION_TYPES, USER_TYPES } from '../../../libs/constants'
 import ServiceBase from '../../../libs/serviceBase'
-import sendSlackNotification from '../../betterStack/slackNotifier.service'
+// import sendSlackNotification from '../../betterStack/slackNotifier.service'
 
 // const constraints = {
 //   gameId: {
@@ -47,9 +47,9 @@ export default class CreateCreditTransactionService extends ServiceBase {
     const transactionType = betData.transactionType ? betData.transactionType : TRANSACTION_TYPES.WIN
 
     try {
-      if (betData?.winningAmount && +betData?.winningAmount >= 25 && transactionType === TRANSACTION_TYPES.WIN) {
-        await sendSlackNotification(`You won the amount $${betData.winningAmount}`)
-      }
+      // if (betData?.winningAmount && +betData?.winningAmount >= 25 && transactionType === TRANSACTION_TYPES.WIN) {
+      //   await sendSlackNotification(`You won the amount $${betData.winningAmount}`, 'activity')
+      // }
       // Creating credit transaction entry for bet
       transactionData = await TransactionModel.create({
         actioneeId: betData.userId,

@@ -209,9 +209,9 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         WalletEmitter.emitUserWalletBalance(gcWallet?.toJSON(), userId)
 
         if (+amount) {
-          console.log(`You have successfully made purchase of the amount $${amount}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`)
           await sendSlackNotification(
-            `You have successfully made purchase of the amount $${amount}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`
+            `User: ${userId} have successfully made purchase of the amount $${amount}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`,
+            'purchase'
           )
         }
 

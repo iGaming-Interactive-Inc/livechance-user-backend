@@ -265,9 +265,9 @@ export default class RouletteGamePlaceBetService extends ServiceBase {
 
       rouletteGameBet.nextServerSeedHash = nextServerSeedHash
 
-      if (winningAmount >= 5) {
+      if (+currencyId === 1 && winningAmount >= 5) {
         // slack call kardo
-        await sendSlackNotification(`${user.userName} won the amount $${winningAmount} in AH Roulette`)
+        await sendSlackNotification(`${user.userName} won the amount LC${winningAmount} in Roulette`, 'activity')
       }
 
       // This code here is responsible to send XP calculation job to the XP queue

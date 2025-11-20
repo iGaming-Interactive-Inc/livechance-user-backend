@@ -172,7 +172,7 @@ export default class DepositCallback extends ServiceBase {
           const balancePrimaryWallet = plus(+primaryCurrencyWallet.amount, +receivedAmount)
           await primaryCurrencyWallet.set({ amount: balancePrimaryWallet }).save({ transaction: sequelizeTransaction })
           WalletEmitter.emitUserWalletBalance(primaryCurrencyWallet?.toJSON(), primaryCurrencyWallet.ownerId)
-          await sendSlackNotification(`${user.userName} had made a Deposit of $${receivedAmount} having Transaction ID ${txnid}`)
+          await sendSlackNotification(`${user.userName} had made a Deposit of $${receivedAmount} having Transaction ID ${txnid}`, 'purchase')
         }
         await PaymentTransactionModel.create(transactionObj, { transaction: sequelizeTransaction })
       }

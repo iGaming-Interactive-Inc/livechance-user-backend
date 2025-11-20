@@ -1,43 +1,47 @@
 import { Op } from 'sequelize'
 import ajv from '../../../libs/ajv'
-import { minus } from 'number-precision'
+import { plus, times, minus } from 'number-precision'
 import APIError from '../../../errors/api.error'
 import ServiceBase from '../../../libs/serviceBase'
-import { BLACKJACK_DECK_SIZE, DEFAULT_GAME_ID, BET_RESULT } from '../../../libs/constants'
 import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
-import CreateDebitTransactionService from '../common/createDebitTransaction.service'
-import { canSplitBet, getCardPoints, getTotalCards } from '../../../utils/game.utils'
-import BlackJackGameGenerateCardDeckService from './blackJackGameGenerateCardDeck.service'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
-import LeaderboardEmitter from '../../../socket-resources/emitters/leaderboardByGame.emitter'
+import CreateCreditTransactionService from '../common/createCreditTransaction.service'
+import { BLACKJACK, BLACKJACK_ODDS, BLACKJACK_RESULT, DEFAULT_GAME_ID, BET_RESULT, TRANSACTION_TYPES, USER_TYPES } from '../../../libs/constants'
+import BlackJackGameEmitter from '../../../socket-resources/emitters/blackJackGame.emitter'
+import BlackJackGetBetsService from './blackJackGetBets.service'
+import sendSlackNotification from '../../betterStack/slackNotifier.service'
+
 const schema = {
   type: 'object',
   properties: {
-    betId: { type: 'number' }
+    dealerHand: { type: 'array' },
+    dealersAcePoint: { type: 'number' },
+    dealersPoint: { type: 'number' },
+    allBets: { type: 'array' }
   },
-  required: ['betId']
+  required: ['dealerHand', 'allBets', 'dealersAcePoint', 'dealersPoint']
 }
 
 const constraints = ajv.compile(schema)
 
 /**
  * @export
- * @class BlackJackGameSplitBetService
+ * @class BlackJackGameResolveSplitBetsService
  * @extends {ServiceBase}
  */
-export default class BlackJackGameSplitBetService extends ServiceBase {
+export default class BlackJackGameResolveSplitBetsService extends ServiceBase {
   get constraints () {
     return constraints
   }
 
   async run () {
-    const { betId } = this.args
+    const { dealerHand, allBets, dealersPoint, dealersAcePoint } = this.args
 
     const {
       dbModels: {
         User: UserModel,
         Wallet: WalletModel,
         Currency: CurrencyModel,
+        Transaction: TransactionModel,
         BlackJackGameBet: BlackJackGameBetModel
       },
       sequelizeTransaction,
@@ -46,191 +50,140 @@ export default class BlackJackGameSplitBetService extends ServiceBase {
       }
     } = this.context
 
-    const blackJackGameBet = await BlackJackGameBetModel.findOne({
-      where: { userId, id: betId },
-      lock: { level: sequelizeTransaction.LOCK.UPDATE, of: BlackJackGameBetModel },
-      transaction: sequelizeTransaction
-    })
-
-    // to check bet exists
-    if (!blackJackGameBet) {
-      this.addError('NoPlacedBetFoundErrorType')
-      return
-    }
-
-    // to check split bet is placed or not
-    if (blackJackGameBet.isSplit) {
-      return this.addError('BlackJackGameSplitBetAlreadyPlacedErrorType')
-    }
-
-    // Fetching user details
-    const user = await UserModel.findOne({
-      attributes: ['userName'],
-      where: {
-        id: userId
-      },
-      include: [{
-        model: WalletModel,
-        as: 'wallets',
-        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
-        where: { currencyId: blackJackGameBet.currencyId },
-        include: [{
-          attributes: ['code'],
-          model: CurrencyModel,
-          as: 'currency'
-        }]
-      }],
-      transaction: sequelizeTransaction
-    })
-
-    // Validations
-    if (!user) {
-      this.addError('NoWalletFoundErrorType', `no wallet found ${userId}`)
-      return
-    }
-
-    const userWallet = user.wallets?.length ? user.wallets[0] : null
-
-    if (userWallet.amount < +blackJackGameBet.betAmount) {
-      this.addError('NotEnoughBalanceErrorType', `not enough balance walletAmount ${userWallet.amount} betAmount ${+blackJackGameBet.betAmount}`)
-      return
-    }
-
-    const blackJackGameSplitBets = await blackJackGameBet.getSplitBets({ transaction: sequelizeTransaction })
-
-    // to check bet can be split or split already
-    if (!canSplitBet(blackJackGameBet.playerHand) || blackJackGameSplitBets.length !== 0) {
-      this.addError('BlackJackGameSplitBetErrorType')
-      return
-    }
-
-    const playerHand = [blackJackGameBet.playerHand[0]]
-
-    const splitHand = [blackJackGameBet.playerHand[1]]
-
-    const allBetsInCurrentRound = await BlackJackGameBetModel.findAll({
-      where: { userId, roundId: blackJackGameBet.roundId },
-      transaction: sequelizeTransaction
-    })
-
-    const cardDeck = (await BlackJackGameGenerateCardDeckService.execute({ clientSeed: blackJackGameBet.clientSeed, serverSeed: blackJackGameBet.serverSeed, deckSize: BLACKJACK_DECK_SIZE })).result
-
-    const totalCards = getTotalCards(allBetsInCurrentRound)
-
-    playerHand.push(cardDeck[totalCards])
-    splitHand.push(cardDeck[totalCards + 1])
-
     try {
-      const { acePoints: playersAcePoint, cardPoints: playersPoint } = getCardPoints(playerHand)
-      const { acePoints: splitplayersAcePoint, cardPoints: splitplayersPoint } = getCardPoints(splitHand)
-
-      blackJackGameBet.playerHand = playerHand
-      blackJackGameBet.playersAcePoint = playersAcePoint
-      blackJackGameBet.playersPoint = playersPoint
-      blackJackGameBet.isSplit = true
-
-      await blackJackGameBet.save({ transaction: sequelizeTransaction })
-
-      const splitBet = await BlackJackGameBetModel.create({
-        userId: userId,
-        betAmount: blackJackGameBet.betAmount,
-        currencyId: blackJackGameBet.currencyId,
-        parentBetId: blackJackGameBet.id,
-        playerHand: splitHand,
-        playersPoint: splitplayersPoint,
-        isSplit: true,
-        gameId: DEFAULT_GAME_ID.BLACKJACK,
-        roundId: blackJackGameBet.roundId,
-        dealerHand: blackJackGameBet.dealerHand,
-        dealersPoint: blackJackGameBet.dealersPoint,
-        dealersAcePoint: blackJackGameBet.dealersAcePoint,
-        playersAcePoint: splitplayersAcePoint,
-        currentGameSettings: blackJackGameBet.currentGameSettings,
-        clientSeed: blackJackGameBet.clientSeed,
-        serverSeed: blackJackGameBet.serverSeed
-      }, {
-        include: {
-          model: UserModel,
-          as: 'user'
-        },
-        transaction: sequelizeTransaction
+      const user = await UserModel.findOne({
+        where: { id: userId }
       })
 
-      const isPaymentMethodBonus = false
-      const betAmount = +blackJackGameBet.betAmount
+      for (const blackJackGameBet of allBets) {
+        let gameResult = null
+        let result = null
+        let winningAmount = null
+        let profit
 
-      // Updating user wallet
-      await userWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
-
-      // deduct from nonCashAmount first
-      // if (userWallet.nonCashAmount >= betAmount) {
-      //   isPaymentMethodBonus = true
-      //   userWallet.nonCashAmount = minus(userWallet.nonCashAmount, betAmount)
-      // }
-      // else {
-      userWallet.amount = minus(userWallet.amount, betAmount)
-      // }
-
-      await userWallet.save({ transaction: sequelizeTransaction })
-
-      await CreateDebitTransactionService.execute({
-        gameId: DEFAULT_GAME_ID.BLACKJACK,
-        userWallet,
-        betData: splitBet,
-        isPaymentMethodBonus
-      }, this.context)
-
-      WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
-      if (splitBet.result === BET_RESULT.WON) {
-        const liveWinPayload = {
-          game: 'BlackJack',
-          userName: user.userName,
-          winningAmount: splitBet.winningAmount.toString(),
-          currency: userWallet.currency.code,
-          userId,
-          currencyId: userWallet.currency.id
+        if (blackJackGameBet.playersPoint > BLACKJACK && blackJackGameBet.playersAcePoint > BLACKJACK) {
+          gameResult = BLACKJACK_RESULT.PLAYER_BUST
+          result = BET_RESULT.LOST
+          winningAmount = 0
+        } else if (dealersPoint > BLACKJACK && dealersAcePoint > BLACKJACK) {
+          gameResult = BLACKJACK_RESULT.DEALER_BUST
+          result = BET_RESULT.WON
+          winningAmount = times(blackJackGameBet.betAmount, BLACKJACK_ODDS.WIN)
+        } else if (Math.max(blackJackGameBet.playersPoint, blackJackGameBet.playersAcePoint) === Math.max(dealersPoint, dealersAcePoint)) {
+          gameResult = BLACKJACK_RESULT.PUSH
+          result = BET_RESULT.PUSH
+          winningAmount = 0
+        } else if (Math.max(dealersPoint, dealersAcePoint) === BLACKJACK) {
+          gameResult = BLACKJACK_RESULT.DEALER_WIN
+          result = BET_RESULT.LOST
+          winningAmount = 0
+        } else if (Math.max(blackJackGameBet.playersPoint, blackJackGameBet.playersAcePoint) === BLACKJACK) {
+          gameResult = BLACKJACK_RESULT.PLAYER_WIN
+          result = BET_RESULT.WON
+          winningAmount = times(blackJackGameBet.betAmount, BLACKJACK_ODDS.WIN)
+        } else if (Math.max(dealersPoint, dealersAcePoint) > Math.max(blackJackGameBet.playersPoint, blackJackGameBet.playersAcePoint)) {
+          gameResult = BLACKJACK_RESULT.DEALER_WIN
+          result = BET_RESULT.LOST
+          winningAmount = 0
+        } else if (Math.max(blackJackGameBet.playersPoint, blackJackGameBet.playersAcePoint) > Math.max(dealersPoint, dealersAcePoint)) {
+          gameResult = BLACKJACK_RESULT.PLAYER_WIN
+          result = BET_RESULT.WON
+          winningAmount = times(blackJackGameBet.betAmount, BLACKJACK_ODDS.WIN)
         }
-        await LiveWinsEmitter.emitLiveWins(liveWinPayload)
 
-        // When user wins by splitting , emit winning data for leaderboard
-        const leaderboardPayload = {
-          id: splitBet.id,
-          userId,
-          userName: user.userName,
-          gameId: DEFAULT_GAME_ID.BLACKJACK,
-          gameName: 'Blackjack',
-          betAmount: splitBet.betAmount.toString(),
-          winningAmount: splitBet.winningAmount.toString(),
-          createdAt: splitBet.createdAt ? splitBet.createdAt.toISOString() : new Date().toISOString(),
-          currencyId: splitBet.currencyId
+        if (winningAmount !== null && winningAmount !== 0) {
+          const currentGameSettings = JSON.parse(blackJackGameBet.currentGameSettings)
+          profit = minus(winningAmount, blackJackGameBet.betAmount)
+          if (profit > currentGameSettings.maxProfitAmount) {
+            winningAmount = plus(blackJackGameBet.betAmount, currentGameSettings.maxProfitAmount)
+          }
         }
-        LeaderboardEmitter.emitLeaderboard({
-          gameId: DEFAULT_GAME_ID.BLACKJACK,
-          leaderboard: leaderboardPayload
-        })
+
+        // Saving Game State
+        await blackJackGameBet.update({
+          dealerHand: [...dealerHand],
+          winningAmount,
+          dealersAcePoint,
+          dealersPoint,
+          gameResult,
+          result
+        }, { transaction: sequelizeTransaction })
+        console.log(winningAmount, 'winAmountResolveSplit-----')
+
+        if (winningAmount !== null) {
+          const debitTransaction = await TransactionModel.findOne({
+            where: {
+              betId: blackJackGameBet.id,
+              gameId: DEFAULT_GAME_ID.BLACKJACK,
+              actioneeId: userId,
+              transactionType: TRANSACTION_TYPES.BET
+            },
+            raw: true,
+            transaction: sequelizeTransaction
+          })
+
+          const userWallet = await WalletModel.findOne({
+            where: { ownerType: USER_TYPES.USER, ownerId: userId, currencyId: blackJackGameBet.currencyId },
+            include: [{
+              attributes: ['code'],
+              model: CurrencyModel,
+              as: 'currency'
+            }],
+            lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+            transaction: sequelizeTransaction
+          })
+
+          // if (debitTransaction.paymentMethod === PAYMENT_METHODS.BONUS) {
+          //   if (result === BET_RESULT.PUSH) {
+          //     userWallet.nonCashAmount = plus(userWallet.nonCashAmount, blackJackGameBet.betAmount)
+          //   } else {
+          //     userWallet.nonCashAmount = plus(userWallet.nonCashAmount, blackJackGameBet.winningAmount)
+          //   }
+          // }
+          // else {
+          if (result === BET_RESULT.PUSH) {
+            userWallet.amount = plus(userWallet.amount, blackJackGameBet.betAmount)
+          } else {
+            userWallet.amount = plus(userWallet.amount, blackJackGameBet.winningAmount)
+          }
+          // }
+
+          await userWallet.save({ transaction: sequelizeTransaction })
+
+          await CreateCreditTransactionService.execute({
+            gameId: DEFAULT_GAME_ID.BLACKJACK,
+            userWallet,
+            betData: blackJackGameBet,
+            debitTransaction
+          }, this.context)
+
+          WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
+
+          if (blackJackGameBet.result === BET_RESULT.WON) {
+            const bet = await BlackJackGetBetsService.execute({ betId: blackJackGameBet.id }, this.context)
+            BlackJackGameEmitter.emitBlackJackGameBet(bet.result)
+            console.log('notify-----------------------------------------------')
+            if (blackJackGameBet.winningAmount >= 5) {
+              console.log('insideIt--')
+              // slack notification
+              await sendSlackNotification(` ${user.userName} won the amount $${blackJackGameBet.winningAmount} in AH BlackJack`, 'activity')
+            }
+          }
+        }
       }
+
       const mainBet = await BlackJackGameBetModel.findOne({
-        where: { userId, roundId: blackJackGameBet.roundId, parentBetId: null },
-        attributes: [
-          'id', 'playerHand', 'dealerHand', 'playersPoint', 'playersAcePoint', 'isDouble',
-          'isSplit', 'result', 'gameResult', 'parentBetId', 'roundId'],
+        where: { userId, roundId: allBets[0].roundId, parentBetId: null },
         raw: true,
         transaction: sequelizeTransaction
       })
 
       const splitBets = await BlackJackGameBetModel.findAll({
-        where: { userId, roundId: blackJackGameBet.roundId, parentBetId: { [Op.not]: null } },
-        attributes: [
-          'id', 'playerHand', 'playersPoint', 'playersAcePoint', 'isDouble',
-          'isSplit', 'result', 'gameResult', 'parentBetId', 'roundId'],
+        where: { userId, roundId: allBets[0].roundId, parentBetId: { [Op.not]: null } },
         transaction: sequelizeTransaction
       })
 
-      return {
-        ...mainBet,
-        dealerHand: [mainBet.dealerHand[0]],
-        splitBets
-      }
+      return { ...mainBet, splitBets }
     } catch (error) {
       throw new APIError({ name: 'Internal', description: error.message })
     }

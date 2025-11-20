@@ -152,7 +152,7 @@ export default class St8CreditCallbackService extends ServiceBase {
       if (amount >= 5) {
         console.log('insideIt--')
         // slack notification
-        await sendSlackNotification(` ${userDetail.userName} won the amount $${amount} in casino game ${checkCasinoGameExist.title}`)
+        await sendSlackNotification(` ${userDetail.userName} won the amount $${amount} in casino game ${checkCasinoGameExist.title}`, 'activity')
       }
       responseObject.status = 'ok'
       responseObject.balance = String(balance)

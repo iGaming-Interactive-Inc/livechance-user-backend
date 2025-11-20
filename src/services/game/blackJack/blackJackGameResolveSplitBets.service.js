@@ -166,7 +166,7 @@ export default class BlackJackGameResolveSplitBetsService extends ServiceBase {
             if (blackJackGameBet.winningAmount >= 5) {
               console.log('insideIt--')
               // slack notification
-              await sendSlackNotification(` ${user.userName} won the amount $${blackJackGameBet.winningAmount} in AH BlackJack`)
+              await sendSlackNotification(` ${user.userName} won the amount $${blackJackGameBet.winningAmount} in BlackJack`, 'activity')
             }
           }
         }

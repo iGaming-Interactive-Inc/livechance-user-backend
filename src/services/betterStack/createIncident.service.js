@@ -19,7 +19,7 @@ export default async function createIncident () {
       description: 'Multiple 500 errors detected in the application.', // Customize the description based on the error
       email: 'a@livechancecasino.com', // Can be 'identified', 'resolved', etc.
       summary: 'error due to 500',
-      requester_email: 'ssugandhi@gammastack.com'
+      requester_email: 'jack@livechance.com'
     }
 
     // Send the request to create the incident
@@ -32,7 +32,7 @@ export default async function createIncident () {
 
     // Log the successful creation of the incident
     console.log(response.data, 'data---')
-    await sendSlackNotification(`🚨 *Incident Created!* 🚨 \n*Name:* ${payload.name}\n*Summary:* ${payload.summary}\n*Description:* ${payload.description}`)
+    await sendSlackNotification(`🚨 *Incident Created!* 🚨 \n*Name:* ${payload.name}\n*Summary:* ${payload.summary}\n*Description:* ${payload.description}`, 'live_log')
   } catch (error) {
     console.log('insidecatch--')
     // If the request fails, log the error

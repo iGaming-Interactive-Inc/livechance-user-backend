@@ -117,7 +117,7 @@ export default class CrashGamePlayerEscapeService extends ServiceBase {
     if (crashGameBet.winningAmount >= 5) {
       console.log('insideIt--')
       // slack notification
-      await sendSlackNotification(` ${user.userName} won the amount $${crashGameBet.winningAmount} in AH crash`)
+      await sendSlackNotification(` ${user.userName} won the amount $${crashGameBet.winningAmount} in crash`, 'activity')
     }
     const userWallet = debitTransaction.sourceWallet
     await userWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })

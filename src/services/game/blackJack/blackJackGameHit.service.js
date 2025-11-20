@@ -198,7 +198,7 @@ export default class BlackJackGameHitService extends ServiceBase {
           if (winningAmount >= 5) {
             console.log('insideIt--')
             // slack notification
-            await sendSlackNotification(` ${user.userName} won the amount $${blackJackGameBet.winningAmount} in AH BlackJack `)
+            await sendSlackNotification(` ${user.userName} won the amount $${blackJackGameBet.winningAmount} in Blackjack `, 'activity')
           }
           // When user wins by hitting a card emit winning data for leaderboard
           const leaderboardPayload = {

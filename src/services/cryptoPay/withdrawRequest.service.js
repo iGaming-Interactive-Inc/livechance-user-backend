@@ -174,7 +174,7 @@ export default class WithdrawRequest extends ServiceBase {
       await primaryCurrencyWallet.set({ amount: balancePrimaryWallet }).save({ transaction: sequelizeTransaction })
 
       WalletEmitter.emitUserWalletBalance(primaryCurrencyWallet?.toJSON(), primaryCurrencyWallet.ownerId)
-      await sendSlackNotification(`${user.userName} had made a Withdraw of $${walletObj.withdrawalAmount}`)
+      await sendSlackNotification(`${user.userName} had made a Withdraw of $${walletObj.withdrawalAmount}`, 'purchase')
       return requestDetail
     } catch (error) {
       console.log('Error Response Data:', error.response)

@@ -423,10 +423,25 @@ const config = convict({
       default: '',
       env: 'BETTERLIVE_API_KEY'
     },
-    betterstack_slack_hook_url: {
+    betterstack_slack_general_url: {
       format: String,
       default: '',
-      env: 'SLACK_WEBHOOK_URL'
+      env: 'SLACK_WEBHOOK_GENERAL_URL'
+    },
+    betterstack_slack_live_log_url: {
+      format: String,
+      default: '',
+      env: 'SLACK_WEBHOOK_LIVE_LOG_URL'
+    },
+    betterstack_slack_purchase_hook_url: {
+      format: String,
+      default: '',
+      env: 'SLACK_WEBHOOK_PURCHASE_URL'
+    },
+    betterstack_slack_game_activity_hook_url: {
+      format: String,
+      default: '',
+      env: 'SLACK_WEBHOOK_GAME_ACTIVITY_URL'
     }
   },
 

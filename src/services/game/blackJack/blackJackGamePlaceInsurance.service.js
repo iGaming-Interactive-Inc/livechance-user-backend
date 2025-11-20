@@ -217,8 +217,8 @@ export default class BlackJackGamePlaceInsuranceService extends ServiceBase {
         betData: winData,
         debitTransaction
       }, this.context)
-      if (blackJackGameBet.winningAmount >= 5) {
-        await sendSlackNotification(`${user.userName} won the amount $${blackJackGameBet.winningAmount} in AH blackJack Insurance game`)
+      if (+blackJackGameBet.currencyId === 1 && blackJackGameBet.winningAmount >= 5) {
+        await sendSlackNotification(`${user.userName} won the amount LC${blackJackGameBet.winningAmount} in Blackjack Insurance game`, 'activity')
       }
       response.winningAmount = blackJackGameBet.winningAmount
       response.dealerHand = blackJackGameBet.dealerHand

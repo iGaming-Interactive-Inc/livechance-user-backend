@@ -114,7 +114,7 @@ export default class St8BuyinCallbackService extends ServiceBase {
 
       console.log('insideIt--')
       // slack notification
-      await sendSlackNotification(` ${userDetail.userName} cancel callback the amount $${amount}`)
+      await sendSlackNotification(` ${userDetail.userName} cancel callback the amount $${amount}`, 'activity')
 
       responseObject.status = 'ok'
       responseObject.balance = String(balance)

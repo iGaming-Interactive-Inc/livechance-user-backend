@@ -334,10 +334,9 @@ export default class BlackJackGamePlaceBetService extends ServiceBase {
           }
 
           await LiveWinsEmitter.emitLiveWins(liveWinPayload)
-          if (winningAmount >= 5) {
-            console.log('insideIt--')
+          if (+currencyId === 1 && winningAmount >= 5) {
             // slack notification
-            await sendSlackNotification(`${user.userName} won the amount $${winningAmount} in AH BlackJack`)
+            await sendSlackNotification(`${user.userName} won the amount LC${winningAmount} in BlackJack`, 'activity')
           }
           // When user wins by placing bet emit winning data for leaderboard
           const leaderboardPayload = {
