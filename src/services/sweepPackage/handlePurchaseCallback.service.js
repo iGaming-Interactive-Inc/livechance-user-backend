@@ -1,18 +1,15 @@
-import ServiceBase from '../../libs/serviceBase'
-import {
-  SOURCE_TYPES,
-  TURNAROUND_MULTIPLIERS,
-  WALLET_SOURCE_STATUS,
-  TRANSACTION_STATUS,
-  TRANSACTION_TYPES,
-  USER_TYPES,
-  PAYMENT_METHODS,
-  BONUS_TYPES
-} from '../../libs/constants'
-import ajv from '../../libs/ajv'
-import { plus, times, divide } from 'number-precision'
-import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import { divide, plus, times } from 'number-precision'
 import { syncWalletSourceToScCoin } from '../../helpers/walletSync.helper'
+import ajv from '../../libs/ajv'
+import {
+  BONUS_TYPES,
+  SOURCE_TYPES,
+  TRANSACTION_STATUS,
+  TURNAROUND_MULTIPLIERS,
+  WALLET_SOURCE_STATUS
+} from '../../libs/constants'
+import ServiceBase from '../../libs/serviceBase'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import sendSlackNotification from '../betterStack/slackNotifier.service'
 import CreateReferralCommissionService from '../user/createReferralCommissions.service'
 
@@ -143,8 +140,6 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
           amount: Number(baseSweepCoin) / 1.01,
           transactionId: transaction.transactionId
         }
-        console.log('====referralArgs====', referralArgs, 'baseSweepCoin:', baseSweepCoin)
-        await CreateReferralCommissionService.execute(referralArgs, this.context)
 
         // Create WalletSource for purchased SC (includes base + bonus)
         // All purchased SC requires 1x turnaround as per requirements
@@ -205,11 +200,16 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
           transaction: sequelizeTransaction
         })
 
+        // Call referral commission service
+        console.log('====referralArgs====', referralArgs, 'baseSweepCoin:', baseSweepCoin)
+        await CreateReferralCommissionService.execute(referralArgs, this.context)
+
         // Emit wallet updates (includes updated scCoin fields)
         WalletEmitter.emitUserWalletBalance(scWallet?.toJSON(), userId)
         WalletEmitter.emitUserWalletBalance(gcWallet?.toJSON(), userId)
 
         if (+amount) {
+          console.log(`You have successfully made purchase of the amount $${amount}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`)
           await sendSlackNotification(
             `You have successfully made purchase of the amount $${amount}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`
           )
