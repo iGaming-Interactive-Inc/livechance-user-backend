@@ -2,21 +2,6 @@ import { Op, col, fn, literal } from 'sequelize'
 import { TRANSACTION_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 
-/**
- * Fetch referral commission summary for the authenticated user.
- *
- * Pure Sequelize version — no raw SQL.
- *
- * STEPS:
- * 1. Get user from auth → extract userName
- * 2. Find all users whose referrerCode = current user's userName
- * 3. Query PaymentTransaction using Sequelize:
- *      - transactionType = REFERRAL_COMMISSION
- *      - isSuccess = true
- *      - JSONB: moreDetails.referredUserId IN (<ids>)
- * 4. Aggregate referral commission per referred user using Sequelize.fn + group
- * 5. Merge results and return clean response
- */
 export default class GetReferralCommissionService extends ServiceBase {
   async run () {
     const {
@@ -28,7 +13,7 @@ export default class GetReferralCommissionService extends ServiceBase {
     } = this.context
 
     /** ------------------------------------------------------------
-     * 1. Get authenticated user
+     * 1. Auth user
      * ------------------------------------------------------------ */
     const authUserId = this.context.auth.id
 
@@ -41,7 +26,7 @@ export default class GetReferralCommissionService extends ServiceBase {
     if (!currentUser) throw new Error('User not found')
 
     /** ------------------------------------------------------------
-     * 2. Get referred users (referrerCode = current user's userName)
+     * 2. Find referred users
      * ------------------------------------------------------------ */
     const referredUsers = await UserModel.findAll({
       where: { referrerCode: currentUser.userName },
@@ -61,67 +46,86 @@ export default class GetReferralCommissionService extends ServiceBase {
     const referredUserIds = referredUsers.map(u => `${u.id}`)
 
     /** ------------------------------------------------------------
-     * 3. Aggregate commissions using pure Sequelize
+     * 3. Run aggregations in parallel (optimized)
      * ------------------------------------------------------------ */
-    const commissionRows = await PaymentTransactionModel.findAll({
-      where: {
-        transactionType: TRANSACTION_TYPES.REFERRAL_COMMISSION,
-        isSuccess: true,
-        // JSONB filter (Sequelize v6+ supports postgres jsonb path)
-        moreDetails: {
-          referredUserId: { [Op.in]: referredUserIds }
-        }
-      },
-      attributes: [
-        [
-          // Extract JSONB->>'referredUserId' and cast to text
-          literal("(more_details->>'referredUserId')"),
-          'referredUserId'
+
+    const [
+      commissionRows,
+      purchaseRows
+    ] = await Promise.all([
+
+      /** 3A. Referral commission aggregation */
+      PaymentTransactionModel.findAll({
+        where: {
+          transactionType: TRANSACTION_TYPES.REFERRAL_COMMISSION,
+          isSuccess: true,
+          moreDetails: {
+            referredUserId: { [Op.in]: referredUserIds }
+          }
+        },
+        attributes: [
+          [literal("(more_details->>'referredUserId')"), 'referredUserId'],
+          [fn('SUM', col('amount')), 'commissionTotal'],
+          [fn('COUNT', col('id')), 'transactionsCount']
         ],
-        [
-          fn('SUM', col('amount')),
-          'commissionTotal'
+        group: [literal("(more_details->>'referredUserId')")],
+        transaction: sequelizeTransaction,
+        raw: true
+      }),
+
+      /** 3B. Deposit purchase aggregation */
+      PaymentTransactionModel.findAll({
+        where: {
+          actioneeId: { [Op.in]: referredUserIds },
+          transactionType: TRANSACTION_TYPES.DEPOSIT,
+          isSuccess: true
+        },
+        attributes: [
+          ['actionee_id', 'actioneeId'],
+          [fn('SUM', col('amount')), 'totalPurchase']
         ],
-        [
-          fn('COUNT', col('id')),
-          'transactionsCount'
-        ]
-      ],
-      group: [literal("(more_details->>'referredUserId')")],
-      transaction: sequelizeTransaction,
-      raw: true
-    })
+        group: ['PaymentTransaction.actionee_id'],
+        transaction: sequelizeTransaction,
+        raw: true
+      })
+    ])
 
     /** ------------------------------------------------------------
-     * 4. Convert aggregated rows to a lookup map
+     * 4. Convert referral commission rows → map
      * ------------------------------------------------------------ */
-    const aggregateMap = {}
+    const commissionMap = {}
     for (const row of commissionRows) {
-      aggregateMap[String(row.referredUserId)] = {
+      commissionMap[String(row.referredUserId)] = {
         commissionTotal: Number(row.commissionTotal || 0),
         transactionsCount: Number(row.transactionsCount || 0)
       }
     }
 
     /** ------------------------------------------------------------
-     * 5. Merge referred users with stats
+     * 5. Convert purchase rows → map
+     * ------------------------------------------------------------ */
+    const purchaseMap = {}
+    for (const row of purchaseRows) {
+      purchaseMap[String(row.actioneeId)] = Number(row.totalPurchase || 0)
+    }
+
+    /** ------------------------------------------------------------
+     * 6. Merge results into final response per user
      * ------------------------------------------------------------ */
     const referredUsersWithTotals = referredUsers.map(u => {
-      const stats = aggregateMap[String(u.id)] || {
-        commissionTotal: 0,
-        transactionsCount: 0
-      }
+      const id = String(u.id)
 
       return {
         id: u.id,
         userName: u.userName,
-        commissionTotal: stats.commissionTotal,
-        transactionsCount: stats.transactionsCount
+        commissionTotal: commissionMap[id]?.commissionTotal || 0,
+        transactionsCount: commissionMap[id]?.transactionsCount || 0,
+        totalPurchase: purchaseMap[id] || 0 // <-- NEW FIELD
       }
     })
 
     /** ------------------------------------------------------------
-     * 6. Calculate total commission
+     * 7. Sum total referral commission
      * ------------------------------------------------------------ */
     const totalReferralCommission = referredUsersWithTotals.reduce(
       (sum, u) => sum + u.commissionTotal,
@@ -129,7 +133,7 @@ export default class GetReferralCommissionService extends ServiceBase {
     )
 
     /** ------------------------------------------------------------
-     * 7. Final structured response
+     * 8. Final response
      * ------------------------------------------------------------ */
     return {
       userId: currentUser.id,
