@@ -2,8 +2,9 @@ import axios from 'axios'
 import config from '../../configs/app.config'
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
-import { PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS, TRANSACTION_TYPES, USER_TYPES } from '../../libs/constants'
+import { PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS, TRANSACTION_TYPES, USER_TYPES, MAX_DAILY_REDEMPTION_AMOUNT } from '../../libs/constants'
 import moment from 'moment'
+import { Op } from 'sequelize'
 
 const schema = {
   type: 'object',
@@ -42,6 +43,37 @@ export default class CreatePayoutService extends ServiceBase {
 
       const decimalAmountConvertedIntoCents = +this.args.amount * 100
 
+      // Check daily redemption limit (5000 per day)
+      const startOfDay = moment().startOf('day').toDate()
+      const endOfDay = moment().endOf('day').toDate()
+
+      // Sum all completed redemptions for today
+      const todayRedemptionTotal = await PaymentTransactionModel.sum('amount', {
+        where: {
+          actioneeId: userId,
+          transactionType: TRANSACTION_TYPES.REDEMPTION,
+          status: {
+            [Op.in]: [TRANSACTION_STATUS.COMPLETED, TRANSACTION_STATUS.PROCESSING, TRANSACTION_STATUS.PENDING, TRANSACTION_STATUS.CREATED]
+          },
+          transactionDateTime: {
+            [Op.between]: [startOfDay, endOfDay]
+          }
+        },
+        transaction: sequelizeTransaction
+      }) || 0
+
+      const remainingDailyLimit = MAX_DAILY_REDEMPTION_AMOUNT - todayRedemptionTotal
+      
+      if (remainingDailyLimit <= 0) {
+        return this.addError('DailyRedemptionLimitExceededError', 
+          `Daily redemption limit of ${MAX_DAILY_REDEMPTION_AMOUNT} SC has been reached. Please try again tomorrow.`)
+      }
+
+      if (+this.args.amount > remainingDailyLimit) {
+        return this.addError('DailyRedemptionLimitExceededError', 
+          `Requested amount exceeds daily limit. You can redeem up to ${remainingDailyLimit.toFixed(2)} SC today. (Daily limit: ${MAX_DAILY_REDEMPTION_AMOUNT} SC)`)
+      }
+
       // Fetch user details
       const existingUser = await UserModel.findOne({
         where: { id: userId },
@@ -51,7 +83,7 @@ export default class CreatePayoutService extends ServiceBase {
       // ✅ Prepare payout payload
       const payload = {
         amount: +decimalAmountConvertedIntoCents, // e.g. 5000 (in smallest currency unit)
-        fundingCurrency: 'USDC', // e.g. "USD"
+        fundingCurrency: 'USDC', // e.g. "USD In Cents"
         customer: {
           referenceId: existingUser.userName,
           email: existingUser.email
@@ -74,7 +106,6 @@ export default class CreatePayoutService extends ServiceBase {
         'Content-Type': 'application/json',
         Authorization: `Basic ${Buffer.from(apiKey + ':').toString('base64')}`
       }
-      console.log('Headers:=', headers)
 
       const response = await axios.post(apiUrl, payload, { headers })
 

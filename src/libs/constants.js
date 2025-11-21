@@ -119,6 +119,7 @@ export const WALLET_SOURCE_STATUS = {
 }
 
 export const MINIMUM_REDEMPTION_AMOUNT = 100
+export const MAX_DAILY_REDEMPTION_AMOUNT = 5000
 
 export const BONUS_STATUS = {
   ACTIVE: 'active',

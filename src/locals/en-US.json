@@ -91,5 +91,5 @@
 	"LiveStreamNotFoundErrorType": "LiveStreamNotFoundErrorType",
 	"Live Stream not found for corresponding host": "Live Stream not found for corresponding host",
 	"RedemptionCallbackError": "RedemptionCallbackError",
-	"Failed to process redemption callback": "Failed to process redemption callback"
+	"DailyRedemptionLimitExceededError": "DailyRedemptionLimitExceededError"
 }

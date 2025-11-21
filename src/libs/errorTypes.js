@@ -703,10 +703,18 @@ export const InvalidSignatureError = {
   errorCode: 3082
 }
 
-const MissingRawBodyError = {
+export const MissingRawBodyError = {
   name: 'MissingRawBodyError',
   statusCode: StatusCodes.BAD_REQUEST,
   isOperational: true,
   description: 'Raw body is required for signature verification',
   errorCode: 3083
+}
+
+export const DailyRedemptionLimitExceededError = {
+  name: 'DailyRedemptionLimitExceededError',
+  statusCode: StatusCodes.BAD_REQUEST,
+  isOperational: true,
+  description: 'User has exceeded the daily redemption limit',
+  errorCode: 3084
 }
