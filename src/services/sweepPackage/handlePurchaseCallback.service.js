@@ -210,7 +210,7 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
 
         if (+amount) {
           await sendSlackNotification(
-            `User: ${userId} have successfully made purchase of the amount $${amount}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`,
+            `User: ${userId} have successfully made purchase of the amount $${+amount / 100}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`,
             'purchase'
           )
         }
