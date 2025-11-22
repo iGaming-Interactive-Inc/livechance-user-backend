@@ -157,6 +157,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
           transaction.status = TRANSACTION_STATUS.CREATED
           transaction.comments = 'Payout page has been created successfully'
           await transaction.save({ transaction: sequelizeTransaction })
+          WalletEmitter.emitUserWalletBalance({
+            ...walletInfo.toJSON(),
+            closePayoutPage: true
+          }, walletInfo.ownerId)
           return { status: 200, message: 'Payout page created.' }
 
         case 'PENDING':
@@ -185,6 +189,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
           }
 
           await transaction.save({ transaction: sequelizeTransaction })
+          WalletEmitter.emitUserWalletBalance({
+            ...walletInfo.toJSON(),
+            closePayoutPage: true
+          }, walletInfo.ownerId)
           return { status: 200, message: 'Transaction is pending.', pendingStatus }
 
         case 'PROCESSING':
@@ -192,6 +200,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
           transaction.status = TRANSACTION_STATUS.PROCESSING
           transaction.comments = 'Breeze is processing the payout through third-party providers'
           await transaction.save({ transaction: sequelizeTransaction })
+          WalletEmitter.emitUserWalletBalance({
+            ...walletInfo.toJSON(),
+            closePayoutPage: true
+          }, walletInfo.ownerId)
           return { status: 200, message: 'Transaction is processing.' }
 
         case 'PROCESSED':
@@ -259,7 +271,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
           walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
           await walletInfo.save({ transaction: sequelizeTransaction })
           await transaction.save({ transaction: sequelizeTransaction })
-          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+          WalletEmitter.emitUserWalletBalance({
+            ...walletInfo.toJSON(),
+            closePayoutPage: true
+          }, walletInfo.ownerId)
           return { status: 200, message: 'Transaction has been refunded.' }
 
         case 'CANCELLED':
@@ -269,7 +284,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
           walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
           await walletInfo.save({ transaction: sequelizeTransaction })
           await transaction.save({ transaction: sequelizeTransaction })
-          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+          WalletEmitter.emitUserWalletBalance({
+            ...walletInfo.toJSON(),
+            closePayoutPage: true
+          }, walletInfo.ownerId)
           return { status: 200, message: 'Transaction cancelled.' }
 
         case 'EXPIRED':
@@ -279,7 +297,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
           walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
           await walletInfo.save({ transaction: sequelizeTransaction })
           await transaction.save({ transaction: sequelizeTransaction })
-          WalletEmitter.emitUserWalletBalance(walletInfo?.toJSON(), walletInfo.ownerId)
+          WalletEmitter.emitUserWalletBalance({
+            ...walletInfo.toJSON(),
+            closePayoutPage: true
+          }, walletInfo.ownerId)
           return { status: 200, message: 'Transaction expired.' }
 
         default:
