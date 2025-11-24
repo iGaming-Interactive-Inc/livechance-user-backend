@@ -159,7 +159,6 @@ export default class WithdrawalCallbackService extends ServiceBase {
           await transaction.save({ transaction: sequelizeTransaction })
           WalletEmitter.emitUserWalletBalance({
             ...walletInfo.toJSON(),
-            closePayoutPage: true
           }, walletInfo.ownerId)
           return { status: 200, message: 'Payout page created.' }
 
@@ -191,7 +190,6 @@ export default class WithdrawalCallbackService extends ServiceBase {
           await transaction.save({ transaction: sequelizeTransaction })
           WalletEmitter.emitUserWalletBalance({
             ...walletInfo.toJSON(),
-            closePayoutPage: true
           }, walletInfo.ownerId)
           return { status: 200, message: 'Transaction is pending.', pendingStatus }
 
