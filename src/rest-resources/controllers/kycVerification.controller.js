@@ -20,7 +20,7 @@ export default class KYCVerificationController {
    */
   static async createAccessToken (req, res, next) {
     try {
-      const { result, successful, errors } = await CreateAccessToken.execute(req.query, req.context)
+      const { result, successful, errors } = await CreateAccessToken.execute(req.body, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)
@@ -29,7 +29,11 @@ export default class KYCVerificationController {
 
   static async updateKYCMethod (req, res, next) {
     try {
-      const { result, successful, errors } = await UpdateKycMethodService.execute({ payload: req.body }, req.context)
+      const { result, successful, errors } = await UpdateKycMethodService.execute({
+        payload: req.body,
+        rawBody: req.rawBody,
+        headers: req.headers
+      }, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)

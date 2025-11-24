@@ -166,8 +166,12 @@ export default (sequelize, DataTypes) => {
       allowNull: false
     },
     sumsubKycStatus: {
-      type: DataTypes.STRING,
-      allowNull: true
+      type: DataTypes.JSONB,
+      allowNull: true,
+      defaultValue: {
+        basicKyc: '',
+        advancedKyc: ''
+      }
     },
     applicantId: {
       type: DataTypes.STRING,

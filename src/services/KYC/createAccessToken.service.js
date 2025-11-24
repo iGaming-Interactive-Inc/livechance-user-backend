@@ -1,8 +1,26 @@
 import { createAccessToken } from '../../helpers/kycVerification.helpers'
 import ServiceBase from '../../libs/serviceBase'
 import config from '../../configs/app.config'
+import ajv from '../../libs/ajv'
+
+const schema = {
+  type: 'object',
+  properties: {
+    levelName: {
+      type: 'string',
+      enum: ['basic-kyc-level', 'advanced-kyc-level']
+    },
+  },
+  required: ['levelName']
+}
+
+const constraints = ajv.compile(schema)
 
 export default class CreateAccessToken extends ServiceBase {
+  get constraints () {
+    return constraints
+  }
+
   async run () {
     const {
       dbModels: { User: UserModel },
@@ -17,12 +35,19 @@ export default class CreateAccessToken extends ServiceBase {
     console.log('USER ID:', user.id)
 
     try {
+      let externalUserId = String(user.id)
+      const levelName = this.args.levelName || 'basic-kyc-level'
       const secretKey = config.get('kyc_verification.sumsub_secret_key')
       const appToken = config.get('kyc_verification.sumsub_app_token')
+      if (levelName === 'basic-kyc-level') {
+        externalUserId = `basic-${externalUserId}`
+      } else if (levelName === 'advanced-kyc-level') {
+        externalUserId = `advanced-${externalUserId}`
+      }
 
       const response = await createAccessToken({
-        externalUserId: String(user.id),
-        levelName: 'basic-kyc-level',
+        externalUserId,
+        levelName,
         ttlInSecs: 600,
         secretKey,
         appToken

@@ -7,12 +7,23 @@ import KYCVerificationController from '../../../controllers/kycVerification.cont
 
 const kycVerificationRoutes = express.Router()
 
+// Schema for creating access token (no params needed)
+const createAccessTokenSchema = {
+  bodySchema: {
+    type: 'object',
+    properties: {
+      levelName: { type: 'string' }
+    },
+    required: ['levelName']
+  }
+}
+
 kycVerificationRoutes
   .route('/create-access-token')
-  .get(
+  .post(
     contextMiddleware(),
     authenticationMiddleWare,
-    requestValidationMiddleware(),
+    requestValidationMiddleware(createAccessTokenSchema),
     KYCVerificationController.createAccessToken,
     responseValidationMiddleware()
   )

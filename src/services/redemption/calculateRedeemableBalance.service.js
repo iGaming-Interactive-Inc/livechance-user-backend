@@ -1,8 +1,8 @@
 import ServiceBase from '../../libs/serviceBase'
-import { MINIMUM_REDEMPTION_AMOUNT, WALLET_SOURCE_STATUS } from '../../libs/constants'
+import { MINIMUM_REDEMPTION_AMOUNT, WALLET_SOURCE_STATUS, TRANSACTION_STATUS, TRANSACTION_TYPES, PAYMENT_METHODS, PAYMENT_GATEWAY } from '../../libs/constants'
 import { divide, times } from 'number-precision'
 import { Op } from 'sequelize'
-import { calculateRedeemableBreakdown, getTotalRedeemable, SOURCE_TYPE_TO_COIN_FIELD, calculateUntrackedProfit } from '../../helpers/walletSync.helper'
+import { calculateRedeemableBreakdown, getTotalRedeemable, SOURCE_TYPE_TO_COIN_FIELD, calculateUntrackedProfit, syncWalletSourceToScCoin } from '../../helpers/walletSync.helper'
 
 /**
  * Service to calculate redeemable balance from all wallet sources
@@ -16,7 +16,8 @@ export default class CalculateRedeemableBalanceService extends ServiceBase {
       dbModels: {
         WalletSource: WalletSourceModel,
         Wallet: WalletModel,
-        Currency: CurrencyModel
+        Currency: CurrencyModel,
+        PaymentTransaction: PaymentTransactionModel
       },
       sequelizeTransaction
     } = this.context
@@ -163,7 +164,6 @@ export default class CalculateRedeemableBalanceService extends ServiceBase {
     }
 
     // Sync wallet.scCoin to ensure it reflects current redeemable amounts
-    const { syncWalletSourceToScCoin } = require('../../helpers/walletSync.helper')
     await syncWalletSourceToScCoin({
       wallet: scWallet,
       WalletSourceModel,
@@ -173,6 +173,20 @@ export default class CalculateRedeemableBalanceService extends ServiceBase {
     // Reload wallet to get updated scCoin values
     await scWallet.reload({ transaction: sequelizeTransaction })
 
+    // Calculate total redeemed amount (sum of all completed redemptions)
+    const redeemedAmount = await PaymentTransactionModel.sum('amount', {
+      where: {
+        actioneeId: userId,
+        paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
+        paymentGateway: PAYMENT_GATEWAY.BREEZE_CASH,
+        transactionType: TRANSACTION_TYPES.REDEMPTION,
+        status: {
+          [Op.in]: [TRANSACTION_STATUS.COMPLETED, TRANSACTION_STATUS.PROCESSING, TRANSACTION_STATUS.PENDING]
+        }
+      },
+      transaction: sequelizeTransaction
+    }) || 0
+
     const isEligible = totalRedeemable >= MINIMUM_REDEMPTION_AMOUNT
 
     return {
@@ -180,6 +194,7 @@ export default class CalculateRedeemableBalanceService extends ServiceBase {
       totalBalance: scWallet.amount || 0,
       redeemableBalance: totalRedeemable,
       lockedBalance: totalLocked,
+      redeemedAmount, // Total amount user has redeemed so far
       untrackedProfit: untrackedProfit, // Show untracked profit for transparency
       balanceDiscrepancy: balanceDiscrepancy, // Show full discrepancy (positive or negative)
       scCoin: scWallet.scCoin, // Include wallet's scCoin field (psc, wsc, bsc from database)
