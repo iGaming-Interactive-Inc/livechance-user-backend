@@ -48,11 +48,30 @@ export default class CreatePaymentPageService extends ServiceBase {
         where: { id: userId },
         transaction: sequelizeTransaction
       })
-      // console.log(this.args, 'Arguments for payment page creation///////////')
+
+      if (!existingUser) {
+        return this.addError('UserNotFoundError', 'User not found')
+      }
+
+      const primaryCurrencyWallet = await WalletModel.findOne({
+        where: { ownerId: userId, primary: true },
+        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+        transaction: sequelizeTransaction
+      })
+
+      // Get SweepPackage Details
+      const sweepPackage = await SweepPackageModel.findOne({
+        where: { id: this.args.packageId },
+        transaction: sequelizeTransaction
+      })
+
+      if (!sweepPackage) {
+        return this.addError('InvalidPackageError', 'The specified sweep package does not exist')
+      }
 
       const payload = {
         currency: this.args.currencyCode,
-        amount: this.args.amount,
+        amount: sweepPackage.amountInUsd * 100, // Amount in cents
         images: ['https://storage.googleapis.com/breeze-sample-assets/icons/coin.png'],
 
         // referenceId: existingUser.id,
@@ -83,22 +102,6 @@ export default class CreatePaymentPageService extends ServiceBase {
       const response = await axios.post(apiUrl, payload, { headers })
       // console.log('Breeze Payment Page Response:///////////////', response.data)
 
-      const primaryCurrencyWallet = await WalletModel.findOne({
-        where: { ownerId: userId, primary: true },
-        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
-        transaction: sequelizeTransaction
-      })
-
-      // Get SweepPackage Details
-      const sweepPackage = await SweepPackageModel.findOne({
-        where: { id: this.args.packageId },
-        transaction: sequelizeTransaction
-      })
-
-      if (!sweepPackage) {
-        return this.addError('InvalidPackageError', 'The specified sweep package does not exist')
-      }
-
       const pageId = response?.data?.data?.id
 
       // Get SC and GC wallets
@@ -127,7 +130,7 @@ export default class CreatePaymentPageService extends ServiceBase {
       const scWalletTransactionObj = {
         actioneeType: USER_TYPES.USER,
         actioneeId: userId,
-        amount: this.args.amount,
+        amount: sweepPackage.amountInUsd,
         targetWalletId: scWallet.id,
         status: TRANSACTION_STATUS.UNPAID,
         paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
@@ -153,7 +156,7 @@ export default class CreatePaymentPageService extends ServiceBase {
       // const gcWalletTransactionObj = {
       //   actioneeType: USER_TYPES.USER,
       //   actioneeId: userId,
-      //   amount: this.args.amount,
+      //   amount: sweepPackage.amountInUsd,
       //   targetWalletId: gcWallet.id,
       //   status: TRANSACTION_STATUS.UNPAID,
       //   paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
