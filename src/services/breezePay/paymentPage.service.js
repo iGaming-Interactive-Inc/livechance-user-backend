@@ -70,8 +70,14 @@ export default class CreatePaymentPageService extends ServiceBase {
       }
 
       const payload = {
-        currency: this.args.currencyCode,
-        amount: sweepPackage.amountInUsd * 100, // Amount in cents
+        lineItems: [
+          {
+            product: sweepPackage.productId, // REQUIRED
+            quantity: 1
+          }
+        ],
+        // currency: this.args.currencyCode,
+        // amount: sweepPackage.amountInUsd * 100, // Amount in cents
         images: ['https://storage.googleapis.com/breeze-sample-assets/icons/coin.png'],
 
         // referenceId: existingUser.id,
@@ -82,7 +88,7 @@ export default class CreatePaymentPageService extends ServiceBase {
         customer: {
           referenceId: existingUser.userName
         },
-        successReturnUrl: 'https://www.livechance.com',
+        successReturnUrl: 'https://www.livechance.com'
         // failReturnUrl: 'https://www.livechance.com'
       }
       // console.log('Payload for payment page:', payload)
@@ -90,6 +96,7 @@ export default class CreatePaymentPageService extends ServiceBase {
       // if (!existingUser || !existingUser.customerId) {
       //   return this.addError('CustomerNotFoundError', 'Customer ID not found for this user')
       // }
+      console.log('✌️payload --->', payload)
 
       const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payment_pages`
       const apiKey = config.get('breezecash.breezecash_api_key')
@@ -99,7 +106,10 @@ export default class CreatePaymentPageService extends ServiceBase {
         Authorization: `Basic ${Buffer.from(apiKey + ':').toString('base64')}`
       }
 
+      console.log('✌️headers --->', headers)
+      console.log('✌️apiUrl --->', apiUrl)
       const response = await axios.post(apiUrl, payload, { headers })
+      console.log('✌️response --->', response)
       // console.log('Breeze Payment Page Response:///////////////', response.data)
 
       const pageId = response?.data?.data?.id

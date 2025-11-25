@@ -58,6 +58,11 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.JSONB,
       allowNull: true,
       field: 'more_details'
+    },
+    productId: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      field: 'product_id'
     }
   }, {
     sequelize,
@@ -67,11 +72,11 @@ export default (sequelize, DataTypes) => {
     timestamps: true
   })
 
-//   SweepPackage.associate = models => {
-//     SweepPackage.belongsTo(models.AdminUser, {
-//       foreignKey: 'adminId'
-//     })
-//   }
+  //   SweepPackage.associate = models => {
+  //     SweepPackage.belongsTo(models.AdminUser, {
+  //       foreignKey: 'adminId'
+  //     })
+  //   }
 
   return SweepPackage
 }
