@@ -30,31 +30,29 @@ export default class GetWinnersService extends ServiceBase {
       dbModels: {
         CasinoTransaction: CasinoTransactionModel,
         Transaction: TransactionModel,
-        User: UserModel
+        User: UserModel,
+        CasinoGame: CasinoGameModel
       }
     } = this.context
 
     limit = parseInt(limit) || 15
     page = parseInt(page) || 1
 
+    // casino winners query
     let casinoQuery = {
       transactionType: TRANSACTION_TYPES.CREDIT,
-      // actionType: TRANSACTION_TYPES.CREDIT,
-      amount: {
-        [Op.gt]: 0
-      }
+      amount: { [Op.gt]: 0 }
     }
     casinoQuery = dateOptionsFilter(casinoQuery, dateOptions)
 
+    // regular transaction query
     let transactionQuery = {
-      // actioneeType: USER_TYPES.USER,
-      amount: {
-        [Op.gt]: 0
-      }
+      amount: { [Op.gt]: 0 }
     }
     transactionQuery = dateOptionsFilter(transactionQuery, dateOptions)
 
     try {
+      // STEP 1 — Fetch casino winners
       const casinoWinners = await CasinoTransactionModel.findAndCountAll({
         where: casinoQuery,
         limit,
@@ -71,6 +69,41 @@ export default class GetWinnersService extends ServiceBase {
         order: [['createdAt', 'DESC']]
       })
 
+      // STEP 2 — Collect all gameIds from winners
+      const gameIds = [
+        ...new Set(casinoWinners.rows.map(w => w.gameId).filter(Boolean))
+      ]
+
+      // STEP 3 — Fetch all game details in ONE query
+      let gamesMap = {}
+      if (gameIds.length) {
+        const games = await CasinoGameModel.findAll({
+          where: { id: { [Op.in]: gameIds } },
+          attributes: [
+            'id', 'title', 'image', 'gameCategoryId', 'gameName', 'gameCode',
+            'hasDemo', 'providerId', 'gameAggregatorId', 'rtp', 'volatility',
+            'hitRatio', 'features', 'themes', 'bonusTypes', 'releaseDate'
+          ],
+          include: [
+            { model: this.context.dbModels.GameProvider, as: 'provider' },
+            { model: this.context.dbModels.GameAggregator, as: 'aggregator' },
+            { model: this.context.dbModels.GameCategory, as: 'gameCategory' }
+          ]
+        })
+
+        gamesMap = games.reduce((acc, g) => {
+          acc[g.id] = g
+          return acc
+        }, {})
+      }
+
+      // STEP 4 — Attach the game info inside casino winners
+      casinoWinners.rows = casinoWinners.rows.map(winner => ({
+        ...winner.toJSON(),
+        game: gamesMap[winner.gameId] || null
+      }))
+
+      // Regular transactions (unchanged)
       const transactions = await TransactionModel.findAndCountAll({
         where: {
           ...transactionQuery,
@@ -87,6 +120,7 @@ export default class GetWinnersService extends ServiceBase {
         transactions
       }
     } catch (error) {
+      console.log('GetWinnersService error:', error)
       return this.addError('SomethingWentWrongErrorType', 'Something Went Wrong')
     }
   }
