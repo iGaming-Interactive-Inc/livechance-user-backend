@@ -15,25 +15,21 @@ export const verifyWebhookSignature = (rawBody, receivedDigest, digestAlgorithm 
     console.error('Webhook secret is not configured')
     return false
   }
-
   if (!receivedDigest) {
     console.error('No digest received in webhook headers')
     return false
   }
-
   // Map algorithm name to crypto algorithm
   const algoMap = {
     'HMAC_SHA1_HEX': 'sha1',
     'HMAC_SHA256_HEX': 'sha256',
     'HMAC_SHA512_HEX': 'sha512'
   }
-
   const algorithm = algoMap[digestAlgorithm]
   if (!algorithm) {
     console.error(`Unsupported digest algorithm: ${digestAlgorithm}`)
     return false
   }
-
   try {
     // Calculate digest using raw body
     const calculatedDigest = crypto
@@ -41,16 +37,11 @@ export const verifyWebhookSignature = (rawBody, receivedDigest, digestAlgorithm 
       .update(rawBody)
       .digest('hex')
 
-    // Compare digests (constant-time comparison to prevent timing attacks)
-    const isValid = crypto.timingSafeEqual(
-      Buffer.from(calculatedDigest),
-      Buffer.from(receivedDigest)
-    )
+    const isValid = calculatedDigest === receivedDigest
 
     if (!isValid) {
       console.error('Webhook signature verification failed: Digests do not match')
     }
-
     return isValid
   } catch (error) {
     console.error('Error verifying webhook signature:', error)

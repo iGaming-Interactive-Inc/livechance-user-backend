@@ -64,7 +64,6 @@ export default class UpdateKycMethodService extends ServiceBase {
         this.addError('UnauthorizedType', 'Invalid webhook signature')
         return
       }
-
       console.log('Webhook signature verified successfully')
     } else {
       console.warn('Sumsub webhook secret is not configured. Skipping signature verification.')
@@ -74,8 +73,7 @@ export default class UpdateKycMethodService extends ServiceBase {
       // Validate required fields
       if (!payload.externalUserId) {
         console.error('Missing externalUserId in webhook payload', payload)
-        this.addError('BadRequestType', 'Missing externalUserId in webhook payload')
-        return 'error'
+        return this.addError('BadRequestType', 'Missing externalUserId in webhook payload')
       }
 
       const userDetails = await UserModel.findOne({
@@ -92,19 +90,15 @@ export default class UpdateKycMethodService extends ServiceBase {
       const userWallet = userDetails.wallets?.length ? userDetails.wallets[0] : null
 
       if (!userDetails) {
-        console.error('User not found for externalUserId:', payload.externalUserId, userId)
-        this.addError('NotFoundType', `User not found with ID: ${payload.externalUserId}, ${userId}`)
-        return 'error'
+        return this.addError('NotFoundType', `User not found with ID: ${payload.externalUserId}, ${userId}`)
       }
 
       let kycStatusJson = userDetails.sumsubKycStatus || {}
 
       // Update KYC status based on level
       if (payload.levelName === 'basic-kyc-level' && userDetails) {
-        console.log('Basic KYC Level Webhook Received:', payload)
         kycStatusJson.basicKyc = payload.reviewStatus
       } else if (payload.levelName === 'advanced-kyc-level' && userDetails) {
-        console.log('Advanced KYC Level Webhook Received:', payload)
         kycStatusJson.advancedKyc = payload.reviewStatus
       }
 
@@ -165,7 +159,8 @@ export default class UpdateKycMethodService extends ServiceBase {
 
       WalletEmitter.emitUserWalletBalance({
         ...userWallet?.toJSON(),
-        closeKycPopup: true
+        closeKycPopup: true,
+        sumsubKycStatus: userDetails.sumsubKycStatus
       }, userWallet.ownerId)
 
       return 'ok'
