@@ -37,12 +37,8 @@ export default class UpdateKycMethodService extends ServiceBase {
     } = this.context
 
     const { payload, rawBody, headers } = this.args
-    let userId = null
-    if (payload && payload.externalUserId) {
-      userId = payload.externalUserId.split('-')[1]
-    }
 
-    // Verify webhook signature
+    // Verify webhook signature first
     const webhookSecret = config.get('kyc_verification.sumsub_webhook_secret')
     const receivedDigest = headers?.['x-payload-digest']
     const digestAlgorithm = headers?.['x-payload-digest-alg'] || 'HMAC_SHA256_HEX'
@@ -61,8 +57,7 @@ export default class UpdateKycMethodService extends ServiceBase {
           applicantId: payload?.applicantId,
           externalUserId: payload?.externalUserId
         })
-        this.addError('UnauthorizedType', 'Invalid webhook signature')
-        return
+        return this.addError('UnauthorizedType', 'Invalid webhook signature')
       }
       console.log('Webhook signature verified successfully')
     } else {
@@ -76,10 +71,23 @@ export default class UpdateKycMethodService extends ServiceBase {
         return this.addError('BadRequestType', 'Missing externalUserId in webhook payload')
       }
 
+      // Extract userId from externalUserId
+      const userId = payload.externalUserId.split('-')[1]
+      if (!userId) {
+        console.error('Invalid externalUserId format', payload.externalUserId)
+        return this.addError('BadRequestType', 'Invalid externalUserId format')
+      }
+
+      // Extract webhook data
+      const payloadType = payload.type || ''
+      const reviewStatus = payload.reviewStatus || ''
+      const reviewAnswer = payload.reviewResult?.reviewAnswer || ''
+      const reviewRejectType = payload.reviewResult?.reviewRejectType || ''
+      const levelName = payload.levelName || ''
+
+      // Fetch user and wallet details
       const userDetails = await UserModel.findOne({
-        where: {
-          id: userId
-        },
+        where: { id: userId },
         include: [{
           model: WalletModel,
           where: { primary: true },
@@ -87,87 +95,240 @@ export default class UpdateKycMethodService extends ServiceBase {
         }],
         transaction: sequelizeTransaction
       })
-      const userWallet = userDetails.wallets?.length ? userDetails.wallets[0] : null
 
       if (!userDetails) {
-        return this.addError('NotFoundType', `User not found with ID: ${payload.externalUserId}, ${userId}`)
+        return this.addError('NotFoundType', `User not found with ID: ${userId}`)
       }
 
+      const userWallet = userDetails.wallets?.length ? userDetails.wallets[0] : null
+
+      // Initialize KYC status object
       let kycStatusJson = userDetails.sumsubKycStatus || {}
+      let shouldUpdateDb = false
+      let shouldEmitWallet = false
+      let walletEmitData = {}
 
-      // Update KYC status based on level
-      if (payload.levelName === 'basic-kyc-level' && userDetails) {
-        kycStatusJson.basicKyc = payload.reviewStatus
-      } else if (payload.levelName === 'advanced-kyc-level' && userDetails) {
-        kycStatusJson.advancedKyc = payload.reviewStatus
+      // Determine KYC level field
+      const kycLevelField = this._getKycLevelField(levelName)
+
+      // Handle different webhook types and update KYC status
+      switch (payloadType) {
+        case 'applicantCreated':
+          // Initial creation - store applicantId and set init status
+          kycStatusJson[kycLevelField] = reviewStatus
+          shouldUpdateDb = true
+          await UserModel.update({
+            applicantId: payload.applicantId,
+            sumsubKycStatus: kycStatusJson
+          }, {
+            where: { id: userId },
+            transaction: sequelizeTransaction
+          })
+          break
+
+        case 'applicantPending':
+        case 'applicantPrechecked':
+          // Documents uploaded, waiting for review
+          kycStatusJson[kycLevelField] = reviewStatus
+          shouldUpdateDb = true
+          shouldEmitWallet = true
+          walletEmitData = { closeKycPopup: false, sumsubKycStatus: kycStatusJson }
+          break
+
+        case 'applicantReviewed':
+        case 'applicantActionReviewed':
+        case 'applicantWorkflowCompleted':
+          // Final review completed
+          if (reviewAnswer === 'GREEN') {
+            kycStatusJson[kycLevelField] = 'completed'
+            shouldUpdateDb = true
+            shouldEmitWallet = true
+            walletEmitData = {
+              closeKycPopup: true,
+              sumsubKycStatus: kycStatusJson,
+              kycApprovalMessage: 'KYC verification successful!'
+            }
+          } else if (reviewAnswer === 'RED') {
+            // Check if FINAL rejection or RETRY
+            if (reviewRejectType === 'FINAL') {
+              kycStatusJson[kycLevelField] = 'rejected'
+            } else {
+              kycStatusJson[kycLevelField] = 'retry'
+            }
+            shouldUpdateDb = true
+            shouldEmitWallet = true
+            walletEmitData = {
+              closeKycPopup: true,
+              sumsubKycStatus: kycStatusJson,
+              kycRejectionMessage: reviewRejectType === 'FINAL'
+                ? 'KYC verification failed. Please contact support.'
+                : 'KYC verification failed. Please try again with correct documents.'
+            }
+          } else if (reviewAnswer === 'YELLOW') {
+            // Pending additional review
+            kycStatusJson[kycLevelField] = 'pending'
+            shouldUpdateDb = true
+            shouldEmitWallet = true
+            walletEmitData = { closeKycPopup: false, sumsubKycStatus: kycStatusJson }
+          }
+          break
+
+        case 'applicantOnHold':
+        case 'applicantActionOnHold':
+          // Verification paused
+          kycStatusJson[kycLevelField] = 'onHold'
+          shouldUpdateDb = true
+          shouldEmitWallet = true
+          walletEmitData = {
+            closeKycPopup: false,
+            sumsubKycStatus: kycStatusJson,
+            kycMessage: 'Your verification is on hold. We will notify you once it resumes.'
+          }
+          break
+
+        case 'applicantReset':
+          // Applicant reset - clear status back to init
+          kycStatusJson[kycLevelField] = 'init'
+          shouldUpdateDb = true
+          shouldEmitWallet = true
+          walletEmitData = { closeKycPopup: false, sumsubKycStatus: kycStatusJson }
+          break
+
+        case 'applicantDeleted':
+          // Applicant deleted - remove KYC status
+          delete kycStatusJson[kycLevelField]
+          shouldUpdateDb = true
+          break
+
+        case 'applicantPersonalInfoChanged':
+        case 'applicantTagsChanged':
+          // Info changed - may need re-review
+          if (reviewStatus === 'pending') {
+            kycStatusJson[kycLevelField] = reviewStatus
+            shouldUpdateDb = true
+            shouldEmitWallet = true
+            walletEmitData = { closeKycPopup: false, sumsubKycStatus: kycStatusJson }
+          }
+          break
+
+        case 'applicantLevelChanged':
+          // Level changed - update status
+          kycStatusJson[kycLevelField] = reviewStatus
+          shouldUpdateDb = true
+          break
+
+        case 'videoIdentStatusChanged':
+          // Video ident status changed
+          kycStatusJson[kycLevelField] = reviewStatus
+          kycStatusJson.videoIdentStatus = payload.videoIdentReviewStatus
+          shouldUpdateDb = true
+          break
+
+        case 'applicantWorkflowFailed':
+          // Workflow failed
+          kycStatusJson[kycLevelField] = 'failed'
+          shouldUpdateDb = true
+          shouldEmitWallet = true
+          walletEmitData = {
+            closeKycPopup: true,
+            sumsubKycStatus: kycStatusJson,
+            kycRejectionMessage: 'Verification workflow failed. Please try again.'
+          }
+          break
+
+        case 'applicantAwaitingService':
+        case 'applicantAwaitingUser':
+          // Awaiting action
+          kycStatusJson[kycLevelField] = reviewStatus
+          shouldUpdateDb = true
+          shouldEmitWallet = true
+          walletEmitData = {
+            closeKycPopup: false,
+            sumsubKycStatus: kycStatusJson,
+            kycMessage: payloadType === 'applicantAwaitingUser'
+              ? 'Additional information required. Please complete your verification.'
+              : 'Your verification is being processed.'
+          }
+          break
+
+        case 'applicantActionPending':
+          // Applicant action pending
+          kycStatusJson[kycLevelField] = 'actionPending'
+          shouldUpdateDb = true
+          break
+
+        case 'videoIdentCompositionCompleted':
+          // Video ident completed - usually comes with review result
+          if (reviewAnswer) {
+            kycStatusJson[kycLevelField] = reviewAnswer === 'GREEN' ? 'completed' : 'rejected'
+            shouldUpdateDb = true
+            shouldEmitWallet = true
+            walletEmitData = {
+              closeKycPopup: true,
+              sumsubKycStatus: kycStatusJson
+            }
+          }
+          break
+
+        case 'applicantActivated':
+        case 'applicantDeactivated':
+          // Profile activation/deactivation
+          kycStatusJson.accountActive = payloadType === 'applicantActivated'
+          shouldUpdateDb = true
+          break
+
+        default:
+          console.warn(`Unhandled webhook type: ${payloadType}`)
+          break
       }
 
-      if (payload.type === 'applicantCreated') {
-        await UserModel.update({
-          applicantId: payload.applicantId, sumsubKycStatus: kycStatusJson
-        }, {
-          where: {
-            id: userId
-          },
-          transaction: sequelizeTransaction
-        })
-      }
-
-      if (['applicantPending', 'applicantOnHold', 'videoIdentStatusChanged', 'applicantDeleted', 'applicantPrechecked', 'applicantActionOnHold'].includes(payload.type)) {
+      // Update database if needed
+      if (shouldUpdateDb) {
         await UserModel.update({
           sumsubKycStatus: kycStatusJson
         }, {
-          where: {
-            id: userId
-          },
+          where: { id: userId },
           transaction: sequelizeTransaction
         })
+
+        // Refresh user data after update
+        await userDetails.reload({ transaction: sequelizeTransaction })
       }
 
-      if (payload.type === 'applicantReviewed' && payload.reviewResult.reviewAnswer === 'GREEN') {
-        await UserModel.update({
-          sumsubKycStatus: kycStatusJson
-        }, {
-          where: {
-            id: userId
-          },
-          transaction: sequelizeTransaction
-        })
+      // Emit wallet update if needed
+      if (shouldEmitWallet && userWallet) {
+        WalletEmitter.emitUserWalletBalance({
+          ...userWallet.toJSON(),
+          ...walletEmitData,
+          sumsubKycStatus: userDetails.sumsubKycStatus
+        }, userWallet.ownerId)
       }
 
-      if (payload.type === 'applicantActionReviewed' && payload.reviewResult.reviewAnswer === 'GREEN') {
-        await UserModel.update({
-          sumsubKycStatus: kycStatusJson
-        }, {
-          where: {
-            id: userId
-          },
-          transaction: sequelizeTransaction
-        })
-      }
-
-      if (payload.type === 'applicantReset' && payload.reviewResult.reviewAnswer === 'GREEN') {
-        await UserModel.update({
-          sumsubKycStatus: kycStatusJson
-        }, {
-          where: {
-            id: userId
-          },
-          transaction: sequelizeTransaction
-        })
-      }
-
-      WalletEmitter.emitUserWalletBalance({
-        ...userWallet?.toJSON(),
-        closeKycPopup: true,
-        sumsubKycStatus: userDetails.sumsubKycStatus
-      }, userWallet.ownerId)
-
+      console.log(`Successfully processed webhook: ${payloadType} for user ${userId}`)
       return 'ok'
     } catch (error) {
-      // Log the error or handle it as needed
       console.error('Error updating KYC status:', error)
-      throw error // Optionally rethrow the error to be handled by upstream logic
+      throw error
     }
+  }
+
+  /**
+   * Helper method to determine KYC level field based on levelName
+   * @param {string} levelName - The level name from webhook
+   * @returns {string} - The field name in kycStatusJson
+   */
+  _getKycLevelField (levelName) {
+    if (!levelName) return 'basicKyc'
+
+    const lowerLevelName = levelName.toLowerCase()
+
+    if (lowerLevelName.includes('basic')) {
+      return 'basicKyc'
+    } else if (lowerLevelName.includes('advanced')) {
+      return 'advancedKyc'
+    }
+
+    // Default to basicKyc
+    return 'basicKyc'
   }
 }
