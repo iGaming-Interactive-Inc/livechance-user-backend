@@ -13,7 +13,8 @@ const schemas = {
     password: { type: 'string' },
     meetingId: { type: 'string' },
     ratingId: { type: 'string' },
-    entryFees: { type: 'string' }
+    entryFees: { type: 'string' },
+    isCreatorMode: { type: 'boolean' }
   },
   required: ['userId', 'meetingId']
 }
@@ -73,7 +74,8 @@ export default class PublishUserHostLiveStreamService extends ServiceBase {
         {
           userId,
           isLiveStreamingActive: userDetails.isLiveStreamingActive,
-          meetingId: this.args.meetingId
+          meetingId: this.args.meetingId,
+          isCreatorMode: this.args?.isCreatorMode || false
         },
         this.context
       )

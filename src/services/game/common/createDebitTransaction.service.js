@@ -37,11 +37,12 @@ export default class CreateDebitTransactionService extends ServiceBase {
       gameId,
       userWallet,
       isPaymentMethodBonus,
-      specialRemark
+      specialRemark,
+      isCreatorMode
     } = this.args
 
     let debitTransactionData
-    const transactionType = betData.transactionType ? betData.transactionType : TRANSACTION_TYPES.BET
+    const transactionType = isCreatorMode ? TRANSACTION_TYPES.CREATOR_MODE_BET : (betData.transactionType ? betData.transactionType : TRANSACTION_TYPES.BET)
     const paymentMethod = isPaymentMethodBonus ? PAYMENT_METHODS.BONUS : PAYMENT_METHODS.GAME
     try {
       // Creating debit transaction entry for bet

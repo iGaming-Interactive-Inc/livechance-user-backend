@@ -24,7 +24,8 @@ const constraints = ajv.compile({
       }
     },
     currencyId: { type: 'string' },
-    meetingId: { type: 'string' }
+    meetingId: { type: 'string' },
+    isCreatorMode: { type: 'boolean' }
   },
   required: ['betDetails', 'currencyId', 'meetingId']
 })
@@ -35,7 +36,7 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
   }
 
   async run () {
-    const { betDetails, currencyId, meetingId } = this.args
+    const { betDetails, currencyId, meetingId, isCreatorMode } = this.args
     const {
       dbModels: { User: UserModel, Wallet: WalletModel, Currency: CurrencyModel, AtomicRouletteBet: AtomicRouletteBetModel, AtomicRouletteRoundDetail: AtomicRouletteRoundDetailModel },
       auth: { id: hostId },
@@ -63,12 +64,15 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
     const hostWallet = host.wallets?.length ? host.wallets[0] : null
 
     const betAmount = betDetails.reduce((totalBetAmount, betDetail) => totalBetAmount + betDetail.amount, 0)
-    if (hostWallet.amount < +betAmount) return this.addError('NotEnoughBalanceErrorType')
+
+    // Skip wallet balance check if in creator mode
+    if (!isCreatorMode && hostWallet.amount < +betAmount) return this.addError('NotEnoughBalanceErrorType')
 
     const gameSettings = (await GameSettingsService.execute({ gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE.toString() }, this.context)).result
     const minBetAmount = gameSettings.minBet.filter(gameSetting => gameSetting.coinName === hostWallet.currency.code)[0]
     const maxBetAmount = gameSettings.maxBet.filter(gameSetting => gameSetting.coinName === hostWallet.currency.code)[0]
     const maxProfitAmount = gameSettings.maxProfit.filter(gameSetting => gameSetting.coinName === hostWallet.currency.code)[0]
+
     if (+betAmount < +minBetAmount.amount) return this.addError('BetAmountBelowMinimumRangeErrorType')
     if (+betAmount > +maxBetAmount.amount) return this.addError('BetAmountExceedsMaximumRangeErrorType')
 
@@ -111,19 +115,26 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
       }, { transaction: sequelizeTransaction })
       const isPaymentMethodBonus = false
 
-      // Updating user wallet
-      await hostWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
-      hostWallet.amount = minus(hostWallet.amount, betAmount)
-      await hostWallet.save({ transaction: sequelizeTransaction })
+      // Skip wallet operations if in creator mode
+      if (!isCreatorMode) {
+        // Updating user wallet
+        await hostWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
+        hostWallet.amount = minus(hostWallet.amount, betAmount)
+        await hostWallet.save({ transaction: sequelizeTransaction })
+      }
 
       await CreateDebitTransactionService.execute({
         gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
         userWallet: hostWallet,
         betData: atomicRouletteGameBet.toJSON(),
-        isPaymentMethodBonus
+        isPaymentMethodBonus,
+        isCreatorMode
       }, this.context)
 
-      HostWalletEmitter.emitHostWalletBalance(hostWallet?.toJSON(), hostWallet.ownerId)
+      // Skip wallet balance emit if in creator mode
+      if (!isCreatorMode) {
+        HostWalletEmitter.emitHostWalletBalance(hostWallet?.toJSON(), hostWallet.ownerId)
+      }
       if (atomicRouletteGameBet.result === BET_RESULT.WON) {
         const liveWinPayload = {
           game: 'AtomicRoulette',

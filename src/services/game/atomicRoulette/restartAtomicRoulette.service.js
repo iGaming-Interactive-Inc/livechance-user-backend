@@ -7,7 +7,7 @@ import ServiceBase from '../../../libs/serviceBase'
 export default class RestartAtomicRouletteService extends ServiceBase {
   async run () {
     const { dbModels: { Game: GameModel, GameSetting: GameSettingModel } } = this.context
-    const { userId, isLiveStreamingActive, meetingId } = this.args
+    const { userId, isLiveStreamingActive, meetingId, isCreatorMode } = this.args
     const gameId = DEFAULT_GAME_ID.ATOMIC_ROULETTE
 
     if (!isLiveStreamingActive) return this.addError('HostLiveStreamingIsNotActiveErrorType')
@@ -27,7 +27,7 @@ export default class RestartAtomicRouletteService extends ServiceBase {
     if (!gameSettingDetail.gameDetails.status) return this.addError('GameIsNotActivatedErrorType')
     if (gameSettingDetail.maintenanceMode) return this.addError('GameIsUnderMaintenanceErrorType')
 
-    const data = { userId, meetingId }
+    const data = { userId, meetingId, isCreatorMode }
     try {
       await axios.post(`${config.get('game_engine_url')}/atomic-roulette/restart`, data, {
         headers: { 'x-request-sign': createHMACSignature(data, config.get('game_engine_request_validation_security_key')) }

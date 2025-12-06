@@ -76,7 +76,10 @@ export const TRANSACTION_TYPES = {
   REDEMPTION: 'redemption',
   CREATED: 'created',
   REFERRAL_COMMISSION: 'referral_commission',
-  TIP_TRANSACTION: 'tip_transaction'
+  TIP_TRANSACTION: 'tip_transaction',
+  CREATOR_MODE_BET: 'creator_mode_bet',
+  CREATOR_MODE_WIN: 'creator_mode_win',
+  CREATOR_MODE_BET_ROLLBACK: 'creator_mode_bet_rollback',
 }
 
 export const VENDORS = {

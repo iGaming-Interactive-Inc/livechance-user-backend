@@ -151,7 +151,8 @@ const postLiveStreamSchema = {
       name: { type: 'string' },
       startTime: { type: 'string' },
       endTime: { type: 'string' },
-      meetingId: { type: 'string' }
+      meetingId: { type: 'string' },
+      isCreatorMode: { type: 'boolean' }
     },
     required: ['hostId', 'meetingId']
   },

@@ -50,7 +50,8 @@ const postPlaceHostBetSchemas = {
         }
       },
       currencyId: { type: 'string' },
-      meetingId: { type: 'string' }
+      meetingId: { type: 'string' },
+      isCreatorMode: { type: 'boolean' }
     },
     required: ['betDetails', 'currencyId', 'meetingId']
   }

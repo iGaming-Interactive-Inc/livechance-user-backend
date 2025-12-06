@@ -9,7 +9,8 @@ const schemas = {
     name: { type: 'string' },
     startTime: { type: 'string' },
     endTime: { type: 'string' },
-    meetingId: { type: 'string' }
+    meetingId: { type: 'string' },
+    isCreatorMode: { type: 'boolean' }
   },
   required: ['hostId', 'meetingId']
 }
@@ -26,6 +27,7 @@ export default class PublishLiveStreamService extends ServiceBase {
       auth: { id: hostId },
       sequelizeTransaction
     } = this.context
+    const isCreatorMode = this.args?.isCreatorMode || false
 
     const hostDetails = await HostModel.findOne({ where: { id: hostId }, attributes: ['id', 'userName', 'email', 'active', 'isLiveStreamingActive'] })
     if (!hostDetails) return this.addError('InvalidHostErrorType')
@@ -42,7 +44,7 @@ export default class PublishLiveStreamService extends ServiceBase {
     hostDetails.betCount = 0
     await hostDetails.save({ transaction: sequelizeTransaction })
 
-    const restartRound = await RestartAtomicRouletteService.run({ hostId, isLiveStreamingActive: hostDetails.isLiveStreamingActive }, this.context)
+    const restartRound = await RestartAtomicRouletteService.run({ hostId, isLiveStreamingActive: hostDetails.isLiveStreamingActive, isCreatorMode }, this.context)
     if (!restartRound) return this.addError('SomethingWentWrongErrorType', 'Unable to start game round')
 
     return { message: 'Live stream is created' }
