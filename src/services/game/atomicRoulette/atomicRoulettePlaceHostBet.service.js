@@ -1,13 +1,13 @@
 import { minus } from 'number-precision'
 import APIError from '../../../errors/api.error'
 import ajv from '../../../libs/ajv'
-import { ATOMIC_ROULETTE_BET_TYPES, BET_RESULT, DEFAULT_GAME_ID, ROULETTE_GAME_STATE, USER_TYPES } from '../../../libs/constants'
+import { ATOMIC_ROULETTE_BET_TYPES, BET_RESULT, DEFAULT_GAME_ID, ROULETTE_GAME_STATE } from '../../../libs/constants'
 import ServiceBase from '../../../libs/serviceBase'
 import HostWalletEmitter from '../../../socket-resources/emitters/hostWallet.emitter'
+import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 import { ROULETTE_BET_TYPES } from '../../../utils/atomicRoulette.utils'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
-import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitter'
 const constraints = ajv.compile({
   type: 'object',
   properties: {

@@ -165,8 +165,7 @@ export default class GetMyBetsService extends ServiceBase {
     // 3. Convert grouped rounds into final summarized casino bet objects
     // ---------------------------------------------------------------------
     const casinoResults = Object.values(rounds).map(r => {
-      const winningAmount = Math.max(0, r.credit - r.debit)
-
+      const winningAmount = r.credit - r.debit > 0 ? r.credit : 0
       return {
         id: r.sampleTx.id,
         userId,
@@ -194,7 +193,6 @@ export default class GetMyBetsService extends ServiceBase {
 
     // Sort final combined list
     all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-
     // Final Pagination Slice
     const bets = all.slice(0, limit)
 

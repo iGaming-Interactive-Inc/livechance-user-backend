@@ -87,7 +87,6 @@ export default class DistributeFestiveBonusService extends ServiceBase {
       })
     }
 
-
     if (bonus && bonus.daysToClear) {
       expiryDays = bonus.daysToClear
     }

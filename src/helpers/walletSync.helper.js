@@ -11,11 +11,11 @@ import { SOURCE_TYPES, WALLET_SOURCE_STATUS } from '../libs/constants'
  * Note: PSC is for tracking purchase history. WSC includes PSC's redeemable amount since purchases are withdrawable.
  */
 export const SOURCE_TYPE_TO_COIN_FIELD = {
-  deposit: 'psc',      // Purchased Sweep Coins - tracks purchase amount
-  welcome: 'wsc',       // Withdrawable Sweep Coins (welcome bonus) - uses redeemable amount
-  referral: 'wsc',      // Withdrawable Sweep Coins (referral bonus) - uses redeemable amount
-  cashback: 'bsc',      // Bonus Sweep Coins (cashback) - uses redeemable amount
-  festive: 'bsc'        // Bonus Sweep Coins (festive) - uses redeemable amount
+  deposit: 'psc', // Purchased Sweep Coins - tracks purchase amount
+  welcome: 'wsc', // Withdrawable Sweep Coins (welcome bonus) - uses redeemable amount
+  referral: 'wsc', // Withdrawable Sweep Coins (referral bonus) - uses redeemable amount
+  cashback: 'bsc', // Bonus Sweep Coins (cashback) - uses redeemable amount
+  festive: 'bsc' // Bonus Sweep Coins (festive) - uses redeemable amount
 }
 
 /**
@@ -54,7 +54,7 @@ export async function syncWalletSourceToScCoin ({ wallet, WalletSourceModel, tra
   const totals = {
     psc: 0, // Total purchased SC (for record-keeping)
     wsc: 0, // Total withdrawable SC (redeemable + profit)
-    bsc: 0  // Bonus SC (redeemable + profit)
+    bsc: 0 // Bonus SC (redeemable + profit)
   }
 
   let totalSourcesBalance = 0 // Sum of all currentBalance from sources

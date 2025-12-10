@@ -73,18 +73,18 @@ export default class HandleMultiSourceWageringService extends ServiceBase {
         if (remainingBetAmount <= 0) break
 
         const remainingPlaythrough = minus(source.requiredPlaythrough, source.completedPlaythrough)
-        
+
         if (remainingPlaythrough > 0) {
           // Calculate proportion of this source's remaining playthrough
           const proportion = divide(remainingPlaythrough, totalRemainingPlaythrough)
-          
+
           // Amount to contribute to this source
           const contributionAmount = times(betAmount, proportion)
           const actualContribution = Math.min(contributionAmount, remainingPlaythrough, remainingBetAmount)
 
           // Update completed playthrough
           source.completedPlaythrough = plus(source.completedPlaythrough, actualContribution)
-          
+
           // Calculate new redeemable amount
           const progress = divide(source.completedPlaythrough, source.requiredPlaythrough)
           source.redeemableAmount = times(source.initialAmount, Math.min(progress, 1))

@@ -5,8 +5,8 @@ const schema = {
   type: 'object',
   properties: {
     limit: { type: 'string', default: '10' },
-    offset: { type: 'string', default: '0' },
-  },
+    offset: { type: 'string', default: '0' }
+  }
 }
 
 const constraints = ajv.compile(schema)
@@ -24,7 +24,7 @@ export default class AllSweepPackageService extends ServiceBase {
   async run () {
     const {
       dbModels: {
-        SweepPackage: SweepPackageModel,
+        SweepPackage: SweepPackageModel
       }
     } = this.context
 
@@ -34,7 +34,7 @@ export default class AllSweepPackageService extends ServiceBase {
     // 1️⃣ Fetch all packages
     const allPackages = await SweepPackageModel.findAndCountAll({
       limit,
-      offset,
+      offset
     })
 
     // Calculate pagination info
@@ -47,7 +47,7 @@ export default class AllSweepPackageService extends ServiceBase {
       limit,
       totalRecords,
       totalPages,
-      rows: allPackages.rows,
+      rows: allPackages.rows
     }
   }
 }

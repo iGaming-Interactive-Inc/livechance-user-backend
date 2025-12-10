@@ -1,11 +1,10 @@
-import ServiceBase from '../../libs/serviceBase'
-import ajv from '../../libs/ajv'
 import jwt from 'jsonwebtoken'
-import config from '../../configs/app.config'
 import { plus } from 'number-precision'
-import APIError from '../../errors/api.error'
-import { getMode } from '../../utils/game.utils'
+import config from '../../configs/app.config'
+import ajv from '../../libs/ajv'
+import ServiceBase from '../../libs/serviceBase'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import { getMode } from '../../utils/game.utils'
 
 const schema = {
   type: 'object',

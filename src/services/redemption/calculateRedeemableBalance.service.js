@@ -108,7 +108,7 @@ export default class CalculateRedeemableBalanceService extends ServiceBase {
       coinTypeBreakdown.bsc.redeemable = coinTypeBreakdown.bsc.redeemable * excessRatio
 
       totalRedeemable = scWallet.amount
-      adjustmentNote = ` (capped to wallet balance)`
+      adjustmentNote = ' (capped to wallet balance)'
       console.log(`⚠️ Safety Cap: Capped redeemable to wallet balance ${scWallet.amount} for user ${userId}`)
     }
 

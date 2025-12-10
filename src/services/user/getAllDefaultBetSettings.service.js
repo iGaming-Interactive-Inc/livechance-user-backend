@@ -16,7 +16,7 @@ export default class GetDefaultBetSettingsService extends ServiceBase {
     } = this.context
 
     const AtomicRouletteBetSettings = await AtomicRouletteBetSettingModel.findOne({
-      where: { userId: this.args.userId },
+      where: { userId: this.context.auth.id },
       transaction: sequelizeTransaction
     })
 

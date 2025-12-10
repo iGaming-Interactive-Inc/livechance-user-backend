@@ -9,7 +9,7 @@ const schema = {
     levelName: {
       type: 'string',
       enum: ['basic-kyc-level', 'advanced-kyc-level']
-    },
+    }
   },
   required: ['levelName']
 }

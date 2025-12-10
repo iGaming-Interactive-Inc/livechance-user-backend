@@ -120,135 +120,151 @@ const getListOfHostSchema = {
 }
 
 // get-banners route
-systemRoutes.route('/get-banners').get(
-  rateLimiterMiddleware(100, 15),
-  contextMiddleware(false),
-  SystemController.getBanners,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/get-banners')
+  .get(
+    rateLimiterMiddleware(100, 15),
+    contextMiddleware(false),
+    SystemController.getBanners,
+    responseValidationMiddleware()
+  )
 
 // get-game-settings route
-systemRoutes.route('/get-game-settings').get(
-  rateLimiterMiddleware(100, 15),
-  contextMiddleware(false),
-  SystemController.getGameSettings,
-  responseValidationMiddleware(getGetGameSettingsSchemas)
-)
+systemRoutes.route('/get-game-settings')
+  .get(
+    rateLimiterMiddleware(100, 15),
+    contextMiddleware(false),
+    SystemController.getGameSettings,
+    responseValidationMiddleware(getGetGameSettingsSchemas)
+  )
 
 // get-all-currency route
-systemRoutes.route('/get-all-currency').get(
-  rateLimiterMiddleware(100, 15),
-  contextMiddleware(false),
-  SystemController.getAllCurrency,
-  responseValidationMiddleware(getGetAllCurrencySchemas)
-)
+systemRoutes.route('/get-all-currency')
+  .get(
+    rateLimiterMiddleware(100, 15),
+    contextMiddleware(false),
+    SystemController.getAllCurrency,
+    responseValidationMiddleware(getGetAllCurrencySchemas)
+  )
 
 // get-game-details
-systemRoutes.route('/get-game-details').get(
-  rateLimiterMiddleware(100, 15),
-  contextMiddleware(false),
-  SystemController.getGameDetails,
-  responseValidationMiddleware(getGetGameDetailsSchemas)
-)
+systemRoutes.route('/get-game-details')
+  .get(
+    rateLimiterMiddleware(100, 15),
+    contextMiddleware(false),
+    SystemController.getGameDetails,
+    responseValidationMiddleware(getGetGameDetailsSchemas)
+  )
 
 // increase-affiliateCount
-systemRoutes.route('/increase-affiliateCount').put(
-  rateLimiterMiddleware(20, 15),
-  contextMiddleware(true),
-  SystemController.increaseAffiliateCount,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/increase-affiliateCount')
+  .put(
+    rateLimiterMiddleware(20, 15),
+    contextMiddleware(true),
+    SystemController.increaseAffiliateCount,
+    responseValidationMiddleware()
+  )
 
 // get-total-winning-amount route
-systemRoutes.route('/get-total-winning-amount').get(
-  contextMiddleware(false),
-  SystemController.getTotalWinningAmount,
-  responseValidationMiddleware(getTotalWinningAmountSchemas)
-)
+systemRoutes.route('/get-total-winning-amount')
+  .get(
+    contextMiddleware(false),
+    SystemController.getTotalWinningAmount,
+    responseValidationMiddleware(getTotalWinningAmountSchemas)
+  )
 
 // get-total-bets route
-systemRoutes.route('/get-total-bets').get(
-  contextMiddleware(false),
-  SystemController.getTotalBets,
-  responseValidationMiddleware(getTotalBetsSchemas)
-)
+systemRoutes.route('/get-total-bets')
+  .get(
+    contextMiddleware(false),
+    SystemController.getTotalBets,
+    responseValidationMiddleware(getTotalBetsSchemas)
+  )
 
 // get-all-cms route
-systemRoutes.route('/get-all-cms').get(
-  rateLimiterMiddleware(100, 15),
-  contextMiddleware(false),
-  SystemController.getAllCms, responseValidationMiddleware()
-)
+systemRoutes.route('/get-all-cms')
+  .get(
+    rateLimiterMiddleware(100, 15),
+    contextMiddleware(false),
+    SystemController.getAllCms, responseValidationMiddleware()
+  )
 
 // category route
-systemRoutes.route('/casino-transaction').get(
-  rateLimiterMiddleware(20, 15),
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  SystemController.getAllCasinoTransaction,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/casino-transaction')
+  .get(
+    rateLimiterMiddleware(20, 15),
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    SystemController.getAllCasinoTransaction,
+    responseValidationMiddleware()
+  )
 
 // add favourite game route
-systemRoutes.route('/add-favourite-game').post(
-  rateLimiterMiddleware(350, 15),
-  contextMiddleware(true),
-  requestValidationMiddleware(),
-  authenticationMiddleWare,
-  SystemController.addFavoriteGame,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/add-favourite-game')
+  .post(
+    rateLimiterMiddleware(350, 15),
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    SystemController.addFavoriteGame,
+    responseValidationMiddleware()
+  )
 
 // remove favourite game route
-systemRoutes.route('/remove-favourite-game').post(
-  rateLimiterMiddleware(350, 15),
-  contextMiddleware(true),
-  requestValidationMiddleware(),
-  authenticationMiddleWare,
-  SystemController.removeFavoriteGame,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/remove-favourite-game')
+  .post(
+    rateLimiterMiddleware(350, 15),
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    SystemController.removeFavoriteGame,
+    responseValidationMiddleware()
+  )
 
 // get all favourite game route
-systemRoutes.route('/get-favourite-game').get(
-  rateLimiterMiddleware(100, 10),
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  authenticationMiddleWare,
-  SystemController.getFavoriteGame,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/get-favourite-game')
+  .get(
+    rateLimiterMiddleware(100, 10),
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    SystemController.getFavoriteGame,
+    responseValidationMiddleware()
+  )
 
 // get Custom game transactions
-systemRoutes.route('/all-bets').get(
-  rateLimiterMiddleware(100, 10),
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  SystemController.getAllBets,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/all-bets')
+  .get(
+    rateLimiterMiddleware(100, 10),
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    SystemController.getAllBets,
+    responseValidationMiddleware()
+  )
 
 // get my Custom game transactions
-systemRoutes.route('/my-bets').get(
-  rateLimiterMiddleware(100, 10),
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  authenticationMiddleWare,
-  SystemController.getMyBets,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/my-bets')
+  .get(
+    rateLimiterMiddleware(100, 10),
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    SystemController.getMyBets,
+    responseValidationMiddleware()
+  )
 
 // get my Custom game transactions
-systemRoutes.route('/top-bets').get(
-  rateLimiterMiddleware(100, 10),
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  SystemController.getTopBets,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/top-bets')
+  .get(
+    rateLimiterMiddleware(100, 10),
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    SystemController.getTopBets,
+    responseValidationMiddleware()
+  )
 
 systemRoutes
   .route('/list-game-images')
+
   .get(
     contextMiddleware(),
     requestValidationMiddleware(),
@@ -258,6 +274,7 @@ systemRoutes
 
 systemRoutes
   .route('/list-wonder-girls')
+
   .get(
     rateLimiterMiddleware(20, 15),
     contextMiddleware(),
@@ -268,6 +285,7 @@ systemRoutes
 
 // get-casino-game-details
 systemRoutes.route('/list-casino-games')
+
   .get(
     contextMiddleware(false),
     SystemController.getCasinoGameDetails,
@@ -275,52 +293,58 @@ systemRoutes.route('/list-casino-games')
   )
 
 // get-casino-categories
-systemRoutes.route('/list-casino-categories').get(
-  rateLimiterMiddleware(100, 15),
-  contextMiddleware(false),
-  SystemController.getCasinocategories,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/list-casino-categories')
+  .get(
+    rateLimiterMiddleware(100, 15),
+    contextMiddleware(false),
+    SystemController.getCasinocategories,
+    responseValidationMiddleware()
+  )
 
 // add favourite game route
-systemRoutes.route('/add-custom-favourite-game').post(
-  rateLimiterMiddleware(10, 15),
-  contextMiddleware(true),
-  requestValidationMiddleware(),
-  authenticationMiddleWare,
-  SystemController.addCustomFavoriteGame,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/add-custom-favourite-game')
+  .post(
+    rateLimiterMiddleware(10, 15),
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    SystemController.addCustomFavoriteGame,
+    responseValidationMiddleware()
+  )
 
 // remove favourite game route
-systemRoutes.route('/remove-custom-favourite-game').post(
-  rateLimiterMiddleware(10, 15),
-  contextMiddleware(true),
-  requestValidationMiddleware(),
-  authenticationMiddleWare,
-  SystemController.removeCustomFavoriteGame,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/remove-custom-favourite-game')
+  .post(
+    rateLimiterMiddleware(10, 15),
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    SystemController.removeCustomFavoriteGame,
+    responseValidationMiddleware()
+  )
 
-systemRoutes.route('/get-recent-played-games').get(
-  rateLimiterMiddleware(100, 10),
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  authenticationMiddleWare,
-  SystemController.getRecentPlayedGame,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/get-recent-played-games')
+  .get(
+    rateLimiterMiddleware(100, 10),
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    SystemController.getRecentPlayedGame,
+    responseValidationMiddleware()
+  )
 
-systemRoutes.route('/get-providers').get(
-  rateLimiterMiddleware(100, 10),
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  SystemController.getProvidersList,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/get-providers')
+  .get(
+    rateLimiterMiddleware(100, 10),
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    SystemController.getProvidersList,
+    responseValidationMiddleware()
+  )
 
 systemRoutes
   .route('/host/list')
+
   .get(
     contextMiddleware(true),
     requestValidationMiddleware(getListOfHostSchema),
@@ -328,25 +352,28 @@ systemRoutes
     responseValidationMiddleware()
   )
 
-systemRoutes.route('/announcement').get(
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  SystemController.getAnnouncement,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/announcement')
+  .get(
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    SystemController.getAnnouncement,
+    responseValidationMiddleware()
+  )
 
-systemRoutes.route('/wins').get(
-  contextMiddleware(true),
-  requestValidationMiddleware(),
-  SystemController.getWinners,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/wins')
+  .get(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    SystemController.getWinners,
+    responseValidationMiddleware()
+  )
 
-systemRoutes.route('/leaderboardByGame').get(
-  contextMiddleware(),
-  requestValidationMiddleware(),
-  SystemController.getLeaderboardByGame,
-  responseValidationMiddleware()
-)
+systemRoutes.route('/leaderboardByGame')
+  .get(
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    SystemController.getLeaderboardByGame,
+    responseValidationMiddleware()
+  )
 
 export default systemRoutes

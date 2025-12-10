@@ -31,7 +31,7 @@ export default class UpdateKycMethodService extends ServiceBase {
     const {
       dbModels: {
         User: UserModel,
-        Wallet: WalletModel,
+        Wallet: WalletModel
       },
       sequelizeTransaction
     } = this.context
@@ -91,7 +91,7 @@ export default class UpdateKycMethodService extends ServiceBase {
         include: [{
           model: WalletModel,
           where: { primary: true },
-          as: 'wallets',
+          as: 'wallets'
         }],
         transaction: sequelizeTransaction
       })
@@ -103,7 +103,7 @@ export default class UpdateKycMethodService extends ServiceBase {
       const userWallet = userDetails.wallets?.length ? userDetails.wallets[0] : null
 
       // Initialize KYC status object
-      let kycStatusJson = userDetails.sumsubKycStatus || {}
+      const kycStatusJson = userDetails.sumsubKycStatus || {}
       let shouldUpdateDb = false
       let shouldEmitWallet = false
       let walletEmitData = {}

@@ -35,7 +35,7 @@ export default class CreatePayoutService extends ServiceBase {
           User: UserModel,
           PaymentTransaction: PaymentTransactionModel,
           Wallet: WalletModel,
-          Currency: CurrencyModel,
+          Currency: CurrencyModel
         },
         auth: { id: userId },
         sequelizeTransaction
@@ -63,14 +63,14 @@ export default class CreatePayoutService extends ServiceBase {
       }) || 0
 
       const remainingDailyLimit = MAX_DAILY_REDEMPTION_AMOUNT - todayRedemptionTotal
-      
+
       if (remainingDailyLimit <= 0) {
-        return this.addError('DailyRedemptionLimitExceededError', 
+        return this.addError('DailyRedemptionLimitExceededError',
           `Daily redemption limit of ${MAX_DAILY_REDEMPTION_AMOUNT} SC has been reached. Please try again tomorrow.`)
       }
 
       if (+this.args.amount > remainingDailyLimit) {
-        return this.addError('DailyRedemptionLimitExceededError', 
+        return this.addError('DailyRedemptionLimitExceededError',
           `Requested amount exceeds daily limit. You can redeem up to ${remainingDailyLimit.toFixed(2)} SC today. (Daily limit: ${MAX_DAILY_REDEMPTION_AMOUNT} SC)`)
       }
 
@@ -90,7 +90,7 @@ export default class CreatePayoutService extends ServiceBase {
         },
         clientReferenceId: `cus_${userId}_${Date.now()}`,
         releaseMethod: 'AUTOMATIC',
-        successReturnUrl: 'https://www.livechance.com',
+        successReturnUrl: 'https://www.livechance.com'
         // failureReturnUrl: 'https://www.livechance.com'
       }
 
@@ -143,7 +143,7 @@ export default class CreatePayoutService extends ServiceBase {
         paymentGatewayTxnId: pageId,
         moreDetails: {
           isRedemption: true,
-          sweepCoin: +this.args.amount,
+          sweepCoin: +this.args.amount
         },
         primaryWalletId: primaryCurrencyWallet.id,
         chargeCurrency: this.args.currencyCode,

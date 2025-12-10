@@ -11,9 +11,9 @@ const getSweepPackagesSchema = {
     type: 'object',
     properties: {
       limit: { type: 'string', default: '10' },
-      offset: { type: 'string', default: '0' },
+      offset: { type: 'string', default: '0' }
     }
-  },
+  }
 }
 
 const purchaseSweepPackageSchema = {
