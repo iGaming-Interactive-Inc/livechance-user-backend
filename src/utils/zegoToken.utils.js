@@ -47,7 +47,7 @@ function aesEncrypt (plainText, key, iv) {
 // Function to generate token using given parameters
 function generateToken04 (appId, userId, secret, effectiveTimeInSeconds, payload) {
   console.log('generateToken04', appId, userId, secret, effectiveTimeInSeconds, payload)
-  if (typeof appId !== 'string') {
+  if (!appId || typeof appId !== 'number') { // Check if appID is valid
     throw {
       errorCode: ErrorCode.appIDInvalid,
       errorMessage: 'appID invalid'
