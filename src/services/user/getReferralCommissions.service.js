@@ -1,5 +1,5 @@
 import { Op, col, fn, literal } from 'sequelize'
-import { TRANSACTION_TYPES } from '../../libs/constants'
+import { TRANSACTION_TYPES, TRANSACTION_STATUS } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 
 export default class GetReferralCommissionService extends ServiceBase {
@@ -77,8 +77,8 @@ export default class GetReferralCommissionService extends ServiceBase {
       PaymentTransactionModel.findAll({
         where: {
           actioneeId: { [Op.in]: referredUserIds },
-          transactionType: TRANSACTION_TYPES.DEPOSIT,
-          isSuccess: true
+          status: TRANSACTION_STATUS.PAID,
+          transactionType: TRANSACTION_TYPES.DEPOSIT
         },
         attributes: [
           ['actionee_id', 'actioneeId'],
