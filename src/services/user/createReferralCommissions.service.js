@@ -1,6 +1,7 @@
+import { plus } from 'number-precision'
+import { col, fn } from 'sequelize'
+import { REFERRAL_COMMISSIONS, TRANSACTION_STATUS, TRANSACTION_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
-import { REFERRAL_COMMISSIONS, TRANSACTION_TYPES } from '../../libs/constants'
-import { times, round, plus } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 
 export default class CreateReferralCommissionService extends ServiceBase {
@@ -8,7 +9,6 @@ export default class CreateReferralCommissionService extends ServiceBase {
     const {
       dbModels: {
         User: UserModel,
-        WalletSource: WalletSourceModel,
         ReferralCommission: ReferralCommissionModel,
         Wallet: WalletModel,
         PaymentTransaction: PaymentTransactionModel
@@ -29,21 +29,36 @@ export default class CreateReferralCommissionService extends ServiceBase {
       throw new Error('Missing required parameters: referredUserId or amount')
     }
 
-    // === Step 2: Check referred user's total deposits ===
-    const totalDeposits = await WalletSourceModel.sum('initialAmount', {
+    // === Step 2: Check referred user's existing total deposits ===
+    // Query actual PAID deposits from PaymentTransaction (not WalletSource)
+    const existingDepositsResult = await PaymentTransactionModel.findOne({
       where: {
-        userId: referredUserId,
-        sourceType: 'deposit'
+        actioneeId: referredUserId,
+        status: TRANSACTION_STATUS.PAID,
+        transactionType: TRANSACTION_TYPES.DEPOSIT
       },
+      attributes: [
+        [fn('SUM', col('amount')), 'totalAmount']
+      ],
+      raw: true,
       transaction: sequelizeTransaction
     })
 
-    if (!totalDeposits || totalDeposits >= 1000) {
+    const existingDeposits = existingDepositsResult?.totalAmount - amount || 0
+
+    // If existing deposits already at or exceed $1000, no commission
+    if (existingDeposits >= 1000) {
       return {
         success: false,
-        message: 'Deposit threshold exceeded — no referral commission applicable.'
+        message: 'Referral commission threshold already exceeded — no commission applicable.'
       }
     }
+
+    // Calculate commission-eligible amount (up to $1000 limit)
+    const totalDepositsAfterCurrent = existingDeposits
+    const commissionEligibleAmount = totalDepositsAfterCurrent > 1000
+      ? 1000 - existingDeposits // Only commission on amount up to $1000
+      : amount // Commission on full amount if under $1000
 
     // === Step 3: Find referred user and referrer ===
     const referredUser = await UserModel.findOne({
@@ -67,7 +82,8 @@ export default class CreateReferralCommissionService extends ServiceBase {
 
     // === Step 4: Calculate commission ===
     const commissionRate = REFERRAL_COMMISSIONS.DEPOSIT / 100
-    const commissionAmount = round(times(amount, commissionRate), 2)
+    // Use proper rounding: multiply commission eligible amount by rate, then round to 2 decimals
+    const commissionAmount = Math.round(commissionEligibleAmount * commissionRate * 100) / 100
 
     // === Step 5: Get referrer wallet ===
     const referrerWallet = referrerUser.wallets?.[0]
@@ -90,7 +106,7 @@ export default class CreateReferralCommissionService extends ServiceBase {
           targetWalletId: referrerWallet.id,
           primaryWalletId: referrerWallet.id,
           transactionType: TRANSACTION_TYPES.REFERRAL_COMMISSION,
-          status: 'SUCCESS',
+          status: TRANSACTION_STATUS.PAID,
           isSuccess: true,
           currencyId: 1, // assuming SC or main currency ID
           comments: `Referral commission from user ID ${referredUserId}`,

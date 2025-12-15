@@ -45,7 +45,8 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         Wallet: WalletModel,
         Currency: CurrencyModel,
         WalletSource: WalletSourceModel,
-        Bonus: BonusModel
+        Bonus: BonusModel,
+        SweepPackage: SweepPackageModel
       },
       sequelizeTransaction
     } = this.context
@@ -79,6 +80,17 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         console.log('====packageDetails====', packageDetails)
         let bonus = null
         // const expiryDays = 30 // Default 30 days
+
+        // Fetch SweepPackage to get amountInUsd for referral commission
+        const sweepPackage = await SweepPackageModel.findOne({
+          where: { id: packageDetails.packageId },
+          attributes: ['id', 'amountInUsd'],
+          transaction: sequelizeTransaction
+        })
+
+        if (!sweepPackage) {
+          return this.addError('SweepPackageNotFoundError', `Sweep package with ID ${packageDetails.packageId} not found`)
+        }
 
         if (!bonusId) {
           bonus = await BonusModel.findOne({
@@ -137,7 +149,7 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         const referralArgs = {
           eventType: 'deposit',
           referredUserId: userId, // The one who made the purchase
-          amount: Number(baseSweepCoin) / 1.01,
+          amount: Number(sweepPackage.amountInUsd), // Use actual USD amount from package
           transactionId: transaction.transactionId
         }
 
