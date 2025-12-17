@@ -1,6 +1,7 @@
 import { Op } from 'sequelize'
 import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
+import { ATOMIC_ROULETTE_BET_TYPES } from '../../libs/constants'
 
 const schema = {
   type: 'object',
@@ -100,7 +101,8 @@ export default class GetMyBetsService extends ServiceBase {
     const atomicRoulette = await AtomicRouletteBetModel.findAll({
       where: {
         userId,
-        result: { [Op.not]: null }
+        result: { [Op.not]: null },
+        betType: { [Op.ne]: ATOMIC_ROULETTE_BET_TYPES.HOST_BET_CREATOR_MODE }
       },
       attributes: [
         'id',

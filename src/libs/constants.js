@@ -397,7 +397,8 @@ export const REMARK = {
 export const ATOMIC_ROULETTE_BET_TYPES = {
   USER_BET: 'USER_BET', // A bet placed by a user
   HOST_BET: 'HOST_BET', // A bet placed by a host
-  USER_BET_ON_HOST_BOARD: 'USER_BET_ON_HOST_BOARD' // A bet placed by a user on a host's board
+  USER_BET_ON_HOST_BOARD: 'USER_BET_ON_HOST_BOARD', // A bet placed by a user on a host's board
+  HOST_BET_CREATOR_MODE: 'HOST_BET_CREATOR_MODE' // A bet placed by a host in creator mode
 }
 
 export const ATOMIC_ROULETTE_GAME = {

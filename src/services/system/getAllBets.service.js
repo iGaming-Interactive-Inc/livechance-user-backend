@@ -1,5 +1,6 @@
+import { Op } from 'sequelize'
 import ajv from '../../libs/ajv'
-import { BET_RESULT } from '../../libs/constants'
+import { ATOMIC_ROULETTE_BET_TYPES, BET_RESULT } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 
 const schema = {
@@ -108,7 +109,10 @@ export default class GetAllBetsService extends ServiceBase {
     // Atomic Roulette bets (slightly different attributes in original)
     // ---------------------------------------------------------------------
     const atomicDbQuery = {
-      where: { result: BET_RESULT.WON },
+      where: {
+        result: BET_RESULT.WON,
+        betType: { [Op.ne]: ATOMIC_ROULETTE_BET_TYPES.HOST_BET_CREATOR_MODE }
+      },
       attributes: ['id', 'userId', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId'],
       limit,
       offset,

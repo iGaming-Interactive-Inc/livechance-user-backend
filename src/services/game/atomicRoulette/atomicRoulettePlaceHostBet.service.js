@@ -101,7 +101,7 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
         roundId: currentRound.roundId,
         gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
         userId: hostId,
-        betType: ATOMIC_ROULETTE_BET_TYPES.HOST_BET,
+        betType: isCreatorMode ? ATOMIC_ROULETTE_BET_TYPES.HOST_BET_CREATOR_MODE : ATOMIC_ROULETTE_BET_TYPES.HOST_BET,
         betDetails,
         betAmount,
         currencyId,
