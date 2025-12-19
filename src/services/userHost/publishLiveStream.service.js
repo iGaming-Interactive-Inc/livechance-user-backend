@@ -58,7 +58,10 @@ export default class PublishUserHostLiveStreamService extends ServiceBase {
       }
       console.log('Rating found:', rating)
       await LiveStreamModel.create(
-        { ...this.args, isLiveStreamActive: true, ratingId: rating.id, startTime: new Date(), costToEnter: this.args.entryFees },
+        { ...this.args, isLiveStreamActive: true, ratingId: rating.id,
+          startTime: new Date(), costToEnter: this.args.entryFees,
+          moreDetails: { isCreatorMode: this.args?.isCreatorMode || false }
+        },
         { transaction: sequelizeTransaction }
       )
 

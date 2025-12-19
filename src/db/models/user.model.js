@@ -136,11 +136,11 @@ export default (sequelize, DataTypes) => {
       defaultValue: false
     },
     referralCode: {
-      type: DataTypes.STRING,
+      type: DataTypes.STRING, // This is the unique referral code generated for this user
       allowNull: true
     },
     referrerCode: {
-      type: DataTypes.STRING,
+      type: DataTypes.STRING, // This is the referral code of the user who referred this user
       allowNull: true
     },
     affiliatedBy: {

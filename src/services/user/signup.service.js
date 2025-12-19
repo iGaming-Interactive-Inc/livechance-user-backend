@@ -1,5 +1,6 @@
 import axios from 'axios'
 import bcrypt from 'bcrypt'
+import { Op } from 'sequelize'
 import { v4 as uuid } from 'uuid'
 import config from '../../configs/app.config'
 import ajv from '../../libs/ajv'
@@ -69,13 +70,18 @@ export default class SignupService extends ServiceBase {
     }
 
     const existingUser = await UserModel.findOne({
-      where: { email: userObj.email },
+      where: {
+        [Op.or]: [
+          { email: userObj.email },
+          { userName: userObj.userName }
+        ]
+      },
       paranoid: false,
       transaction: sequelizeTransaction
     })
 
     if (existingUser) {
-      return this.addError('UserAlreadyExistsErrorType', `Email ${userObj.email} is already registered`)
+      return this.addError('UserAlreadyExistsErrorType', `Email or UserName is already registered`)
     }
 
     // Hash password

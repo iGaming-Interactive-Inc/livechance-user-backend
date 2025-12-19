@@ -3,6 +3,7 @@ import { plus } from 'number-precision'
 import ServiceBase from '../../libs/serviceBase'
 import AtomicRouletteEmitter from '../../socket-resources/emitters/atomicRoulette.emitter'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import CreateStreamerReferralCommissionService from './createStreamerReferralCommission.service'
 import {
   DEFAULT_GAME_ID,
   STREAM_COMMISSIONS,
@@ -37,12 +38,13 @@ export default class EndLiveStreamService extends ServiceBase {
       },
       transaction: sequelizeTransaction
     })
-    console.log('✌️userDetails --->', userDetails)
+    // console.log('✌️userDetails --->', userDetails)
     if (!userDetails) return this.addError('UserNotFoundErrorType')
 
     const liveStream = userDetails?.liveStreams?.[0]
     if (!liveStream) return this.addError('ActiveLiveStreamNotFoundErrorType')
 
+    const isCreatorMode = liveStream?.moreDetails?.isCreatorMode || false
     const meetingId = liveStream.meetingId
 
     // 2️⃣ Calculate total plays (excluding host)
@@ -70,8 +72,8 @@ export default class EndLiveStreamService extends ServiceBase {
     const liveCashTotal = totals[1] || 0
     const blueChipTotal = totals[2] || 0
 
-    const liveCashComp = liveCashTotal * STREAM_COMMISSIONS.TOTAL_PLAY
-    const blueChipComp = blueChipTotal * STREAM_COMMISSIONS.TOTAL_PLAY
+    const liveCashComp = Math.round(liveCashTotal * STREAM_COMMISSIONS.TOTAL_PLAY * 100) / 100
+    const blueChipComp = Math.round(blueChipTotal * STREAM_COMMISSIONS.TOTAL_PLAY * 100) / 100
 
     // 3️⃣ Handle wallet updates + PaymentTransaction creation
     await this.handleWalletCredit({
@@ -95,6 +97,36 @@ export default class EndLiveStreamService extends ServiceBase {
       meetingId,
       description: `Total BlueChip played ${blueChipTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - BlueChips`
     })
+
+    if (!isCreatorMode) {
+      // 3.5️⃣ Distribute streaming referral commissions (3-tier system)
+      // Process LiveCash referral commissions
+      if (liveCashComp > 0) {
+        await CreateStreamerReferralCommissionService.run(
+          {
+            streamerId: userId,
+            compensationAmount: liveCashComp,
+            currencyId: 1,
+            meetingId
+          },
+          this.context
+        )
+      }
+
+      // Process BlueChip referral commissions
+      if (blueChipComp > 0) {
+        await CreateStreamerReferralCommissionService.run(
+          {
+            streamerId: userId,
+            compensationAmount: blueChipComp,
+            currencyId: 2,
+            meetingId
+          },
+          this.context
+        )
+      }
+    }
+
 
     // 4️⃣ End stream
     await this.endStream(liveStream, userDetails, sequelizeTransaction)

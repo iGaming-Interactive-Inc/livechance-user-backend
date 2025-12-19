@@ -1,6 +1,6 @@
 import { plus } from 'number-precision'
 import { col, fn } from 'sequelize'
-import { REFERRAL_COMMISSIONS, TRANSACTION_STATUS, TRANSACTION_TYPES } from '../../libs/constants'
+import { REFERRAL_COMMISSION_STATUS, REFERRAL_COMMISSION_TYPE, REFERRAL_COMMISSIONS, TRANSACTION_STATUS, TRANSACTION_TYPES } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 
@@ -125,12 +125,12 @@ export default class CreateReferralCommissionService extends ServiceBase {
         {
           referrerId: referrerUser.id,
           referredUserId,
-          commissionType: 'deposit',
+          commissionType: REFERRAL_COMMISSION_TYPE.DEPOSIT,
           commissionPercentage: commissionRate * 100,
           commissionAmount,
           transactionId,
           walletSourceId,
-          status: 'credited'
+          status: REFERRAL_COMMISSION_STATUS.CREDITED
         },
         { transaction: sequelizeTransaction }
       )

@@ -74,6 +74,11 @@ export default (sequelize, DataTypes) => {
       defaultValue: 0,
       field: 'like_count'
     },
+    moreDetails: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      field: 'more_details'
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: true

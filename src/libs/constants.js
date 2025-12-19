@@ -80,6 +80,7 @@ export const TRANSACTION_TYPES = {
   CREATOR_MODE_BET: 'creator_mode_bet',
   CREATOR_MODE_WIN: 'creator_mode_win',
   CREATOR_MODE_BET_ROLLBACK: 'creator_mode_bet_rollback',
+  STREAMER_REFERRAL_COMMISSION: 'streamer_referral_commission'
 }
 
 export const VENDORS = {
@@ -436,4 +437,21 @@ export const STREAM_CURRENCY_MAP = {
 
 export const REFERRAL_COMMISSIONS = {
   DEPOSIT: 5 // 5% commission on referred user's deposit
+}
+
+export const STREAMER_REFERRAL_COMMISSIONS = {
+  LEVEL_1: 5, // Direct referrer gets 5% of streamer's compensation
+  LEVEL_2: 3, // Referrer's referrer gets 3% of streamer's compensation
+  LEVEL_3: 1  // Referrer's referrer's referrer gets 1% of streamer's compensation
+}
+
+export const REFERRAL_COMMISSION_STATUS = {
+  PENDING: 'pending',
+  CREDITED: 'credited',
+  REVOKED: 'revoked'
+}
+
+export const REFERRAL_COMMISSION_TYPE = {
+  DEPOSIT: 'deposit',
+  STREAMER_DEPOSIT: 'streamer_deposit'
 }
