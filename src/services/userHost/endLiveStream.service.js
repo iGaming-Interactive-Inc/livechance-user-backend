@@ -40,6 +40,7 @@ export default class EndLiveStreamService extends ServiceBase {
       },
       transaction: sequelizeTransaction
     })
+    // console.log('✌️userDetails --->', userDetails)
     if (!userDetails) return this.addError('UserNotFoundErrorType')
 
     const liveStream = userDetails?.liveStreams?.[0]
