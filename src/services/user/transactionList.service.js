@@ -1,6 +1,8 @@
 import _ from 'lodash'
+import { Op } from 'sequelize'
 import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
+import { TRANSACTION_TYPES } from '../../libs/constants'
 
 const schema = {
   type: 'object',
@@ -33,14 +35,19 @@ export default class TransactionList extends ServiceBase {
       auth: { id: userId }
     } = this.context
     const { limit, offset, transactionType, paymentGateway, status, paymentGatewayTxnId } = this.args
-
-    const whereCondition = {
+    let whereCondition = {
       paymentGateway,
       actioneeId: userId,
       transactionType,
       status,
       paymentGatewayTxnId
     }
+    if (transactionType === TRANSACTION_TYPES.REFERRAL_COMMISSION) {
+      whereCondition.transactionType = {
+        [Op.or]: [TRANSACTION_TYPES.REFERRAL_COMMISSION, TRANSACTION_TYPES.STREAMER_REFERRAL_COMMISSION]
+      }
+    }
+
 
     // 🧠 Custom condition:
     // If transactionType is either 'tip_transaction' or 'host_compensation',
