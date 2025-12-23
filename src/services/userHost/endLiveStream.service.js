@@ -75,30 +75,31 @@ export default class EndLiveStreamService extends ServiceBase {
     const liveCashComp = Math.round(liveCashTotal * STREAM_COMMISSIONS.TOTAL_PLAY * 100) / 100
     const blueChipComp = Math.round(blueChipTotal * STREAM_COMMISSIONS.TOTAL_PLAY * 100) / 100
 
-    // 3️⃣ Handle wallet updates + PaymentTransaction creation
-    await this.handleWalletCredit({
-      userId,
-      amount: liveCashComp,
-      currencyId: 1,
-      WalletModel,
-      PaymentTransactionModel,
-      sequelizeTransaction,
-      meetingId,
-      description: `Total LiveCash played ${liveCashTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - LiveCash`
-    })
-
-    await this.handleWalletCredit({
-      userId,
-      amount: blueChipComp,
-      currencyId: 2,
-      WalletModel,
-      PaymentTransactionModel,
-      sequelizeTransaction,
-      meetingId,
-      description: `Total BlueChip played ${blueChipTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - BlueChips`
-    })
 
     if (!isCreatorMode) {
+      // 3️⃣ Handle wallet updates + PaymentTransaction creation
+      await this.handleWalletCredit({
+        userId,
+        amount: liveCashComp,
+        currencyId: 1,
+        WalletModel,
+        PaymentTransactionModel,
+        sequelizeTransaction,
+        meetingId,
+        description: `Total LiveCash played ${liveCashTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - LiveCash`
+      })
+
+      await this.handleWalletCredit({
+        userId,
+        amount: blueChipComp,
+        currencyId: 2,
+        WalletModel,
+        PaymentTransactionModel,
+        sequelizeTransaction,
+        meetingId,
+        description: `Total BlueChip played ${blueChipTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - BlueChips`
+      })
+
       // 3.5️⃣ Distribute streaming referral commissions (3-tier system)
       // Process LiveCash referral commissions
       if (liveCashComp > 0) {
