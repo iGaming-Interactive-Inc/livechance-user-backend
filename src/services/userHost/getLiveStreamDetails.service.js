@@ -1,14 +1,15 @@
 import ServiceBase from '../../libs/serviceBase'
+import { Op } from 'sequelize'
 
 export default class GetLiveStreamDetailsService extends ServiceBase {
   async run () {
     const {
-      dbModels: { LiveStreamMetadata, Rating, LiveStreamFeedback },
+      dbModels: { LiveStreamMetadata, Rating, LiveStreamFeedback, User },
       sequelize,
       sequelizeTransaction
     } = this.context
-    const { filterBy } = this.args
-    const order = []
+    const { filterBy, search } = this.args
+    let order = []
 
     switch (filterBy) {
       case 'atoz':
@@ -30,10 +31,45 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
         order.push(['createdAt', 'DESC'])
     }
 
+    // Build where with optional search across lobby name and host (user) names
+    const where = {
+      is_live_stream_active: true
+    }
+    if (search) {
+      const pattern = `%${search}%`
+      where[Op.or] = [
+        { name: { [Op.iLike]: pattern } },
+        // host firstName / lastName / userName
+        // Use sequelize.col to reference included user columns
+        // Note: user model is underscored in DB, so columns are first_name, last_name, user_name
+        // eslint-disable-next-line no-undef
+        { [Op.and]: [Op.ne] } // placeholder to maintain array structure if needed
+      ]
+      // Replace the placeholder with actual Sequelize.where conditions (added this way to keep lint quiet in patch context)
+      where[Op.or].pop()
+      where[Op.or].push(
+        this.context.sequelize.where(this.context.sequelize.col('user.first_name'), { [Op.iLike]: pattern }),
+        this.context.sequelize.where(this.context.sequelize.col('user.last_name'), { [Op.iLike]: pattern }),
+        this.context.sequelize.where(this.context.sequelize.col('user.user_name'), { [Op.iLike]: pattern })
+      )
+    }
+
+    // If searching, prioritize matches in this order:
+    // 1) Lobby Name, 2) Host First Name, 3) Host Last Name, 4) Host Username
+    if (search) {
+      const esc = String(search).replace(/'/g, "''")
+      const priorityOrder = [
+        this.context.sequelize.literal(`CASE WHEN "LiveStreamMetadata"."name" ILIKE '%${esc}%' THEN 0 ELSE 1 END`),
+        this.context.sequelize.literal(`CASE WHEN "user"."first_name" ILIKE '%${esc}%' THEN 0 ELSE 1 END`),
+        this.context.sequelize.literal(`CASE WHEN "user"."last_name" ILIKE '%${esc}%' THEN 0 ELSE 1 END`),
+        this.context.sequelize.literal(`CASE WHEN "user"."user_name" ILIKE '%${esc}%' THEN 0 ELSE 1 END`)
+      ]
+      // Put priority first, then existing sort as tiebreaker
+      order = [...priorityOrder.map(lit => [lit, 'ASC']), ...order]
+    }
+
     const liveStreamDetails = await LiveStreamMetadata.findAll({
-      where: {
-        is_live_stream_active: true
-      },
+      where,
       include: [
         {
           model: Rating,
@@ -46,6 +82,12 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
           attributes: ['isLike', 'report'],
           required: false,
           as: 'feedbacks'
+        },
+        {
+          model: User,
+          attributes: ['firstName', 'lastName', 'userName'],
+          required: false,
+          as: 'user'
         }
       ],
       order,
@@ -60,8 +102,16 @@ export default class GetLiveStreamDetailsService extends ServiceBase {
       const isPrivate = Boolean(raw.password && raw.password.trim() !== '')
       delete raw.password
 
+      // derive hostName from associated user when possible
+      const firstName = raw?.user?.firstName?.trim?.() || ''
+      const lastName = raw?.user?.lastName?.trim?.() || ''
+      const fullName = `${firstName} ${lastName}`.trim()
+      const userName = raw?.user?.userName || ''
+      const computedHostName = (fullName || userName || raw.hostName || '').trim()
+
       return {
         ...raw,
+        hostName: computedHostName || null,
         isPrivate
       }
     })
