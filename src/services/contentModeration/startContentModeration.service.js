@@ -1,0 +1,378 @@
+import ServiceBase from '../../libs/serviceBase'
+import axios from 'axios'
+import Logger from '../../libs/logger'
+import crypto from 'crypto'
+
+/**
+ * StartContentModerationService
+ * 
+ * This service initiates content moderation for live streams using ZegoCloud's
+ * StartCensorAudioV2 API. It:
+ * 1. Validates input parameters (meetingId required)
+ * 2. Prepares the moderation request with risk types and business types
+ * 3. Calls ZegoCloud API with cryptographic signature
+ * 4. Stores moderation task metadata in database for tracking
+ * 5. Returns taskId for later reference when stopping moderation
+ * 
+ * @class StartContentModerationService
+ * @extends {ServiceBase}
+ */
+export default class StartContentModerationService extends ServiceBase {
+  /**
+   * Main service execution method
+   * 
+   * Flow:
+   * 1. Extract meetingId and userId from request args
+   * 2. Validate meetingId is provided
+   * 3. Build request body with risk types (10 audio semantics + 4 business types)
+   * 4. Call ZegoCloud StartCensorAudioV2 API
+   * 5. Handle successful response and extract taskId
+   * 6. Store moderation task record in database
+   * 7. Return taskId for stream lifecycle tracking
+   * 
+   * @async
+   * @returns {Object} { taskId, moderationId, message } on success
+   */
+  async run() {
+    const {
+      dbModels: { ZegoContentModeration: ZegoContentModerationModel },
+      sequelizeTransaction
+    } = this.context
+
+    const { meetingId, userId } = this.args
+
+    try {
+      // Validate required input parameter
+      if (!meetingId) {
+        this.addError('RequestInputValidationErrorType', 'Meeting ID is required')
+        return
+      }
+
+      // Log service initialization
+      Logger.info('🎬 Starting ZEGO content moderation', { meetingId, userId })
+
+      /**
+       * Build moderation request body for ZegoCloud API
+       * 
+       * Configuration details:
+       * - RoomId: ZegoCloud meeting identifier
+       * - IsMixingEnabled: 0 = disabled (as per requirement)
+       * - EventId: 'live_streaming' = only monitor live streaming events
+       * - RiskTypeList: 10 audio semantic detection types
+       *   • EROTIC: Sexual/adult content
+       *   • DIRTY: Profanity and offensive language
+       *   • POLITY: Political sensitive content
+       *   • BAN: Banned/prohibited words
+       *   • VIOLENT: Violence-related content
+       *   • ADVERT: Advertisement/spam content
+       *   • MOAN: Explicit sounds
+       *   • AUDIOPOLITICAL: Audio political content
+       *   • ANTHEN: National anthem detection
+       *   • BANDAUDIO: Copyrighted audio
+       * - BusinessTypeList: 4 business-specific detection types
+       *   • MOINIR: Moaning/explicit sounds
+       *   • SING: Singing/music detection
+       *   • LANGUAGE: Language identification
+       *   • VOICE: Voice quality/anomalies
+       * - ReturnAllText: 1 = return complete text of violations
+       * - ReturnPreAudio: 1 = return audio segments with violations
+       * - ReturnFinishInfo: 1 = return final moderation summary
+       * - AudioLanguage: 'en' = English language detection
+       * - LabelLanguage: 'en' = English labels for results
+       */
+      const requestBody = {
+        RoomId: meetingId,
+        IsMixingEnabled: 0,
+        EventId: 'live_streaming',
+        RiskTypeList: [
+          'EROTIC',
+          'DIRTY',
+          'POLITY',
+          'BAN',
+          'VIOLENT',
+          'ADVERT',
+          'MOAN',
+          'AUDIOPOLITICAL',
+          'ANTHEN',
+          'BANDAUDIO'
+        ],
+        BusinessTypeList: [
+          'MOINIR',
+          'SING',
+          'LANGUAGE',
+          'VOICE'
+        ],
+        AudioLanguage: 'en',
+        LabelLanguage: 'en',
+        ReturnAllText: 1,
+        ReturnAllImg: 1,
+        ReturnPreAudio: 1,
+        ReturnFinishInfo: 1
+      }
+
+      // Call ZegoCloud API with generated signature
+      const zegoResponse = await this.callZegoModerationAPI(
+        'StartCensorAudioV2',
+        requestBody
+      )
+
+      // Validate API response
+      // Code 0 = success, any other code indicates error
+      if (!zegoResponse || zegoResponse.Code !== 0) {
+        Logger.error('❌ ZEGOCLOUD moderation start failed', {
+          meetingId,
+          response: zegoResponse
+        })
+        this.addError(
+          'ExternalServiceErrorType',
+          'Failed to start content moderation with ZEGOCLOUD'
+        )
+        return
+      }
+
+      // Extract taskId from successful response
+      // This ID is used to track, monitor, and stop moderation later
+      const taskId = zegoResponse.Data.TaskId
+
+      // Collect and log any image URLs present in the Zego response
+      try {
+        const imageUrls = this.extractImageUrls(zegoResponse)
+        if (imageUrls && imageUrls.length) {
+          console.log('===== ZEGO Image URLs found:', imageUrls)
+          imageUrls.forEach((url) => console.log('✅ ZEGO image url:', url))
+        } else {
+          console.log('===== No ZEGO image URLs found in response')
+        }
+      } catch (e) {
+        console.log('===== Error extracting image URLs from ZEGO response', e.message)
+      }
+
+      /**
+       * Store moderation task in database for tracking and audit trail
+       * 
+       * Records:
+       * - taskId: Unique identifier from ZegoCloud
+       * - meetingId: Link to the live stream
+       * - userId: Link to stream host
+       * - status: 'ACTIVE' = currently monitoring
+       * - riskTypes: Array of detection types enabled
+       * - businessTypes: Business-specific detection types
+       * - isMixingEnabled: Mirror of request configuration
+       * - startedAt: Timestamp when moderation began
+       */
+      const moderationTask = await ZegoContentModerationModel.create(
+        {
+          taskId,
+          meetingId,
+          userId,
+          status: 'ACTIVE',
+          riskTypes: requestBody.RiskTypeList,
+          businessTypes: requestBody.BusinessTypeList,
+          isMixingEnabled: requestBody.IsMixingEnabled,
+          startedAt: new Date()
+        },
+        { transaction: sequelizeTransaction }
+      )
+      console.log('=====taskId', taskId);
+      console.log('=====meetingId', meetingId);
+
+
+      // Log successful moderation startup
+      Logger.info('✅ Content moderation started', {
+        taskId,
+        meetingId,
+        moderationId: moderationTask.id
+      })
+
+      /**
+       * Return success response with taskId
+       * 
+       * taskId: Used by EndLiveStreamService to stop moderation
+       * moderationId: Database record ID for queries
+       * message: Status message for client
+       */
+      return {
+        taskId,
+        moderationId: moderationTask.id,
+        message: 'Content moderation started successfully'
+      }
+    } catch (error) {
+      // Log unexpected errors
+      Logger.error('❌ Error starting content moderation', {
+        message: error.message,
+        stack: error.stack
+      })
+      this.addError('InternalServerErrorType', 'Failed to start content moderation')
+      throw error
+    }
+  }
+
+
+  /**
+   * Generate cryptographic signature for ZegoCloud API requests
+   * 
+   * ZegoCloud uses MD5-based signature verification for API authentication.
+   * The signature ensures:
+   * 1. Request authenticity (proves knowledge of secret key)
+   * 2. Request integrity (detects tampering)
+   * 3. Timestamp validation (prevents replay attacks via nonce)
+   * 
+   * Signature Algorithm: MD5(AppId + SignatureNonce + Secret + Timestamp)
+   * 
+   * @param {Object} params - Signature parameters
+   * @param {string} params.appId - ZegoCloud application ID
+   * @param {string} params.signatureNonce - Random value for uniqueness
+   * @param {number} params.timestamp - Unix timestamp
+   * @returns {string} MD5 hash signature (hex encoded)
+   * @throws {Error} If ZEGO_SECRET_KEY environment variable not set
+   */
+  generateZegoSignature({ appId, signatureNonce, timestamp }) {
+    // Retrieve secret key from environment (stored securely)
+    const secret = process.env.ZEGO_SECRET_KEY
+    if (!secret) {
+      throw new Error('ZEGO_SECRET_KEY not configured')
+    }
+
+    // Concatenate components in order required by ZegoCloud
+    const stringToSign = `${appId}${signatureNonce}${secret}${timestamp}`
+
+    // Generate MD5 hash and return as hexadecimal string
+    return crypto
+      .createHash('md5')
+      .update(stringToSign, 'utf8')
+      .digest('hex')
+  }
+
+  /**
+   * Call ZegoCloud Moderation API with authentication
+   * 
+   * This method:
+   * 1. Generates security credentials (timestamp, nonce, signature)
+   * 2. Constructs the API endpoint URL with authentication parameters
+   * 3. Sends POST request with moderation configuration
+   * 4. Handles responses and errors
+   * 
+   * ZegoCloud API Endpoint: https://rtc-api.zego.im/
+   * Action: StartCensorAudioV2 = Start audio/video content moderation
+   * 
+   * Authentication Parameters:
+   * - AppId: Application identifier
+   * - Timestamp: Unix timestamp (prevents replay attacks)
+   * - SignatureNonce: Random 16-byte hex string (ensures uniqueness)
+   * - SignatureVersion: '2.0' (API version)
+   * - Signature: MD5 hash of (AppId + Nonce + Secret + Timestamp)
+   * 
+   * @async
+   * @param {string} action - API action (e.g., 'StartCensorAudioV2')
+   * @param {Object} requestBody - Moderation configuration (risk types, business types, etc.)
+   * @returns {Object} ZegoCloud API response with Code and Data fields
+   * @throws {Error} If API call fails or credentials missing
+   */
+  async callZegoModerationAPI(action, requestBody) {
+    // Retrieve and validate app ID
+    const appId = process.env.ZEGO_APP_ID
+    if (!appId) {
+      throw new Error('ZEGO_APP_ID not configured')
+    }
+
+    // Generate security credentials
+    const timestamp = Math.floor(Date.now() / 1000) // Current Unix timestamp
+    const signatureNonce = crypto.randomBytes(16).toString('hex') // Random 16-byte value
+    console.log('=======signatureNonce', signatureNonce);
+
+    // Generate cryptographic signature
+    const signature = this.generateZegoSignature({
+      appId,
+      signatureNonce,
+      timestamp
+    })
+
+    console.log('=======signature', signature);
+    /**
+     * Construct API URL with query parameters
+     * 
+     * Format: https://rtc-api.zego.im/?Action=...&AppId=...&Timestamp=...&SignatureNonce=...&SignatureVersion=2.0&Signature=...
+     * 
+     * All parameters are URL-encoded and appended as query string.
+     * Request body (moderation config) is sent in POST payload.
+     */
+    const url =
+      `https://rtc-api.zego.im/` +
+      `?Action=${action}` +
+      `&AppId=${appId}` +
+      `&Timestamp=${timestamp}` +
+      `&SignatureNonce=${signatureNonce}` +
+      `&SignatureVersion=2.0` +
+      `&Signature=${signature}`
+
+    // Debug: Log constructed URL (remove in production for security)
+
+    // Log API request for audit trail
+    Logger.info('📡 ZEGO request', {
+      action,
+      appId,
+      timestamp,
+      signatureNonce
+    })
+
+    try {
+      /**
+       * Execute HTTP POST request to ZegoCloud API
+       * 
+       * Headers:
+       * - Content-Type: application/json (moderation config format)
+       * 
+       * Body: requestBody (risk types, business types, detection options)
+       * 
+       * Timeout: 10 seconds (prevents hanging connections)
+       */
+      const response = await axios.post(url, requestBody, {
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        timeout: 10000
+      })
+
+      // Return API response (contains Code, Data, etc.)
+      return response.data
+    } catch (error) {
+      // Debug: Log error details (remove in production for security)
+
+      // Log detailed error information for troubleshooting
+      Logger.error('❌ ZEGOCLOUD API call failed', {
+        action,
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message
+      })
+      throw error
+    }
+  }
+
+  /**
+   * Recursively scan an object for image URLs and return a unique list.
+   * @param {any} obj
+   * @returns {string[]} array of image URLs
+   */
+  extractImageUrls(obj) {
+    const urls = []
+    const urlRegex = /(https?:\/\/[^\s'"<>]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg))/gi
+
+    const traverse = (value) => {
+      if (!value && value !== 0) return
+      if (typeof value === 'string') {
+        let match
+        while ((match = urlRegex.exec(value)) !== null) {
+          urls.push(match[0])
+        }
+      } else if (Array.isArray(value)) {
+        value.forEach(traverse)
+      } else if (typeof value === 'object') {
+        Object.values(value).forEach(traverse)
+      }
+    }
+
+    traverse(obj)
+    return Array.from(new Set(urls))
+  }
+}

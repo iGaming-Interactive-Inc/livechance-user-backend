@@ -21,6 +21,7 @@ import walletRoutes from './wallet.routes'
 import breezeCashRoutes from './brezzeCash.routes'
 import sweepPackageRoutes from './sweepPackage.routes'
 import redemptionRoutes from './redemption.routes'
+import contentModerationRoutes from '../../../routes/contentModeration.routes'
 
 const v1Router = express.Router()
 
@@ -46,5 +47,6 @@ v1Router.use('/vegas-software', vegasSoftwareRoutes)
 v1Router.use('/breeze', breezeCashRoutes)
 v1Router.use('/sweep-package', sweepPackageRoutes)
 v1Router.use('/redemption', redemptionRoutes)
+v1Router.use('/content-moderation', contentModerationRoutes)
 
 export default v1Router

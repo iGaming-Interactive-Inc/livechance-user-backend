@@ -13,7 +13,12 @@ export default (sequelize, DataTypes) => {
     },
     userId: {
       type: DataTypes.BIGINT,
-      allowNull: false
+      allowNull: false,
+      field: 'user_id'
+    },
+    name: {
+      type: DataTypes.STRING,
+      allowNull: true
     },
     defaultStreamUrl: {
       type: DataTypes.STRING,
@@ -23,10 +28,6 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: false
-    },
-    name: {
-      type: DataTypes.STRING,
-      allowNull: true
     },
     startTime: {
       type: DataTypes.DATE,
@@ -74,6 +75,11 @@ export default (sequelize, DataTypes) => {
       defaultValue: 0,
       field: 'like_count'
     },
+    zegoModerationTaskId: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      comment: 'ZEGOCLOUD moderation task ID for this stream'
+    },
     moreDetails: {
       type: DataTypes.JSONB,
       allowNull: true,
@@ -119,10 +125,6 @@ export default (sequelize, DataTypes) => {
     LiveStreamMetadata.belongsTo(models.Rating, {
       foreignKey: 'ratingId',
       as: 'rating'
-    })
-    LiveStreamMetadata.hasMany(models.LiveStreamFeedback, {
-      foreignKey: 'liveStreamId',
-      as: 'feedbacks'
     })
   }
 

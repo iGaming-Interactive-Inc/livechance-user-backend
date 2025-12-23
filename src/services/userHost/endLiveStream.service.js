@@ -1,21 +1,23 @@
-import { Op } from 'sequelize'
 import { plus } from 'number-precision'
-import ServiceBase from '../../libs/serviceBase'
-import AtomicRouletteEmitter from '../../socket-resources/emitters/atomicRoulette.emitter'
-import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import { Op } from 'sequelize'
 import CreateStreamerReferralCommissionService from './createStreamerReferralCommission.service'
 import {
   DEFAULT_GAME_ID,
+  PAYMENT_METHODS,
+  SOURCE_TYPES,
   STREAM_COMMISSIONS,
   TRANSACTION_STATUS,
   TRANSACTION_TYPES,
-  USER_TYPES,
-  PAYMENT_METHODS,
-  SOURCE_TYPES
+  USER_TYPES
 } from '../../libs/constants'
+import Logger from '../../libs/logger'
+import ServiceBase from '../../libs/serviceBase'
+import AtomicRouletteEmitter from '../../socket-resources/emitters/atomicRoulette.emitter'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import StopContentModerationService from '../contentModeration/stopContentModeration.service'
 
 export default class EndLiveStreamService extends ServiceBase {
-  async run () {
+  async run() {
     const {
       dbModels: {
         User: UserModel,
@@ -38,7 +40,6 @@ export default class EndLiveStreamService extends ServiceBase {
       },
       transaction: sequelizeTransaction
     })
-    // console.log('✌️userDetails --->', userDetails)
     if (!userDetails) return this.addError('UserNotFoundErrorType')
 
     const liveStream = userDetails?.liveStreams?.[0]
@@ -56,7 +57,7 @@ export default class EndLiveStreamService extends ServiceBase {
       attributes: ['betAmount', 'currencyId'],
       transaction: sequelizeTransaction
     })
-    console.log('✌️bets --->', bets)
+
 
     if (!bets.length) {
       await this.endStream(liveStream, userDetails, sequelizeTransaction)
@@ -67,7 +68,6 @@ export default class EndLiveStreamService extends ServiceBase {
       acc[bet.currencyId] = (acc[bet.currencyId] || 0) + Number(bet.betAmount)
       return acc
     }, {})
-    console.log('✌️totals --->', totals)
 
     const liveCashTotal = totals[1] || 0
     const blueChipTotal = totals[2] || 0
@@ -147,7 +147,7 @@ export default class EndLiveStreamService extends ServiceBase {
   }
 
   // 🔸 Helper: End stream properly
-  async endStream (liveStream, userDetails, transaction) {
+  async endStream(liveStream, userDetails, transaction) {
     userDetails.isLiveStreamingActive = false
     await userDetails.save({ transaction })
 
@@ -155,10 +155,43 @@ export default class EndLiveStreamService extends ServiceBase {
       { isLiveStreamActive: false, updatedAt: new Date(), endTime: new Date() },
       { transaction }
     )
+
+    // 🎯 Stop content moderation for stream
+    const taskId = liveStream.zegoModerationTaskId
+    if (taskId) {
+      try {
+        Logger.info('📡 Stopping content moderation for stream', { taskId, meetingId: liveStream.meetingId })
+
+        const moderationResult = await StopContentModerationService.run(
+          { taskId, meetingId: liveStream.meetingId },
+          { ...this.context, sequelizeTransaction: transaction }
+        )
+
+        if (!moderationResult.errors || moderationResult.errors.length === 0) {
+          Logger.info('✅ Content moderation stopped', {
+            taskId,
+            meetingId: liveStream.meetingId
+          })
+        } else {
+          Logger.warn('⚠️ Content moderation stop failed (stream still ended)', {
+            errors: moderationResult.errors,
+            taskId,
+            meetingId: liveStream.meetingId
+          })
+        }
+      } catch (error) {
+        Logger.error('❌ Error during moderation shutdown', {
+          error: error.message,
+          taskId,
+          meetingId: liveStream.meetingId
+        })
+        // Don't fail stream end if moderation stop fails
+      }
+    }
   }
 
   // 🔸 Helper: Wallet credit + PaymentTransaction creation
-  async handleWalletCredit ({
+  async handleWalletCredit({
     userId,
     amount,
     currencyId,

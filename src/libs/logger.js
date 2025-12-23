@@ -59,6 +59,20 @@ class Logger {
     this.#log('error', logTitle, argHash)
   }
 
+
+    /**
+   *
+   * @static
+   * @function
+   * @public
+   * @param {string} logTitle title of the Log
+   * @param {LogArgHash} [argHash={}] object with message and other properties
+   * @returns {undefined}
+   */
+  static warn (logTitle, argHash = {}) {
+    this.#log('warn', logTitle, argHash)
+  }
+
   /**
    *
    * @static

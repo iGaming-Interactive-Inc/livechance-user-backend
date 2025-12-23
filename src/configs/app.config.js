@@ -43,6 +43,11 @@ const config = convict({
     env: 'APP_USER_BACKEND_URL'
   },
 
+  admin_backend_app_url: {
+    format: String,
+    default: '',
+    env: 'ADMIN_BACKEND_URL'
+  },
   basic_auth: {
     username: {
       doc: 'Basic Auth User Name',

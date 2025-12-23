@@ -2,6 +2,9 @@ import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
 import RestartAtomicRouletteService from '../game/atomicRoulette/restartAtomicRoulette.service'
 import EndLiveStreamService from './endLiveStream.service'
+import StartContentModerationService from '../contentModeration/startContentModeration.service'
+import ModerationAPIHelper from '../../helpers/moderationAPI.helper'
+import Logger from '../../libs/logger'
 
 const schemas = {
   type: 'object',
@@ -22,11 +25,11 @@ const schemas = {
 const constraints = ajv.compile(schemas)
 
 export default class PublishUserHostLiveStreamService extends ServiceBase {
-  get constraints () {
+  get constraints() {
     return constraints
   }
 
-  async run () {
+  async run() {
     try {
       const {
         dbModels: { LiveStreamMetadata: LiveStreamModel, User: UserModel, Rating: RatingModel },
@@ -85,6 +88,53 @@ export default class PublishUserHostLiveStreamService extends ServiceBase {
       console.log('Restart round result:', restartRound)
       if (!restartRound) {
         return this.addError('SomethingWentWrongErrorType', 'Unable to start game round')
+      }
+
+      // 🎯 Start content moderation for stream
+      try {
+        Logger.info('📡 Starting content moderation for stream', {
+          meetingId: this.args.meetingId,
+          userId
+        })
+
+        const moderationResult = await StartContentModerationService.run(
+          { meetingId: this.args.meetingId, userId: userId },
+          this.context
+        )
+        console.log('======Moderation result:', moderationResult)
+
+        if (!moderationResult.errors || moderationResult.errors.length === 0) {
+          Logger.info('✅ Content moderation started', {
+            taskId: moderationResult?.taskId,
+            meetingId: this.args.meetingId
+          })
+
+          // Store taskId in LiveStreamMetadata for later reference
+
+          if (moderationResult?.taskId) {
+            const liveStream = await LiveStreamModel.findOne({
+              where: { userId, isLiveStreamActive: true },
+              transaction: sequelizeTransaction
+            })
+            if (liveStream) {
+              await liveStream.update(
+                { zegoModerationTaskId: moderationResult.taskId },
+                { transaction: sequelizeTransaction }
+              )
+            }
+          }
+        } else {
+          Logger.warn('⚠️ Content moderation start failed (stream continues)', {
+            errors: moderationResult.errors,
+            meetingId: this.args.meetingId
+          })
+        }
+      } catch (error) {
+        Logger.error('❌ Error during moderation startup', {
+          error: error.message,
+          meetingId: this.args.meetingId
+        })
+        // Don't fail stream startup if moderation fails
       }
 
       return { message: 'Live stream is created' }

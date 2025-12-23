@@ -10,8 +10,8 @@ import GenerateReferralCodeService from '../../services/user/generateReferralCod
 import GenerateSecretCodeService from '../../services/user/generateSecretCode.service'
 import GetUserDetailService from '../../services/user/getUserDetail.service'
 import LoginService from '../../services/user/login.service'
-import LoginAuthenticatedUserWithMetaMaskService from '../../services/user/loginAuthenticatedUserWithMetaMask.service'
-import LoginWithMetaMaskService from '../../services/user/loginWithMetaMask.service'
+// import LoginAuthenticatedUserWithMetaMaskService from '../../services/user/loginAuthenticatedUserWithMetaMask.service'
+// import LoginWithMetaMaskService from '../../services/user/loginWithMetaMask.service'
 import LogoutService from '../../services/user/logout.service'
 import SendVerifyEmailService from '../../services/user/sendVerifyEmail.service'
 import SetPrimaryWalletService from '../../services/user/setPrimaryWallet.service'
@@ -128,38 +128,38 @@ export default class UserController {
   }
 
   /**
- * It will allow a user to login with meta mask
-  * @static
-  * @param {object} req - object contains all the request params sent from the client
-  * @param {object} res - object contains all the response params sent to the client
-  * @param {function} next - function to execute next middleware
-  * @memberof UserController
- */
-  static async loginWithMetaMask (req, res, next) {
-    try {
-      const { result, successful, errors } = await LoginWithMetaMaskService.execute(req.body, req.context)
-      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
-    } catch (error) {
-      next(error)
-    }
-  }
+//  * It will allow a user to login with meta mask
+//   * @static
+//   * @param {object} req - object contains all the request params sent from the client
+//   * @param {object} res - object contains all the response params sent to the client
+//   * @param {function} next - function to execute next middleware
+//   * @memberof UserController
+//  */
+//   static async loginWithMetaMask (req, res, next) {
+//     try {
+//       const { result, successful, errors } = await LoginWithMetaMaskService.execute(req.body, req.context)
+//       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+//     } catch (error) {
+//       next(error)
+//     }
+//   }
 
-  /**
- * It will allow a user to login with meta mask
-  * @static
-  * @param {object} req - object contains all the request params sent from the client
-  * @param {object} res - object contains all the response params sent to the client
-  * @param {function} next - function to execute next middleware
-  * @memberof UserController
- */
-  static async loginAuthenticatedUserWithMetaMask (req, res, next) {
-    try {
-      const { result, successful, errors } = await LoginAuthenticatedUserWithMetaMaskService.execute(req.body, req.context)
-      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
-    } catch (error) {
-      next(error)
-    }
-  }
+//   /**
+//  * It will allow a user to login with meta mask
+//   * @static
+//   * @param {object} req - object contains all the request params sent from the client
+//   * @param {object} res - object contains all the response params sent to the client
+//   * @param {function} next - function to execute next middleware
+//   * @memberof UserController
+//  */
+//   static async loginAuthenticatedUserWithMetaMask (req, res, next) {
+//     try {
+//       const { result, successful, errors } = await LoginAuthenticatedUserWithMetaMaskService.execute(req.body, req.context)
+//       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+//     } catch (error) {
+//       next(error)
+//     }
+//   }
 
   /**
    * This will change password of the authenticated user.

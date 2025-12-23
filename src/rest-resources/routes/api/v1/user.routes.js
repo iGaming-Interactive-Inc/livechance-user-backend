@@ -161,28 +161,28 @@ const postCheckUserAddressSchemas = {
   }
 }
 
-const postLoginWithMetaMaskSchemas = {
-  bodySchema: {
-    type: 'object',
-    properties: {
-      ethereumAddress: { type: 'string' },
-      signedMessage: { type: 'string' }
-    },
-    required: ['ethereumAddress', 'signedMessage']
-  },
-  responseSchema: {
-    default: {
-      type: 'object',
-      properties: {
-        accessToken: { type: 'string' },
-        user: {
-          $ref: '/user.json'
-        }
-      },
-      required: ['accessToken']
-    }
-  }
-}
+// const postLoginWithMetaMaskSchemas = {
+//   bodySchema: {
+//     type: 'object',
+//     properties: {
+//       ethereumAddress: { type: 'string' },
+//       signedMessage: { type: 'string' }
+//     },
+//     required: ['ethereumAddress', 'signedMessage']
+//   },
+//   responseSchema: {
+//     default: {
+//       type: 'object',
+//       properties: {
+//         accessToken: { type: 'string' },
+//         user: {
+//           $ref: '/user.json'
+//         }
+//       },
+//       required: ['accessToken']
+//     }
+//   }
+// }
 
 const postCheckAuthenticatedUserAddressSchemas = {
   bodySchema: {
@@ -205,21 +205,21 @@ const postCheckAuthenticatedUserAddressSchemas = {
   }
 }
 
-const postLoginAuthenticatedUserWithMetaMaskSchemas = {
-  bodySchema: {
-    type: 'object',
-    properties: {
-      ethereumAddress: { type: 'string' },
-      signedMessage: { type: 'string' }
-    },
-    required: ['ethereumAddress', 'signedMessage']
-  },
-  responseSchema: {
-    default: {
-      $ref: '/user.json'
-    }
-  }
-}
+// const postLoginAuthenticatedUserWithMetaMaskSchemas = {
+//   bodySchema: {
+//     type: 'object',
+//     properties: {
+//       ethereumAddress: { type: 'string' },
+//       signedMessage: { type: 'string' }
+//     },
+//     required: ['ethereumAddress', 'signedMessage']
+//   },
+//   responseSchema: {
+//     default: {
+//       $ref: '/user.json'
+//     }
+//   }
+// }
 
 const postChangePasswordSchemas = {
   bodySchema: {
@@ -629,15 +629,15 @@ userRoutes
   )
 
 // login-with-metaMask route
-userRoutes
-  .route('/login-with-metaMask')
-  .post(
-    rateLimiterMiddleware(20, 15),
-    contextMiddleware(true),
-    requestValidationMiddleware(postLoginWithMetaMaskSchemas),
-    UserController.loginWithMetaMask,
-    responseValidationMiddleware(postLoginWithMetaMaskSchemas)
-  )
+// userRoutes
+//   .route('/login-with-metaMask')
+//   .post(
+//     rateLimiterMiddleware(20, 15),
+//     contextMiddleware(true),
+//     requestValidationMiddleware(postLoginWithMetaMaskSchemas),
+//     UserController.loginWithMetaMask,
+//     responseValidationMiddleware(postLoginWithMetaMaskSchemas)
+//   )
 
 // check-authenticated-user-address route
 userRoutes
@@ -652,16 +652,16 @@ userRoutes
   )
 
 // login-authenticated-user-with-metaMask route
-userRoutes
-  .route('/login-authenticated-user-with-metaMask')
-  .post(
-    rateLimiterMiddleware(20, 15),
-    contextMiddleware(true),
-    authenticationMiddleWare,
-    requestValidationMiddleware(postLoginAuthenticatedUserWithMetaMaskSchemas),
-    UserController.loginAuthenticatedUserWithMetaMask,
-    responseValidationMiddleware(postLoginAuthenticatedUserWithMetaMaskSchemas)
-  )
+// userRoutes
+//   .route('/login-authenticated-user-with-metaMask')
+//   .post(
+//     rateLimiterMiddleware(20, 15),
+//     contextMiddleware(true),
+//     authenticationMiddleWare,
+//     requestValidationMiddleware(postLoginAuthenticatedUserWithMetaMaskSchemas),
+//     UserController.loginAuthenticatedUserWithMetaMask,
+//     responseValidationMiddleware(postLoginAuthenticatedUserWithMetaMaskSchemas)
+//   )
 
 // change-password route
 userRoutes
