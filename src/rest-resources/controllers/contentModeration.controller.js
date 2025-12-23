@@ -6,39 +6,39 @@ import Logger from '../../libs/logger'
 
 /**
  * ContentModerationController
- * 
+ *
  * Handles HTTP requests related to ZegoCloud content moderation:
  * 1. Starting moderation when streams begin
  * 2. Stopping moderation when streams end
  * 3. Processing webhook callbacks from ZegoCloud with violation details
- * 
+ *
  * All endpoints delegate to service layer for business logic.
  * Controller only handles HTTP request/response parsing.
- * 
+ *
  * @class ContentModerationController
  */
 export default class ContentModerationController {
   /**
    * Start content moderation for a live stream
-   * 
+   *
    * Triggered when: User publishes a live stream
    * Authentication: Required (JWT token from user)
-   * 
+   *
    * Request body:
    * - meetingId (string, required): ZegoCloud meeting/room ID
-   * 
+   *
    * Process:
    * 1. Extract meetingId from request
    * 2. Call StartContentModerationService
    * 3. Service calls ZegoCloud API to start monitoring
    * 4. Service stores taskId in database
    * 5. Return taskId to caller
-   * 
+   *
    * Response:
    * - taskId: Unique identifier for this moderation session
    * - moderationId: Database record ID
    * - message: Status message
-   * 
+   *
    * @async
    * @param {Object} req - Express request
    * @param {Object} req.body - { meetingId }
@@ -69,14 +69,14 @@ export default class ContentModerationController {
 
   /**
    * Stop content moderation for a live stream
-   * 
+   *
    * Triggered when: Stream ends
    * Authentication: Required (JWT token from user)
-   * 
+   *
    * Request body:
    * - taskId (string, required): Moderation task ID from start response
    * - meetingId (string, required): ZegoCloud meeting/room ID
-   * 
+   *
    * Process:
    * 1. Extract taskId and meetingId from request
    * 2. Call StopContentModerationService
@@ -84,12 +84,12 @@ export default class ContentModerationController {
    * 4. Service updates task status to 'STOPPED'
    * 5. Service compiles final violation statistics
    * 6. Return completion status
-   * 
+   *
    * Response:
    * - message: Status message
    * - violationsCount: Total violations detected during session
    * - finalStatus: Task completion status
-   * 
+   *
    * @async
    * @param {Object} req - Express request
    * @param {Object} req.body - { taskId, meetingId }
@@ -120,15 +120,15 @@ export default class ContentModerationController {
 
   /**
    * Handle ZegoCloud moderation callback/webhook
-   * 
+   *
    * Triggered by: ZegoCloud servers when violations are detected
    * Authentication: Signature verification (NOT JWT token)
    * Public Endpoint: Can be called by external service
-   * 
+   *
    * Request:
    * - Body: ZegoCloud moderation result payload (JSON)
    * - Header: x-zego-signature = HMAC-SHA256 signature
-   * 
+   *
    * Payload contains:
    * - taskId: Moderation task identifier
    * - status: Result status (FINISH, etc.)
@@ -137,12 +137,12 @@ export default class ContentModerationController {
    *   • level: Severity (REJECT, REVIEW)
    *   • text: Violation text content
    *   • timestamp: When violation occurred
-   * 
+   *
    * Security:
    * 1. Verify signature using ZEGO_CALLBACK_SECRET
    * 2. Signature prevents tampering and replay attacks
    * 3. Invalid signatures are rejected
-   * 
+   *
    * Process:
    * 1. Extract payload and signature from request
    * 2. Log webhook receipt for audit trail
@@ -151,12 +151,12 @@ export default class ContentModerationController {
    * 5. Service stores violations in database
    * 6. Service sends Slack notification (if violations)
    * 7. Always return 200 OK to acknowledge (prevents retries)
-   * 
+   *
    * Response:
    * - Always 200 OK (even on error, to prevent webhook retries)
    * - Violations are stored regardless of response
    * - Errors logged for monitoring
-   * 
+   *
    * @async
    * @param {Object} req - Express request from ZegoCloud
    * @param {Object} req.body - Moderation result payload from ZegoCloud

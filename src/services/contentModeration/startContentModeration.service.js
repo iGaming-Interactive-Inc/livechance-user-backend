@@ -7,7 +7,7 @@ import config from '../../configs/app.config'
 
 /**
  * StartContentModerationService
- * 
+ *
  * This service initiates content moderation for live streams using ZegoCloud's
  * StartCensorVideoV2 API. It:
  * 1. Validates input parameters (meetingId required)
@@ -15,14 +15,14 @@ import config from '../../configs/app.config'
  * 3. Calls ZegoCloud API with cryptographic signature
  * 4. Stores moderation task metadata in database for tracking
  * 5. Returns taskId for later reference when stopping moderation
- * 
+ *
  * @class StartContentModerationService
  * @extends {ServiceBase}
  */
 export default class StartContentModerationService extends ServiceBase {
   /**
    * Main service execution method
-   * 
+   *
    * Flow:
    * 1. Extract meetingId and userId from request args
    * 2. Validate meetingId is provided
@@ -31,7 +31,7 @@ export default class StartContentModerationService extends ServiceBase {
    * 5. Handle successful response and extract taskId
    * 6. Store moderation task record in database
    * 7. Return taskId for stream lifecycle tracking
-   * 
+   *
    * @async
    * @returns {Object} { taskId, moderationId, message } on success
    */
@@ -177,7 +177,7 @@ export default class StartContentModerationService extends ServiceBase {
 
       /**
        * Store moderation task in database for tracking and audit trail
-       * 
+       *
        * Records:
        * - taskId: Unique identifier from ZegoCloud
        * - meetingId: Link to the live stream
@@ -215,7 +215,7 @@ export default class StartContentModerationService extends ServiceBase {
 
       /**
        * Return success response with taskId
-       * 
+       *
        * taskId: Used by EndLiveStreamService to stop moderation
        * moderationId: Database record ID for queries
        * message: Status message for client
@@ -239,15 +239,15 @@ export default class StartContentModerationService extends ServiceBase {
 
   /**
    * Generate cryptographic signature for ZegoCloud API requests
-   * 
+   *
    * ZegoCloud uses MD5-based signature verification for API authentication.
    * The signature ensures:
    * 1. Request authenticity (proves knowledge of secret key)
    * 2. Request integrity (detects tampering)
    * 3. Timestamp validation (prevents replay attacks via nonce)
-   * 
+   *
    * Signature Algorithm: MD5(AppId + SignatureNonce + Secret + Timestamp)
-   * 
+   *
    * @param {Object} params - Signature parameters
    * @param {string} params.appId - ZegoCloud application ID
    * @param {string} params.signatureNonce - Random value for uniqueness
@@ -274,23 +274,23 @@ export default class StartContentModerationService extends ServiceBase {
 
   /**
    * Call ZegoCloud Moderation API with authentication
-   * 
+   *
    * This method:
    * 1. Generates security credentials (timestamp, nonce, signature)
    * 2. Constructs the API endpoint URL with authentication parameters
    * 3. Sends POST request with moderation configuration
    * 4. Handles responses and errors
-   * 
+   *
    * ZegoCloud API Endpoint: https://rtc-api.zego.im/
    * Action: StartCensorVideoV2 = Start audio/video content moderation
-   * 
+   *
    * Authentication Parameters:
    * - AppId: Application identifier
    * - Timestamp: Unix timestamp (prevents replay attacks)
    * - SignatureNonce: Random 16-byte hex string (ensures uniqueness)
    * - SignatureVersion: '2.0' (API version)
    * - Signature: MD5 hash of (AppId + Nonce + Secret + Timestamp)
-   * 
+   *
    * @async
    * @param {string} action - API action (e.g., 'StartCensorVideoV2')
    * @param {Object} requestBody - Moderation configuration (risk types, business types, etc.)
@@ -319,9 +319,9 @@ export default class StartContentModerationService extends ServiceBase {
     console.log('=======signature', signature);
     /**
      * Construct API URL with query parameters
-     * 
+     *
      * Format: https://rtc-api.zego.im/?Action=...&AppId=...&Timestamp=...&SignatureNonce=...&SignatureVersion=2.0&Signature=...
-     * 
+     *
      * All parameters are URL-encoded and appended as query string.
      * Request body (moderation config) is sent in POST payload.
      */
@@ -347,12 +347,12 @@ export default class StartContentModerationService extends ServiceBase {
     try {
       /**
        * Execute HTTP POST request to ZegoCloud API
-       * 
+       *
        * Headers:
        * - Content-Type: application/json (moderation config format)
-       * 
+       *
        * Body: requestBody (risk types, business types, detection options)
-       * 
+       *
        * Timeout: 10 seconds (prevents hanging connections)
        */
       console.log('=======requestBody', requestBody);
