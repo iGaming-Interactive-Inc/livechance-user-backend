@@ -1,7 +1,9 @@
 import ServiceBase from '../../libs/serviceBase'
 import axios from 'axios'
 import Logger from '../../libs/logger'
+
 import crypto from 'crypto'
+import config from '../../configs/app.config'
 
 /**
  * StartContentModerationService
@@ -52,50 +54,63 @@ export default class StartContentModerationService extends ServiceBase {
       Logger.info('🎬 Starting ZEGO content moderation', { meetingId, userId })
 
       /**
-       * Build moderation request body for ZegoCloud API
-       * 
-       * Configuration details:
-       * - RoomId: ZegoCloud meeting identifier
-       * - IsMixingEnabled: 0 = disabled (as per requirement)
-       * - EventId: 'live_streaming' = only monitor live streaming events
-       * - RiskTypeList: 10 audio semantic detection types
-       *   • EROTIC: Sexual/adult content
-       *   • DIRTY: Profanity and offensive language
-       *   • POLITY: Political sensitive content
-       *   • BAN: Banned/prohibited words
-       *   • VIOLENT: Violence-related content
-       *   • ADVERT: Advertisement/spam content
-       *   • MOAN: Explicit sounds
-       *   • AUDIOPOLITICAL: Audio political content
-       *   • ANTHEN: National anthem detection
-       *   • BANDAUDIO: Copyrighted audio
-       * - BusinessTypeList: 4 business-specific detection types
-       *   • MOINIR: Moaning/explicit sounds
-       *   • SING: Singing/music detection
-       *   • LANGUAGE: Language identification
-       *   • VOICE: Voice quality/anomalies
-       * - ReturnAllText: 1 = return complete text of violations
-       * - ReturnPreAudio: 1 = return audio segments with violations
-       * - ReturnFinishInfo: 1 = return final moderation summary
-       * - AudioLanguage: 'en' = English language detection
-       * - LabelLanguage: 'en' = English labels for results
-       */
+ * Builds the request body for moderation in ZegoCloud API.
+ *
+ * The configuration details are as follows:
+ * - RoomId: The unique identifier for the ZegoCloud meeting.
+ * - IsMixingEnabled: Set to 0 to disable mixing.
+ * - EventId: 'live_streaming' to monitor live streaming events.
+ * - RiskTypeList: A list of 10 audio semantic detection types:
+ *   - EROTIC: Detects sexual or adult content.
+ *   - DIRTY: Detects profanity and offensive language.
+ *   - POLITY: Detects political sensitive content.
+ *   - BAN: Detects banned or prohibited words.
+ *   - VIOLENT: Detects violence-related content.
+ *   - ADVERT: Detects advertisement or spam content.
+ *   - MOAN: Detects explicit sounds.
+ *   - AUDIOPOLITICAL: Detects audio political content.
+ *   - ANTHEN: Detects national anthem detection.
+ *   - BANDAUDIO: Detects copyrighted audio.
+ * - BusinessTypeList: A list of 4 business-specific detection types:
+ *   - MOINIR: Detects moaning or explicit sounds.
+ *   - SING: Detects singing or music.
+ *   - LANGUAGE: Detects language.
+ *   - VOICE: Detects voice quality or anomalies.
+ * - ReturnAllText: Set to 1 to return the complete text of violations.
+ * - ReturnPreAudio: Set to 1 to return audio segments with violations.
+ * - ReturnFinishInfo: Set to 1 to return the final moderation summary.
+ * - AudioLanguage: 'en' for English language detection.
+ * - LabelLanguage: 'en' for English labels for results.
+ */
+      // Construct the base callback URL where Zego will POST moderation results
+      // Ensure we provide the full path to the specific result/status endpoints
+      const callbackBase = (config && (config.get('user_backend_app_url') || config.get('user_backend_base_url'))) || process.env.USER_BACKEND_APP_URL || process.env.PUBLIC_URL || ''
+      const baseNoSlash = callbackBase ? callbackBase.replace(/\/$/, '') : ''
+      const resultCallbackUrl = `${baseNoSlash}/api/v1/content-moderation/result-callback`
+      const statusCallbackUrl = `${baseNoSlash}/api/v1/content-moderation/status-callback`
       const requestBody = {
         RoomId: meetingId,
         IsMixingEnabled: 0,
         EventId: 'live_streaming',
-        RiskTypeList: [
-          'EROTIC',
-          'DIRTY',
-          'POLITY',
-          'BAN',
-          'VIOLENT',
-          'ADVERT',
-          'MOAN',
-          'AUDIOPOLITICAL',
-          'ANTHEN',
-          'BANDAUDIO'
-        ],
+        // Audio parameters grouped under AudioParam as per Zego example
+        AudioParam: {
+          RiskTypeList: [
+            'EROTIC',
+            'DIRTY',
+            'POLITY',
+            'BAN',
+            'VIOLENT',
+            'ADVERT',
+            'MOAN',
+            'AUDIOPOLITICAL',
+            'ANTHEN',
+            'BANDAUDIO'
+          ],
+          ReturnAllText: 1,
+          ReturnPreAudio: 1,
+          ResultCallbackUrl: resultCallbackUrl,
+          StatusCallbackUrl: statusCallbackUrl
+        },
         BusinessTypeList: [
           'MOINIR',
           'SING',
@@ -104,9 +119,21 @@ export default class StartContentModerationService extends ServiceBase {
         ],
         AudioLanguage: 'en',
         LabelLanguage: 'en',
-        ReturnAllText: 1,
-        ReturnAllImg: 1,
-        ReturnPreAudio: 1,
+        // Video parameters: request screenshots and set detection frequency
+        VideoParam: {
+          RiskTypeList: [
+            'ADVERT',
+            'EROTIC',
+            'IMGTEXTRISK',
+            'POLITY',
+            'QRCODE',
+            'VIOLENT'
+          ],
+          ReturnAllImg: 1,
+          DetectFrequency: 5,
+          ResultCallbackUrl: resultCallbackUrl,
+          StatusCallbackUrl: statusCallbackUrl
+        },
         ReturnFinishInfo: 1
       }
 
@@ -166,7 +193,7 @@ export default class StartContentModerationService extends ServiceBase {
           meetingId,
           userId,
           status: 'ACTIVE',
-          riskTypes: requestBody.RiskTypeList,
+          riskTypes: (requestBody.AudioParam && requestBody.AudioParam.RiskTypeList) || null,
           businessTypes: requestBody.BusinessTypeList,
           isMixingEnabled: requestBody.IsMixingEnabled,
           startedAt: new Date()
@@ -326,6 +353,7 @@ export default class StartContentModerationService extends ServiceBase {
        * 
        * Timeout: 10 seconds (prevents hanging connections)
        */
+      console.log('=======requestBody', requestBody);
       const response = await axios.post(url, requestBody, {
         headers: {
           'Content-Type': 'application/json'

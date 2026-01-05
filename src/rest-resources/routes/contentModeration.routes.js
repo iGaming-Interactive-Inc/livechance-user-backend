@@ -25,4 +25,20 @@ router.post('/stop', contextMiddleware(true), ContentModerationController.stopCo
  */
 router.post('/webhook', contextMiddleware(false), ContentModerationController.handleModerationCallback)
 
+/**
+ * POST /content-moderation/result-callback
+ * Dedicated callback endpoint for Zego result payloads (detections, screenshots)
+ * This endpoint is public and is intended to be set as `ResultCallbackUrl` when
+ * starting moderation so Zego will POST detection results (including image URLs).
+ */
+router.post('/result-callback', contextMiddleware(false), ContentModerationController.handleResultCallback)
+
+/**
+ * POST /content-moderation/status-callback
+ * Dedicated endpoint for status updates from Zego (task started/stopped/completed)
+ * This endpoint is public and is intended to be set as `StatusCallbackUrl` when
+ * starting moderation so Zego will notify task lifecycle events.
+ */
+router.post('/status-callback', contextMiddleware(false), ContentModerationController.handleStatusCallback)
+
 export default router

@@ -214,4 +214,66 @@ export default class ContentModerationController {
       })
     }
   }
+
+  /**
+   * Handle Zego result callback (detections / screenshots)
+   * Public endpoint intended for `ResultCallbackUrl`.
+   */
+  static async handleResultCallback (req, res, next) {
+    try {
+      const payload = req.body
+      const headerSignature = req.headers['x-zego-signature']
+      const bodySignature = payload?.signature || payload?.sig
+      const signature = headerSignature || bodySignature
+      const rawBody = req.rawBody || null
+
+      Logger.info('📥 Received moderation RESULT callback', { taskId: payload?.data?.task_id || null, hasSignature: !!signature })
+
+      const { result, successful, errors } = await ProcessModerationCallbackService.execute(
+        { payload, signature, rawBody, callbackType: 'result' },
+        req.context
+      )
+
+      if (errors && Object.keys(errors).length > 0) {
+        Logger.warn('⚠️ Result callback processed with service errors', { errors })
+        return res.status(200).json({ success: false, message: 'Callback processed with service errors' })
+      }
+
+      return res.status(200).json({ success: true, data: result || {} })
+    } catch (error) {
+      Logger.error('❌ Error in handleResultCallback controller', { error: error.message })
+      res.status(200).json({ success: false, message: 'Callback processed with errors' })
+    }
+  }
+
+  /**
+   * Handle Zego status callback (task lifecycle events)
+   * Public endpoint intended for `StatusCallbackUrl`.
+   */
+  static async handleStatusCallback (req, res, next) {
+    try {
+      const payload = req.body
+      const headerSignature = req.headers['x-zego-signature']
+      const bodySignature = payload?.signature || payload?.sig
+      const signature = headerSignature || bodySignature
+      const rawBody = req.rawBody || null
+
+      Logger.info('📥 Received moderation STATUS callback', { taskId: payload?.data?.task_id || null, hasSignature: !!signature })
+
+      const { result, successful, errors } = await ProcessModerationCallbackService.execute(
+        { payload, signature, rawBody, callbackType: 'status' },
+        req.context
+      )
+
+      if (errors && Object.keys(errors).length > 0) {
+        Logger.warn('⚠️ Status callback processed with service errors', { errors })
+        return res.status(200).json({ success: false, message: 'Callback processed with service errors' })
+      }
+
+      return res.status(200).json({ success: true, data: result || {} })
+    } catch (error) {
+      Logger.error('❌ Error in handleStatusCallback controller', { error: error.message })
+      res.status(200).json({ success: false, message: 'Callback processed with errors' })
+    }
+  }
 }

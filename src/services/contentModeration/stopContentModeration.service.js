@@ -65,12 +65,13 @@ export default class StopContentModerationService extends ServiceBase {
         taskId,
         stoppedAt: moderationTask.stoppedAt
       })
-
+      console.log('=======Moderation stopped successfully', { taskId });
       return {
         taskId,
         message: 'Content moderation stopped successfully'
       }
     } catch (error) {
+      console.error('=====Error in StopContentModerationService:', error);
       Logger.error('❌ Error stopping content moderation', {
         error: error.message,
         taskId

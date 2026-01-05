@@ -2,8 +2,49 @@ import ServiceBase from '../../libs/serviceBase'
 import Logger from '../../libs/logger'
 import axios from 'axios'
 
+/**
+ * ProcessModerationCallbackService
+ *
+ * Service responsible for processing incoming webhook callbacks from ZegoCloud
+ * moderation API. This service:
+ * - Parses and normalizes the incoming payload
+ * - Validates and maps the payload to local DB models
+ * - Persists detected violations to `ZegoModerationViolation` model
+ * - Updates the moderation task status in `ZegoContentModeration` model
+ * - Sends optional Slack notifications for violations
+ *
+ * Context expectations (available via `this.context`):
+ * - dbModels: { ZegoContentModeration, ZegoModerationViolation, LiveStreamMetadata }
+ * - sequelizeTransaction: optional transaction to use for DB writes
+ *
+ * Args expectations (available via `this.args`):
+ * - payload: incoming webhook body (object or JSON string)
+ * - signature: optional signature for validation (not validated here)
+ * - rawBody: optional raw request body (for signature checks)
+ *
+ * Return: Promise resolving to an object describing processing results
+ */
 export default class ProcessModerationCallbackService extends ServiceBase {
+  /**
+   * Run the callback processing flow
+   *
+   * @returns {Promise<{taskId: string|null, violationsDetected: number, violations: Array}>}
+   */
   async run() {
+
+    // Always log a console for any callback
+    console.log('=== [ZEGO MODERATION CALLBACK] Received callback', {
+      callbackType: this.args?.callbackType || 'default',
+      time: new Date().toISOString(),
+      payload: this.args?.payload
+    })
+
+    // If this is a 'result' callback, do not store or notify, just return
+    if (this.args?.callbackType === 'result') {
+      Logger.info('Skipping DB writes and Slack notifications for result callback')
+      return { taskId: null, violationsDetected: 0, violations: [] }
+    }
+
     const {
       dbModels: {
         ZegoContentModeration: ZegoContentModerationModel,
@@ -75,6 +116,33 @@ export default class ProcessModerationCallbackService extends ServiceBase {
     }
 
     Logger.info('Processing moderation callback', { taskId, roomId })
+
+    // Log any image URLs that may be present in the incoming data
+    try {
+      const imageUrls = []
+      const urlRegex = /(https?:\/\/[^\s'"<>]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg))/gi
+      const collect = (val) => {
+        if (!val && val !== 0) return
+        if (typeof val === 'string') {
+          let m
+          while ((m = urlRegex.exec(val)) !== null) {
+            imageUrls.push(m[0])
+          }
+        } else if (Array.isArray(val)) {
+          val.forEach(collect)
+        } else if (typeof val === 'object') {
+          Object.values(val).forEach(collect)
+        }
+      }
+      collect(data)
+      if (imageUrls.length > 0) {
+        const uniq = Array.from(new Set(imageUrls))
+        console.log('===== ZEGO callback image URLs found:', uniq)
+        uniq.forEach(u => console.log('✅ ZEGO image url:', u))
+      }
+    } catch (err) {
+      Logger.error('Failed to extract image URLs from moderation callback', { error: err?.message || err })
+    }
 
     // Build list of violation results from payload
     const labels = Array.isArray(data.labels) ? data.labels : []
@@ -160,6 +228,14 @@ export default class ProcessModerationCallbackService extends ServiceBase {
     }
   }
 
+  /**
+   * Send a Slack notification for a recorded violation
+   *
+   * @param {Object} moderationTask - Moderation task DB record (ZegoContentModeration)
+   * @param {Object} result - Violation result object (riskType, riskLevel, text, etc.)
+   * @param {string|number} violationId - ID of the created violation DB record
+   * @returns {Promise<void>}
+   */
   async sendSlackNotification(moderationTask, result, violationId) {
     try {
       const slackWebhookUrl = process.env.SLACK_WEBHOOK_URL
