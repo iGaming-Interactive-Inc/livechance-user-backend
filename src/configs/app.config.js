@@ -346,6 +346,57 @@ const config = convict({
     }
   },
 
+  tequityOriginals: {
+    baseHost: {
+      doc: 'Tequity Originals API base URL',
+      format: String,
+      default: '',
+      env: 'TEQUITY_ORIGINALS_BASE_HOST'
+    },
+    secretKey: {
+      doc: 'Tequity Originals HMAC secret key for request validation',
+      format: String,
+      default: '',
+      env: 'TEQUITY_ORIGINALS_SECRET_KEY'
+    },
+    operatorId: {
+      doc: 'Tequity Originals operator ID',
+      format: String,
+      default: '',
+      env: 'TEQUITY_ORIGINALS_OPERATOR_ID'
+    },
+    walletId: {
+      doc: 'Tequity Originals wallet ID',
+      format: String,
+      default: '',
+      env: 'TEQUITY_ORIGINALS_WALLET_ID'
+    },
+    gameLaunchBaseUrl: {
+      doc: 'Tequity Originals game launch base URL',
+      format: String,
+      default: '',
+      env: 'TEQUITY_ORIGINALS_GAME_LAUNCH_BASE_URL'
+    },
+    minBet: {
+      doc: 'Minimum bet amount in EUR',
+      format: Number,
+      default: 0.1,
+      env: 'TEQUITY_ORIGINALS_MIN_BET'
+    },
+    maxBet: {
+      doc: 'Maximum bet amount in EUR',
+      format: Number,
+      default: 100,
+      env: 'TEQUITY_ORIGINALS_MAX_BET'
+    },
+    maxExposure: {
+      doc: 'Maximum exposure amount in EUR',
+      format: Number,
+      default: 10000,
+      env: 'TEQUITY_ORIGINALS_MAX_EXPOSURE'
+    }
+  },
+
   kyc_verification: {
     base_api_url: {
       format: String,

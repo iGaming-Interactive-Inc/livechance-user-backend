@@ -1,0 +1,352 @@
+import ServiceBase from '../../libs/serviceBase'
+import ajv from '../../libs/ajv'
+import jwt from 'jsonwebtoken'
+import config from '../../configs/app.config'
+import { plus, minus } from 'number-precision'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
+import { getTequityUserNativeId } from '../../utils/tequity.utils'
+
+/**
+ * Tequity Originals Transaction Service
+ *
+ * Handles /transaction endpoint
+ * Processes withdrawals (bet) and deposits (win) to player's account
+ *
+ * Request Body:
+ * - nativeId: Wallet's player ID (string, required)
+ * - playerId: Adapter's player ID (string, optional)
+ * - transactionId: Unique transaction ID (string, required)
+ * - type: 'withdraw' or 'deposit' (string, required)
+ * - provider: Provider's name (string, optional)
+ * - amount: Amount in player's currency (number, required)
+ * - jackpotAmount: Jackpot contribution or win (number, optional)
+ * - game: Game name (string, optional)
+ * - roundId: Round ID (string, optional)
+ * - roundFinished: Whether round has finished (boolean, optional)
+ * - category: Transaction category (string, optional) - normal, side, tip, promo, jackpot
+ * - name: Transaction name (string, optional)
+ * - campaignType: Promo tool type (string, optional)
+ * - campaignId: Campaign ID (string, optional)
+ * - campaignData: Additional campaign data (object, optional)
+ * - regulatory: Regulatory information (object, optional)
+ * - ip: Player's IP address (string, optional)
+ * - currency: Player's currency lowercase (string, required)
+ *
+ * Response:
+ * - balance: Current player balance after transaction
+ *
+ * Idempotent: If transaction with given transactionId already processed,
+ * returns current balance without modifying account
+ */
+
+const schema = {
+  type: 'object',
+  properties: {
+    nativeId: { type: 'string' },
+    playerId: { type: 'string' },
+    transactionId: { type: 'string' },
+    type: { type: 'string', enum: ['withdraw', 'deposit'] },
+    provider: { type: 'string' },
+    amount: { type: 'number' },
+    jackpotAmount: { type: 'number' },
+    game: { type: 'string' },
+    roundId: { type: 'string' },
+    roundFinished: { type: 'boolean' },
+    category: { type: 'string', enum: ['normal', 'side', 'tip', 'promo', 'jackpot'] },
+    name: { type: 'string' },
+    campaignType: { type: 'string' },
+    campaignId: { type: 'string' },
+    campaignData: { type: 'object' },
+    regulatory: { type: 'object' },
+    ip: { type: 'string' },
+    currency: { type: 'string' }
+  },
+  required: ['nativeId', 'transactionId', 'type', 'amount', 'currency']
+}
+
+const constraints = ajv.compile(schema)
+
+export default class TequityTransactionService extends ServiceBase {
+  get constraints () {
+    return constraints
+  }
+
+  async run () {
+    console.log('----- TequityTransactionService START -----')
+
+    const {
+      dbModels: {
+        User: UserModel,
+        Wallet: WalletModel,
+        Currency: CurrencyModel,
+        CasinoGame: CasinoGameModel,
+        CasinoTransaction: CasinoTransactionModel
+      },
+      sequelizeTransaction,
+      authToken
+    } = this.context
+
+    const {
+      nativeId,
+      playerId,
+      transactionId,
+      type,
+      // provider,
+      amount,
+      jackpotAmount,
+      game,
+      roundId,
+      roundFinished,
+      category,
+      name,
+      campaignType,
+      campaignId,
+      campaignData,
+      regulatory,
+      ip,
+      currency: requestCurrency
+    } = this.args
+
+    try {
+      // Validate authorization token
+      if (!authToken) {
+        console.error('Missing authorization token')
+        return this.addError('TequityPlayerUnauthorized', 'Missing authorization token')
+      }
+
+      // Decode and verify JWT token
+      let decodedToken
+      try {
+        decodedToken = jwt.verify(authToken, config.get('jwt.loginTokenSecret'))
+      } catch (jwtError) {
+        console.error('JWT verification failed:', jwtError.message)
+        return this.addError('TequitySessionExpired', 'Invalid or expired session')
+      }
+
+      const { id: userId } = decodedToken
+
+      // Find user and validate
+      const user = await UserModel.findOne({
+        where: {
+          id: userId,
+          active: true
+        },
+        include: [{
+          model: WalletModel,
+          where: { primary: true },
+          as: 'wallets',
+          include: [{
+            model: CurrencyModel,
+            as: 'currency'
+          }]
+        }],
+        transaction: sequelizeTransaction
+      })
+
+      if (!user) {
+        console.error('User not found or inactive:', userId)
+        return this.addError('TequityPlayerNotFound', 'User not found or inactive')
+      }
+
+      const userWallet = user.wallets?.[0]
+
+      if (!userWallet) {
+        console.error('User wallet not found for user:', userId)
+        return this.addError('TequityPlayerNotFound', 'User wallet not found')
+      }
+
+      const currency = userWallet.currency?.code || 'SC'
+
+      if (nativeId !== getTequityUserNativeId(userId, currency)) {
+        console.error('Native ID mismatch:', nativeId, 'vs', userId)
+        return this.addError('TequityPlayerUnauthorized', 'Native ID mismatch')
+      }
+
+      // Check if transaction already exists (idempotency)
+      const existingTransaction = await CasinoTransactionModel.findOne({
+        where: { transactionId: transactionId },
+        transaction: sequelizeTransaction
+      })
+
+      if (existingTransaction) {
+        // Check if this transaction was previously cancelled
+        // According to documentation: "It MUST NOT be possible to create new transactions with transactionId which was once cancelled"
+        if (existingTransaction.refunded === true) {
+          console.error('Transaction ID was previously cancelled:', transactionId)
+          return this.addError('TequityCancelledTransactionReuse', 'Cannot create transaction with previously cancelled transaction ID')
+        }
+
+        console.log('Transaction already processed (idempotent):', transactionId)
+
+        // Return current balance without modifying account
+        return {
+          balance: parseFloat(userWallet.amount || 0)
+        }
+      }
+
+      // Validate game if provided
+      let gameRecord = null
+      if (game) {
+        gameRecord = await CasinoGameModel.findOne({
+          where: { gameCode: game },
+          transaction: sequelizeTransaction
+        })
+
+        if (!gameRecord) {
+          console.warn('Game not found:', game)
+          // Don't fail - game might not be synced yet
+        }
+      }
+
+      // Check if round is already finished
+      if (roundId && roundFinished) {
+        const roundFinishedTransaction = await CasinoTransactionModel.findOne({
+          where: {
+            roundId: roundId,
+            roundClosed: true
+          },
+          transaction: sequelizeTransaction
+        })
+
+        if (roundFinishedTransaction) {
+          console.error('Round already finished:', roundId)
+          return this.addError('TequityRoundFinished', 'Cannot accept transaction - round already finished')
+        }
+      }
+
+      let newBalance
+      const transactionAmount = parseFloat(amount)
+
+      // Process transaction based on type
+      if (type === 'withdraw') {
+        // Withdraw = Bet (deduct from balance)
+        if (userWallet.amount < transactionAmount) {
+          console.error('Insufficient balance for withdraw:', userWallet.amount, 'vs', transactionAmount)
+          return this.addError('TequityInsufficientFunds', 'Insufficient balance')
+        }
+
+        newBalance = minus(userWallet.amount, transactionAmount)
+        await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
+
+        // Create transaction record
+        const transactionData = {
+          actioneeId: user.id,
+          actioneeType: 'USER',
+          currencyId: userWallet.currency.id,
+          gameId: gameRecord?.id || null,
+          transactionId: transactionId,
+          currencyCode: currency,
+          roundId: roundId || null,
+          roundClosed: roundFinished || false,
+          bonus: category === 'promo',
+          providerExtraData: { provider: 'tequity' },
+          transactionType: 'debit',
+          extraData: {
+            category: category || 'normal',
+            name: name || null,
+            campaignType: campaignType || null,
+            campaignId: campaignId || null,
+            campaignData: campaignData || null,
+            jackpotAmount: jackpotAmount || null,
+            regulatory: regulatory || null,
+            ip: ip || null
+          },
+          amount: transactionAmount,
+          actionType: 'DEBIT'
+        }
+
+        await CasinoTransactionModel.create(transactionData, {
+          transaction: sequelizeTransaction
+        })
+
+        // Emit socket event for wallet update
+        if (WalletEmitter) {
+          WalletEmitter.emitWalletUpdate(user.id, {
+            balance: newBalance,
+            currency: currency
+          })
+        }
+
+        console.log('Withdraw processed successfully:', transactionAmount)
+      } else if (type === 'deposit') {
+        // Deposit = Win (add to balance)
+        newBalance = plus(userWallet.amount, transactionAmount)
+        await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
+
+        // Create transaction record
+        const transactionData = {
+          actioneeId: user.id,
+          actioneeType: 'USER',
+          currencyId: userWallet.currency.id,
+          gameId: gameRecord?.id || null,
+          transactionId: transactionId,
+          currencyCode: currency,
+          roundId: roundId || null,
+          roundClosed: roundFinished || false,
+          bonus: category === 'promo',
+          providerExtraData:  { provider: 'tequity' },
+          transactionType: 'credit',
+          extraData: {
+            category: category || 'normal',
+            name: name || null,
+            campaignData: campaignData || null,
+            jackpotAmount: jackpotAmount || null,
+            regulatory: regulatory || null,
+            ip: ip || null,
+            jackpotAmount: jackpotAmount || null,
+            regulatory: regulatory || null
+          },
+          amount: transactionAmount,
+          actionType: 'CREDIT'
+        }
+
+        await CasinoTransactionModel.create(transactionData, {
+          transaction: sequelizeTransaction
+        })
+
+        // Emit socket events
+        if (WalletEmitter) {
+          WalletEmitter.emitWalletUpdate(user.id, {
+            balance: newBalance,
+            currency: currency
+          })
+        }
+
+        // Emit live wins if significant amount
+        if (LiveWinsEmitter && transactionAmount >= 10) {
+          LiveWinsEmitter.emitLiveWin({
+            userId: user.id,
+            userName: user.user_name || user.email,
+            gameName: gameRecord?.gameName || game || 'Casino Game',
+            amount: transactionAmount,
+            currency: currency
+          })
+        }
+
+        console.log('Deposit processed successfully:', transactionAmount)
+      }
+
+      // Prepare response
+      const response = {
+        balance: parseFloat(newBalance || 0)
+      }
+
+      console.log('Transaction completed:', transactionId)
+      console.log('New balance:', newBalance)
+      console.log('----- TequityTransactionService END -----')
+
+      return response
+    } catch (error) {
+      console.error('Error in TequityTransactionService:', error)
+
+      if (error.name === 'JsonWebTokenError') {
+        return this.addError('TequitySessionExpired', 'Invalid session token')
+      } else if (error.name === 'TokenExpiredError') {
+        return this.addError('TequitySessionExpired', 'Session token expired')
+      } else {
+        return this.addError('TequityUnknownError', 'Internal server error occurred')
+      }
+    }
+  }
+}

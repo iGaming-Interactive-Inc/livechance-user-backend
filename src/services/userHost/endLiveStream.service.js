@@ -1,5 +1,6 @@
 import { plus } from 'number-precision'
 import { Op } from 'sequelize'
+import AtomicRouletteEmitter from '../../socket-resources/emitters/atomicRoulette.emitter'
 import CreateStreamerReferralCommissionService from './createStreamerReferralCommission.service'
 import {
   DEFAULT_GAME_ID,
@@ -12,7 +13,6 @@ import {
 } from '../../libs/constants'
 import Logger from '../../libs/logger'
 import ServiceBase from '../../libs/serviceBase'
-import AtomicRouletteEmitter from '../../socket-resources/emitters/atomicRoulette.emitter'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import StopContentModerationService from '../contentModeration/stopContentModeration.service'
 

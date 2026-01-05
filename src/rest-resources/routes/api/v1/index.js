@@ -17,6 +17,7 @@ import st8CasinoRoutes from './st8Casino.routes'
 import systemRoutes from './system.routes'
 import userRoutes from './user.routes'
 import vegasSoftwareRoutes from './vegasSoftware.routes'
+import tequityOriginalsRoutes from './tequityOriginals.routes'
 import walletRoutes from './wallet.routes'
 import breezeCashRoutes from './brezzeCash.routes'
 import sweepPackageRoutes from './sweepPackage.routes'
@@ -44,6 +45,7 @@ v1Router.use('/host', hostRoutes)
 v1Router.use('/atomic-roulette', atomicRouletteRoutes)
 v1Router.use('/user-host', userHostRoutes)
 v1Router.use('/vegas-software', vegasSoftwareRoutes)
+v1Router.use('/tequity-originals', tequityOriginalsRoutes)
 v1Router.use('/breeze', breezeCashRoutes)
 v1Router.use('/sweep-package', sweepPackageRoutes)
 v1Router.use('/redemption', redemptionRoutes)
