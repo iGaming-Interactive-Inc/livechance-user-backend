@@ -167,6 +167,14 @@ export default class ContentModerationController {
    */
   static async handleModerationCallback (req, res, next) {
     try {
+      // Log route hit and request data
+      console.log('=== [ROUTE HIT] /api/moderation/callback')
+      console.log('=== [REQUEST DATA] handleModerationCallback:', {
+        body: req.body,
+        headers: req.headers,
+        rawBody: req.rawBody || null
+      })
+
       // Extract webhook payload and signature from request
       const payload = req.body
 
@@ -221,6 +229,14 @@ export default class ContentModerationController {
    */
   static async handleResultCallback (req, res, next) {
     try {
+      // Log route hit and request data
+      console.log('=== [ROUTE HIT] /api/moderation/result-callback')
+      console.log('=== [REQUEST DATA] handleResultCallback:', {
+        body: req.body,
+        headers: req.headers,
+        rawBody: req.rawBody || null
+      })
+
       const payload = req.body
       const headerSignature = req.headers['x-zego-signature']
       const bodySignature = payload?.signature || payload?.sig
@@ -252,6 +268,14 @@ export default class ContentModerationController {
    */
   static async handleStatusCallback (req, res, next) {
     try {
+      // Log route hit and request data
+      console.log('=== [ROUTE HIT] /api/moderation/status-callback')
+      console.log('=== [REQUEST DATA] handleStatusCallback:', {
+        body: req.body,
+        headers: req.headers,
+        rawBody: req.rawBody || null
+      })
+
       const payload = req.body
       const headerSignature = req.headers['x-zego-signature']
       const bodySignature = payload?.signature || payload?.sig

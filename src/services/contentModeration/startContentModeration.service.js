@@ -9,7 +9,7 @@ import config from '../../configs/app.config'
  * StartContentModerationService
  * 
  * This service initiates content moderation for live streams using ZegoCloud's
- * StartCensorAudioV2 API. It:
+ * StartCensorVideoV2 API. It:
  * 1. Validates input parameters (meetingId required)
  * 2. Prepares the moderation request with risk types and business types
  * 3. Calls ZegoCloud API with cryptographic signature
@@ -27,7 +27,7 @@ export default class StartContentModerationService extends ServiceBase {
    * 1. Extract meetingId and userId from request args
    * 2. Validate meetingId is provided
    * 3. Build request body with risk types (10 audio semantics + 4 business types)
-   * 4. Call ZegoCloud StartCensorAudioV2 API
+   * 4. Call ZegoCloud StartCensorVideoV2 API
    * 5. Handle successful response and extract taskId
    * 6. Store moderation task record in database
    * 7. Return taskId for stream lifecycle tracking
@@ -84,7 +84,7 @@ export default class StartContentModerationService extends ServiceBase {
  */
       // Construct the base callback URL where Zego will POST moderation results
       // Ensure we provide the full path to the specific result/status endpoints
-      const callbackBase = (config && (config.get('user_backend_app_url') || config.get('user_backend_base_url'))) || process.env.USER_BACKEND_APP_URL || process.env.PUBLIC_URL || ''
+      const callbackBase = (config && (config.get('user_backend_app_url') ))
       const baseNoSlash = callbackBase ? callbackBase.replace(/\/$/, '') : ''
       const resultCallbackUrl = `${baseNoSlash}/api/v1/content-moderation/result-callback`
       const statusCallbackUrl = `${baseNoSlash}/api/v1/content-moderation/status-callback`
@@ -139,16 +139,19 @@ export default class StartContentModerationService extends ServiceBase {
 
       // Call ZegoCloud API with generated signature
       const zegoResponse = await this.callZegoModerationAPI(
-        'StartCensorAudioV2',
+        'StartCensorVideoV2',
         requestBody
       )
+      console.log('======zegoResponse', zegoResponse)
+      console.log('=======requestBody', requestBody)
 
       // Validate API response
       // Code 0 = success, any other code indicates error
       if (!zegoResponse || zegoResponse.Code !== 0) {
         Logger.error('❌ ZEGOCLOUD moderation start failed', {
           meetingId,
-          response: zegoResponse
+          response: zegoResponse,
+          request: requestBody
         })
         this.addError(
           'ExternalServiceErrorType',
@@ -208,7 +211,8 @@ export default class StartContentModerationService extends ServiceBase {
       Logger.info('✅ Content moderation started', {
         taskId,
         meetingId,
-        moderationId: moderationTask.id
+        moderationId: moderationTask.id,
+        request: requestBody
       })
 
       /**
@@ -280,7 +284,7 @@ export default class StartContentModerationService extends ServiceBase {
    * 4. Handles responses and errors
    * 
    * ZegoCloud API Endpoint: https://rtc-api.zego.im/
-   * Action: StartCensorAudioV2 = Start audio/video content moderation
+   * Action: StartCensorVideoV2 = Start audio/video content moderation
    * 
    * Authentication Parameters:
    * - AppId: Application identifier
@@ -290,7 +294,7 @@ export default class StartContentModerationService extends ServiceBase {
    * - Signature: MD5 hash of (AppId + Nonce + Secret + Timestamp)
    * 
    * @async
-   * @param {string} action - API action (e.g., 'StartCensorAudioV2')
+   * @param {string} action - API action (e.g., 'StartCensorVideoV2')
    * @param {Object} requestBody - Moderation configuration (risk types, business types, etc.)
    * @returns {Object} ZegoCloud API response with Code and Data fields
    * @throws {Error} If API call fails or credentials missing
@@ -333,7 +337,7 @@ export default class StartContentModerationService extends ServiceBase {
       `&Signature=${signature}`
 
     // Debug: Log constructed URL (remove in production for security)
-
+    console.log('=======url', url)
     // Log API request for audit trail
     Logger.info('📡 ZEGO request', {
       action,

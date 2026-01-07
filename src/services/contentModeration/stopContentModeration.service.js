@@ -40,7 +40,7 @@ export default class StopContentModerationService extends ServiceBase {
 
       // Call ZEGOCLOUD API to stop moderation
       const zegoResponse = await this.callZegoModerationAPI(
-        'StopCensorAudioV2',
+        'StartCensorVideoV2',
         requestBody
       )
 
