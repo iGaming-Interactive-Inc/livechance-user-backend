@@ -32,21 +32,6 @@ export default class ProcessModerationCallbackService extends ServiceBase {
    * @returns {Promise<{taskId: string|null, violationsDetected: number, violations: Array}>}
    */
   async run() {
-
-    // DEBUG: Log the full incoming request for inspection
-    console.log('=== [ZEGO MODERATION CALLBACK] RAW REQUEST DEBUG ===')
-    console.log('Payload:', this.args?.payload)
-    console.log('Signature:', this.args?.signature)
-    console.log('RawBody:', this.args?.rawBody)
-    console.log('Args:', this.args)
-    console.log('Context:', this.context)
-    // Always log a console for any callback
-    console.log('=== [ZEGO MODERATION CALLBACK] Received callback', {
-      callbackType: this.args?.callbackType || 'default',
-      time: new Date().toISOString(),
-      payload: this.args?.payload
-    })
-
     // Parse payload and event type
     let incoming = this.args?.payload || {}
     if (typeof incoming === 'string') {
@@ -64,9 +49,6 @@ export default class ProcessModerationCallbackService extends ServiceBase {
     const auxInfo = incoming.AuxInfo || {}
     const status = incoming.Status
 
-    // Defensive: always log event type and code
-    console.log('=== [ZEGO MODERATION CALLBACK] Event:', eventType, 'Code:', code, 'TaskId:', taskId)
-
     // Moderation Result Callback (audio/image)
     if (eventType && (eventType.endsWith('_result'))) {
       // Only process if code is 0 (success)
@@ -75,18 +57,58 @@ export default class ProcessModerationCallbackService extends ServiceBase {
         return { taskId, violationsDetected: 0, violations: [] }
       }
 
-      // Buffer latest image in Redis for periodic DB update
+      // Directly update DB with image when received in callback
       const imgUrl = detail.ImgUrl
       const meetingId = auxInfo.RoomId
       if (imgUrl && meetingId) {
         try {
-          // Use the correct redis client from redisClient.js
-         const redisClient = redisClientObj.client
-          const redisKey = `live_stream_image:${meetingId}`
-          await redisClient.set(redisKey, imgUrl)
-          Logger.info('Buffered latest stream image in Redis', { meetingId, imgUrl })
+          const {
+            dbModels: {
+              LiveStreamMetadata: LiveStreamModel
+            } = {},
+            sequelizeTransaction
+          } = this.context || {}
+          if (LiveStreamModel) {
+            // Check if record exists first
+            const found = await LiveStreamModel.findOne({ where: { meetingId }, transaction: sequelizeTransaction })
+            if (!found) {
+              Logger.warn('No LiveStreamMetadata found for meetingId, cannot update streamImageUrl', { meetingId })
+            } else {
+              // Only update if streamImageUrl is not set, or 1 min has passed since last update
+              const now = Date.now()
+              const lastDbUpdate = found.lastDbUpdate || 0
+              const shouldUpdate = !found.streamImageUrl || !lastDbUpdate || (now - lastDbUpdate > 60000)
+              Logger.info('[ZEGO MODERATION CALLBACK] streamImageUrl update check', {
+                meetingId,
+                current: found.streamImageUrl,
+                imgUrl,
+                lastDbUpdate,
+                now,
+                shouldUpdate
+              })
+              if (shouldUpdate) {
+                // Save lastDbUpdate in a non-persistent way (not in DB, just for this process)
+                // If you want to persist, you need a column or use Redis
+                found.lastDbUpdate = now
+                const [affectedRows] = await LiveStreamModel.update(
+                  { streamImageUrl: imgUrl },
+                  { where: { meetingId }, transaction: sequelizeTransaction }
+                )
+                if (affectedRows === 0) {
+                  Logger.warn('LiveStreamMetadata update did not affect any rows', { meetingId, imgUrl })
+                } else {
+                  Logger.info('Updated streamImageUrl in LiveStreamMetadata (rate-limited update)', { meetingId, imgUrl })
+                }
+              } else {
+                Logger.info('Skipped streamImageUrl update (rate limit)', { meetingId, imgUrl, lastDbUpdate, now })
+              }
+            }
+          } else {
+            Logger.error('LiveStreamMetadata model missing from context; cannot update streamImageUrl', { meetingId })
+          }
         } catch (err) {
-          Logger.error('Error buffering image in Redis', { error: err?.message || err, meetingId, imgUrl })
+          console.log('======err', err)
+          Logger.error('Error updating streamImageUrl in DB', { error: err?.message || err, meetingId, imgUrl })
         }
       }
 

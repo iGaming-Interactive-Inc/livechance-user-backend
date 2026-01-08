@@ -126,6 +126,11 @@ export default (sequelize, DataTypes) => {
       foreignKey: 'ratingId',
       as: 'rating'
     })
+    // Add association for feedbacks (keep in sync with admin/backend)
+    LiveStreamMetadata.hasMany(models.LiveStreamFeedback, {
+      foreignKey: 'liveStreamId',
+      as: 'feedbacks'
+    })
   }
 
   return LiveStreamMetadata

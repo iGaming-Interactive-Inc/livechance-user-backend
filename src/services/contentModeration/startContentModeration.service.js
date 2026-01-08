@@ -142,8 +142,6 @@ export default class StartContentModerationService extends ServiceBase {
         'StartCensorVideoV2',
         requestBody
       )
-      console.log('======zegoResponse', zegoResponse)
-      console.log('=======requestBody', requestBody)
 
       // Validate API response
       // Code 0 = success, any other code indicates error

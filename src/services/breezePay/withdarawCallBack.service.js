@@ -105,8 +105,6 @@ export default class WithdrawalCallbackService extends ServiceBase {
       const parsedBody = JSON.parse(rawBody.toString('utf8'))
       const dataFromRawBody = parsedBody.data
 
-      console.log('============ Data from raw body: =============', dataFromRawBody)
-
       // Verify webhook signature for security
       // According to Breeze docs: signature is generated from the 'data' field only
       const isValidSignature = verifyBreezeWebhookSignature(dataFromRawBody, signature)
@@ -242,10 +240,7 @@ export default class WithdrawalCallbackService extends ServiceBase {
 
             // Reload wallet to get updated scCoin values
             await walletInfo.reload({ transaction: sequelizeTransaction })
-
-            console.log(`🔍 WITHDRAWAL DEBUG: Wallet after - amount: ${walletInfo.amount}, scCoin:`, JSON.stringify(walletInfo.scCoin, null, 2))
           } else {
-            console.log('⚠️ WITHDRAWAL WARNING: No eligible wallet sources found')
             walletInfo.amount = Math.max(0, walletInfo.amount - withdrawAmount)
             await walletInfo.save({ transaction: sequelizeTransaction })
           }
