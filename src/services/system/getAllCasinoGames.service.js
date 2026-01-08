@@ -6,6 +6,7 @@ import _ from 'lodash'
 const schema = {
   type: 'object',
   properties: {
+    gameId: { type: 'string' },
     gameCategory: { type: 'string' },
     limit: { type: 'string' },
     offset: { type: 'string' },
@@ -28,12 +29,13 @@ export default class GetCasinoGamesService extends ServiceBase {
       dbModels: { CasinoGame: CasinoGameModel, GameProvider: GameProviderModel, GameCategory: GameCategoryModel, GameAggregator: GameAggregatorModel }
     } = this.context
 
-    const { limit, offset, gameCode, name, providerId, sortBy } = this.args
+    const { limit, offset, gameCode, name, providerId, sortBy, gameId } = this.args
 
     const whereCondition1 = {
       gameCategory: this.args.gameCategory
     }
     const whereCondition2 = {
+      id: +gameId,
       status: true,
       gameCode: gameCode ? { [Op.iLike]: `%${gameCode}%` } : null,
       gameName: name ? { [Op.iLike]: `%${name}%` } : null,
