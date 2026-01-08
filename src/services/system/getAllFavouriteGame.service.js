@@ -42,7 +42,7 @@ export default class GetFavoriteGameService extends ServiceBase {
     const providerQuery = { status: true }
 
     if (name) {
-      gameQuery = { gameName: { [Op.iLike]: `%${name}%` } }
+      gameQuery = { gameName: { [Op.iLike]: `%${name}%` }, status: true }
     }
 
     const casinoFavouriteGames = await FavouriteGameModel.findAndCountAll({
@@ -50,7 +50,7 @@ export default class GetFavoriteGameService extends ServiceBase {
       include: [{
         model: CasinoGameModel,
         where: gameQuery,
-        required: true,
+        required: false,
         attributes: {
           exclude: ['createdAt', 'updatedAt']
         },
@@ -60,10 +60,10 @@ export default class GetFavoriteGameService extends ServiceBase {
             where: providerQuery,
             attributes: ['name', 'gameAggregatorId', 'logo', 'status', 'id'],
             as: 'provider',
-            required: true
+            required: false
           },
-          { model: GameAggregatorModel, attributes: ['name', 'id', 'status'], as: 'aggregator', required: true },
-          { model: GameCategoryModel, attributes: ['gameCategory', 'image', 'status', 'id'], as: 'gameCategory', required: true }
+          { model: GameAggregatorModel, attributes: ['name', 'id', 'status'], as: 'aggregator', required: false },
+          { model: GameCategoryModel, attributes: ['gameCategory', 'image', 'status', 'id'], as: 'gameCategory', required: false }
         ]
       }],
       attributes: {
@@ -81,7 +81,7 @@ export default class GetFavoriteGameService extends ServiceBase {
       include: [{
         model: GameModel,
         where: customGameQuery,
-        required: true,
+        required: false,
         attributes: ['name', 'id', 'status']
       }],
       attributes: {
