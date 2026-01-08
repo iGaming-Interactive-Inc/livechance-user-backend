@@ -26,38 +26,83 @@ export default class GetCasinoGamesService extends ServiceBase {
 
   async run () {
     const {
-      dbModels: { CasinoGame: CasinoGameModel, GameProvider: GameProviderModel, GameCategory: GameCategoryModel, GameAggregator: GameAggregatorModel }
+      dbModels: {
+        CasinoGame: CasinoGameModel,
+        GameProvider: GameProviderModel,
+        GameCategory: GameCategoryModel,
+        GameAggregator: GameAggregatorModel
+      }
     } = this.context
 
-    const { limit, offset, gameCode, name, providerId, sortBy, gameId } = this.args
+    const {
+      limit,
+      offset,
+      gameCode,
+      name,
+      providerId,
+      sortBy,
+      gameId,
+      gameCategory
+    } = this.args
 
-    const whereCondition1 = {
-      gameCategory: this.args.gameCategory
-    }
-    const whereCondition2 = {
-      id: +gameId,
+    /**
+     * Game-level filters
+     */
+    const gameWhere = {
       status: true,
       gameCode: gameCode ? { [Op.iLike]: `%${gameCode}%` } : null,
       gameName: name ? { [Op.iLike]: `%${name}%` } : null,
       providerId: providerId || null
     }
-    const whereCondition3 = { status: true }
-    const filterCategory1 = _.omitBy(whereCondition1, _.isNil)
-    const filterCategory2 = _.omitBy(whereCondition2, _.isNil)
-    const filterCategory3 = _.omitBy(whereCondition3, _.isNil)
+
+    // add gameId only when provided
+    if (gameId) {
+      gameWhere.id = Number(gameId)
+    }
+
+    /**
+     * Category-level filters
+     */
+    const categoryWhere = _.omitBy(
+      { gameCategory },
+      _.isNil
+    )
+
+    /**
+     * Provider-level filters
+     */
+    const providerWhere = {
+      status: true
+    }
 
     try {
       const casinoGameDetails = await CasinoGameModel.findAndCountAll({
-        where: filterCategory2,
+        where: _.omitBy(gameWhere, _.isNil),
         include: [
-          { model: GameAggregatorModel, attributes: ['name', 'id', 'status'], as: 'aggregator' },
-          { model: GameProviderModel, where: filterCategory3, attributes: ['name', 'gameAggregatorId', 'logo', 'status', 'id'], as: 'provider' },
-          { model: GameCategoryModel, where: filterCategory1, attributes: ['gameCategory', 'image', 'status', 'id'], as: 'gameCategory' }
+          {
+            model: GameAggregatorModel,
+            as: 'aggregator',
+            attributes: ['id', 'name', 'status']
+          },
+          {
+            model: GameProviderModel,
+            as: 'provider',
+            where: providerWhere,
+            attributes: ['id', 'name', 'logo', 'status', 'gameAggregatorId']
+          },
+          {
+            model: GameCategoryModel,
+            as: 'gameCategory',
+            where: categoryWhere,
+            attributes: ['id', 'gameCategory', 'image', 'status']
+          }
         ],
-        offset,
-        limit,
+        limit: limit ? Number(limit) : undefined,
+        offset: offset ? Number(offset) : undefined,
         order: [
-          sortBy ? ['gameName', sortBy] : ['sortOrder', 'ASC']
+          sortBy
+            ? ['gameName', sortBy]
+            : ['sortOrder', 'ASC']
         ]
       })
 
@@ -67,11 +112,14 @@ export default class GetCasinoGamesService extends ServiceBase {
 
       return {
         count: casinoGameDetails.count,
-        rows: casinoGameDetails.rows.map(casinoGameDetail => casinoGameDetail?.toJSON()) || []
+        rows: casinoGameDetails.rows.map(game => game.toJSON())
       }
     } catch (error) {
-      console.log(error)
-      return this.addError('SomethingWentWrongErrorType', 'Something Went Wrong')
+      console.error(error)
+      return this.addError(
+        'SomethingWentWrongErrorType',
+        'Something Went Wrong'
+      )
     }
   }
 }
