@@ -31,6 +31,7 @@ export default class GetFavoriteGameService extends ServiceBase {
         GameCategory: GameCategoryModel,
         GameAggregator: GameAggregatorModel,
         CasinoGame: CasinoGameModel,
+        GameImage: GameImageModel,
         GameProvider: GameProviderModel,
         Game: GameModel
       },
@@ -94,10 +95,25 @@ export default class GetFavoriteGameService extends ServiceBase {
       ]
     })
 
+    const gameImages = await GameImageModel.findAll({
+      attributes: {
+        exclude: ['gameId', 'enabled', 'createAt', 'updatedAt']
+      }
+    })
+
     return {
       customGames: {
         count: customFavouriteGames.count,
-        rows: customFavouriteGames.rows.map(customFavouriteGame => customFavouriteGame?.toJSON()) || []
+        rows: customFavouriteGames.rows.map(customFavouriteGame => {
+          if (customFavouriteGame.provider.name === 'tequity') {
+            return {
+              ...customFavouriteGame?.toJSON(),
+              image: gameImages?.find(image => image.name === customFavouriteGame.gameCode)?.imageUrl
+            }
+          } else {
+            return customFavouriteGame?.toJSON()
+          }
+        }) || []
       },
       casinoGames: {
         count: casinoFavouriteGames.count,
