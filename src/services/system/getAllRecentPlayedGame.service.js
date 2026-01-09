@@ -28,7 +28,9 @@ export default class GetRecentPlayedGameService extends ServiceBase {
         CasinoTransaction: CasinoTransactionModel,
         CasinoGame: CasinoGameModel,
         Transaction: TransactionModel,
-        Game: GameModel
+        Game: GameModel,
+        GameImage: GameImageModel,
+        GameProvider: GameProviderModel
       },
       auth: { id: userId }
     } = this.context
@@ -43,9 +45,14 @@ export default class GetRecentPlayedGameService extends ServiceBase {
         include: [
           {
             model: CasinoGameModel,
-            as: 'game'
-            // attributes: ['type'],
-
+            as: 'game',
+            include: [
+              {
+                model: GameProviderModel,
+                as: 'provider',
+                attributes: ['name']
+              }
+            ]
           }
         ],
         limit
@@ -66,17 +73,32 @@ export default class GetRecentPlayedGameService extends ServiceBase {
         limit
       })
 
+      let gameImages = []
+      if (recentPlayedCasinoGames.rows.length) {
+        gameImages = await GameImageModel.findAll({
+          attributes: {
+            exclude: ['gameId', 'enabled', 'createAt', 'updatedAt']
+          }
+        })
+      }
+
       const combinedResults = [
-        ...recentPlayedCasinoGames.rows.map(record => ({
-          gameId: record.gameId,
-          gameName: record.game.gameName,
-          gameCode: record.game.gameCode,
-          image: record.game.image,
-          title: record.game.title,
-          status: record.game.status,
-          date: record.createdAt,
-          type: 'casino'
-        })),
+        ...recentPlayedCasinoGames.rows.map(record => {
+          let image = record.game.image
+          if (record.game && record.game.provider && record.game.provider.name === 'tequity') {
+            image = gameImages.find(img => img.name === record.game.gameCode)?.imageUrl || image
+          }
+          return {
+            gameId: record.gameId,
+            gameName: record.game.gameName,
+            gameCode: record.game.gameCode,
+            image,
+            title: record.game.title,
+            status: record.game.status,
+            date: record.createdAt,
+            type: 'casino'
+          }
+        }),
         ...recentPlayedCustomGames.rows.map(record => ({
           gameId: record.gameId,
           gameName: record.game.name,
