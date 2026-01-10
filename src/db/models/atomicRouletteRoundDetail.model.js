@@ -38,6 +38,28 @@ export default (sequelize, DataTypes) => {
     meetingId: {
       type: DataTypes.STRING,
       allowNull: true
+    },
+    serverSeed: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      unique: true
+    },
+    serverSeedHash: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      unique: true
+    },
+    nextServerSeed: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      unique: true,
+      comment: 'Pre-generated seed for next round - stored securely in database'
+    },
+    nextServerSeedHash: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      unique: true,
+      comment: 'Hash of next server seed - shown to players for pre-commitment'
     }
   }, {
     sequelize,

@@ -18,6 +18,10 @@ const atomicRouletteBet = {
     betType: { type: 'string' },
     extraData: { type: ['object', 'null'] },
     meetingId: { type: ['string', 'null'] },
+    clientSeed: { type: ['string', 'null'] },
+    serverSeed: { type: ['string', 'null'] },
+    nonce: { type: ['number', 'null'] },
+    nextServerSeedHash: { type: ['string', 'null'] },
     createdAt: { type: 'string', format: 'date-time' },
     updatedAt: { type: 'string', format: 'date-time' },
     user: { $ref: '/user.json' }

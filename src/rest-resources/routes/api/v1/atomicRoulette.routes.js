@@ -27,9 +27,10 @@ const postPlaceAtomicRouletteBetSchemas = {
       },
       currencyId: { type: 'string' },
       hostId: { type: 'string' },
-      meetingId: { type: 'string' }
+      meetingId: { type: 'string' },
+      clientSeed: { type: 'string' }
     },
-    required: ['betDetails', 'currencyId', 'hostId']
+    required: ['betDetails', 'currencyId', 'hostId', 'clientSeed']
   }
 }
 
@@ -325,15 +326,30 @@ const postCheckFairnessSchemas = {
   bodySchema: {
     type: 'object',
     properties: {
-      roundHash: { type: 'string' }
-    }
+      serverSeedHash: { type: 'string' }
+    },
+    required: ['serverSeedHash']
   },
   responseSchema: {
     default: {
       type: 'object',
       properties: {
-        winningNumber: { type: 'number' },
-        signature: { type: 'string' }
+        verified: { type: 'boolean' },
+        roundId: { type: 'string' },
+        serverSeed: { type: 'string' },
+        serverSeedHash: { type: 'string' },
+        clientSeeds: {
+          type: 'array',
+          items: { type: 'string' }
+        },
+        nonce: { type: 'number' },
+        expectedResult: { type: 'number' },
+        actualResult: { type: 'number' },
+        message: { type: 'string' },
+        betsCount: { type: 'number' },
+        playersContributed: { type: 'number' },
+        legacy: { type: 'boolean' },
+        winningNumber: { type: 'number' }
       }
     }
   }

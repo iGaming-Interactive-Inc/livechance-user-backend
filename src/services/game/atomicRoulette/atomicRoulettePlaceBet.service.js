@@ -30,9 +30,10 @@ const constraints = ajv.compile({
     },
     currencyId: { type: 'string' },
     hostId: { type: 'string' },
-    meetingId: { type: 'string' }
+    meetingId: { type: 'string' },
+    clientSeed: { type: 'string' }
   },
-  required: ['betDetails', 'currencyId', 'hostId', 'meetingId']
+  required: ['betDetails', 'currencyId', 'hostId', 'meetingId', 'clientSeed']
 })
 
 /**
@@ -48,12 +49,17 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
   }
 
   async run () {
-    const { betDetails, currencyId, hostId, meetingId } = this.args
+    const { betDetails, currencyId, hostId, meetingId, clientSeed } = this.args
     const {
       dbModels: { User: UserModel, Wallet: WalletModel, Currency: CurrencyModel, AtomicRouletteBet: AtomicRouletteBetModel, AtomicRouletteRoundDetail: AtomicRouletteRoundDetailModel },
       sequelizeTransaction,
       auth: { id: userId }
     } = this.context
+
+    // Validate client seed
+    if (!clientSeed || clientSeed.length < 1) {
+      return this.addError('InvalidClientSeedErrorType', 'Client seed is required for provable fairness')
+    }
 
     const user = await UserModel.findOne({
       attributes: ['userName'],
@@ -79,14 +85,14 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
 
     const betAmount = betDetails.reduce((totalBetAmount, betDetail) => totalBetAmount + betDetail.amount, 0)
 
-    if (userWallet.amount < +betAmount) return this.addError('NotEnoughBalanceErrorType')
+    if (userWallet.amount < +betAmount) return this.addError('NotEnoughBalanceErrorType', 'User does not have enough balance to place this bet')
 
     const gameSettings = (await GameSettingsService.execute({ gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE.toString() }, this.context)).result
     const minBetAmount = gameSettings.minBet.filter(gameSetting => gameSetting.coinName === userWallet.currency.code)[0]
     const maxBetAmount = gameSettings.maxBet.filter(gameSetting => gameSetting.coinName === userWallet.currency.code)[0]
     const maxProfitAmount = gameSettings.maxProfit.filter(gameSetting => gameSetting.coinName === userWallet.currency.code)[0]
-    if (+betAmount < +minBetAmount.amount) return this.addError('BetAmountBelowMinimumRangeErrorType')
-    if (+betAmount > +maxBetAmount.amount) return this.addError('BetAmountExceedsMaximumRangeErrorType')
+    if (+betAmount < +minBetAmount.amount) return this.addError('BetAmountBelowMinimumRangeErrorType', 'Bet Amount is below minimum range')
+    if (+betAmount > +maxBetAmount.amount) return this.addError('BetAmountExceedsMaximumRangeErrorType', 'Bet Amount exceeds maximum range')
 
     const currentRound = await AtomicRouletteRoundDetailModel.findOne({
       where: { roundState: ROULETTE_GAME_STATE.STARTED, userId: hostId },
@@ -103,7 +109,7 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
       order: [['id', 'DESC']],
       transaction: sequelizeTransaction
     })
-    if (!currentRound) return this.addError('NoRoundRunningErrorType')
+    if (!currentRound) return this.addError('NoRoundRunningErrorType', 'No active round is running to place bet')
 
     const alreadyPlacedBets = currentRound.bets
     if (alreadyPlacedBets && alreadyPlacedBets.length) return alreadyPlacedBets[0]
@@ -118,6 +124,9 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
         betAmount,
         currencyId,
         meetingId,
+        clientSeed, // Store client seed for provable fairness
+        serverSeed: currentRound.serverSeed, // Store server seed from round
+        nonce: 0, // First bet in sequence
         currentGameSettings: {
           gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
           minBet: minBetAmount.amount,

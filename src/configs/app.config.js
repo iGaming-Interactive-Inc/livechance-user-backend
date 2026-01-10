@@ -516,8 +516,16 @@ const config = convict({
     format: String,
     default: '',
     env: 'APP_HOST_FRONTEND_URL'
-  }
+  },
 
+  atomic_roulette_game: {
+    default_client_seed: {
+      doc: 'Default client seed for atomic roulette game',
+      format: String,
+      default: 'default_client_seed',
+      env: 'ATOMIC_ROULETTE_DEFAULT_CLIENT_SEED'
+    }
+  }
 })
 config.validate({ allowed: 'strict' })
 
