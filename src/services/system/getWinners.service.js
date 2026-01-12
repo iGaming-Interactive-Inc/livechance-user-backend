@@ -31,7 +31,8 @@ export default class GetWinnersService extends ServiceBase {
         CasinoTransaction: CasinoTransactionModel,
         Transaction: TransactionModel,
         User: UserModel,
-        CasinoGame: CasinoGameModel
+        CasinoGame: CasinoGameModel,
+        GameImage: GameImageModel
       }
     } = this.context
 
@@ -76,7 +77,14 @@ export default class GetWinnersService extends ServiceBase {
 
       // STEP 3 — Fetch all game details in ONE query
       let gamesMap = {}
+      let gameImages = []
       if (gameIds.length) {
+        gameImages = await GameImageModel.findAll({
+          attributes: {
+            exclude: ['gameId', 'enabled', 'createAt', 'updatedAt']
+          }
+        })
+
         const games = await CasinoGameModel.findAll({
           where: { id: { [Op.in]: gameIds } },
           attributes: [
@@ -98,10 +106,18 @@ export default class GetWinnersService extends ServiceBase {
       }
 
       // STEP 4 — Attach the game info inside casino winners
-      casinoWinners.rows = casinoWinners.rows.map(winner => ({
-        ...winner.toJSON(),
-        game: gamesMap[winner.gameId] || null
-      }))
+      casinoWinners.rows = casinoWinners.rows.map(winner => {
+        const game = gamesMap[winner.gameId] ? gamesMap[winner.gameId].toJSON() : null
+
+        if (game && game.provider && game.provider.name === 'tequity') {
+          game.image = gameImages.find(image => image.name === game.gameCode)?.imageUrl || game.image
+        }
+
+        return {
+          ...winner.toJSON(),
+          game
+        }
+      })
 
       // Regular transactions (unchanged)
       const transactions = await TransactionModel.findAndCountAll({
