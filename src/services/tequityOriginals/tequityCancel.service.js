@@ -198,10 +198,7 @@ export default class TequityCancelService extends ServiceBase {
 
       // Emit socket event for wallet update
       if (WalletEmitter) {
-        WalletEmitter.emitWalletUpdate(user.id, {
-          balance: newBalance,
-          currency: currency
-        })
+        WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
       }
 
       console.log('Cancel processed successfully:', transactionId)

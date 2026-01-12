@@ -262,10 +262,10 @@ export default class TequityTransactionService extends ServiceBase {
 
         // Emit socket event for wallet update
         if (WalletEmitter) {
-          WalletEmitter.emitWalletUpdate(user.id, {
+          WalletEmitter.emitUserWalletBalance({
             balance: newBalance,
             currency: currency
-          })
+          }, user.id)
         }
 
         console.log('Withdraw processed successfully:', transactionAmount)
@@ -307,10 +307,7 @@ export default class TequityTransactionService extends ServiceBase {
 
         // Emit socket events
         if (WalletEmitter) {
-          WalletEmitter.emitWalletUpdate(user.id, {
-            balance: newBalance,
-            currency: currency
-          })
+          WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
         }
 
         // Emit live wins if significant amount
