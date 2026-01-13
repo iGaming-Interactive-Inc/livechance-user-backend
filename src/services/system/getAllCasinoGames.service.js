@@ -20,11 +20,11 @@ const schema = {
 const constraints = ajv.compile(schema)
 
 export default class GetCasinoGamesService extends ServiceBase {
-  get constraints () {
+  get constraints() {
     return constraints
   }
 
-  async run () {
+  async run() {
     const {
       dbModels: {
         CasinoGame: CasinoGameModel,
@@ -60,13 +60,16 @@ export default class GetCasinoGamesService extends ServiceBase {
       gameWhere.id = Number(gameId)
     }
 
-    /**
-     * Category-level filters
-     */
-    const categoryWhere = _.omitBy(
-      { gameCategory },
-      _.isNil
-    )
+    let categoryWhere = null
+    if (gameCategory) {
+      /**
+       * Category-level filters
+       */
+      categoryWhere = _.omitBy(
+        { gameCategory },
+        _.isNil
+      )
+    }
 
     /**
      * Provider-level filters
@@ -93,7 +96,7 @@ export default class GetCasinoGamesService extends ServiceBase {
           {
             model: GameCategoryModel,
             as: 'gameCategory',
-            where: categoryWhere,
+            ...(categoryWhere ? { where: categoryWhere } : {}),
             attributes: ['id', 'gameCategory', 'image', 'status']
           }
         ],
