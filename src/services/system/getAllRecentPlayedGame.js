@@ -1,6 +1,18 @@
+/**
+ * This service provides a way to get all the recently played games for a user.
+ * It fetches the games from both the casino and custom game sources.
+ * The service first fetches the recent played casino games by querying the `CasinoTransaction` model.
+ * It then fetches the recent played custom games by querying the `Transaction` model.
+ * The results from both sources are combined and sorted by date in descending order.
+ * The final result is an array of objects containing the game ID, game name, game code, image, title, status, date, and type.
+ * The type indicates whether the game is from the casino or custom source.
+ * If an error occurs during the fetch, an error is logged and an 'Internal Server Error' is thrown.
+ */
+
 import ajv from '../../libs/ajv'
 // import { Op } from 'sequelize'
 import ServiceBase from '../../libs/serviceBase'
+
 
 const schema = {
   type: 'object',
@@ -19,11 +31,11 @@ const constraints = ajv.compile(schema)
  * @extends {ServiceBase}
  */
 export default class GetRecentPlayedGameService extends ServiceBase {
-  get constraints () {
+  get constraints() {
     return constraints
   }
 
-  async run () {
+  async run() {
     const {
       dbModels: {
         CasinoTransaction: CasinoTransactionModel,
