@@ -4,6 +4,8 @@ import TequityTransactionService from '../../services/tequityOriginals/tequityTr
 import TequityCancelService from '../../services/tequityOriginals/tequityCancel.service'
 import TequityGameLaunchService from '../../services/tequityOriginals/tequityGameLaunch.service'
 import { formatTequityError, getTequityErrorTypeByCode } from '../../libs/tequityOriginalsErrorTypes'
+import TequityAllGamesService from '../../services/tequityOriginals/tequityAllGames.service'
+import { sendResponse } from '../../helpers/response.helpers'
 
 /**
  * Tequity Originals Controller for handling all wallet callback requests
@@ -319,4 +321,13 @@ export default class TequityOriginalsController {
       })
     }
   }
+
+  static async listGames (req, res, next) {
+      try {
+        const { result, successful, errors } = await TequityAllGamesService.execute(req.query, req.context)
+        sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+      } catch (error) {
+        next(error)
+      }
+    }
 }

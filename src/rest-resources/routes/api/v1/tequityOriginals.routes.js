@@ -292,4 +292,13 @@ tequityOriginalsRoutes.post(
   responseValidationMiddleware()
 )
 
+tequityOriginalsRoutes.get(
+  '/list-games',
+  contextMiddleware(true),
+  authenticationMiddleWare,
+  requestValidationMiddleware(),
+  TequityOriginalsController.listGames,
+  responseValidationMiddleware()
+)
+
 export default tequityOriginalsRoutes
