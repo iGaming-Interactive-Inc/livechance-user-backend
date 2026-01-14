@@ -34,11 +34,11 @@ const constraints = ajv.compile(schema)
  * @extends {ServiceBase}
  */
 export default class HandleSweepPackagePurchaseCallbackService extends ServiceBase {
-  get constraints () {
+  get constraints() {
     return constraints
   }
 
-  async run () {
+  async run() {
     const {
       dbModels: {
         PaymentTransaction: PaymentTransactionModel,
@@ -46,7 +46,8 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         Currency: CurrencyModel,
         WalletSource: WalletSourceModel,
         Bonus: BonusModel,
-        SweepPackage: SweepPackageModel
+        SweepPackage: SweepPackageModel,
+        User: UserModel
       },
       sequelizeTransaction
     } = this.context
@@ -129,6 +130,15 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         if (!scWallet || !gcWallet) {
           return this.addError('WalletsNotFoundErrorType', 'SC or GC wallet not found')
         }
+
+        // get user Details
+        const user = await UserModel.findOne({
+          where: { id: userId },
+          transaction: sequelizeTransaction
+        })
+
+        // get the environment from when slack notification is sent
+        const env = process.env.NODE_ENV || 'development'
 
         // Calculate amounts
         const baseSweepCoin = parseFloat(packageDetails.sweepCoin) || 0
@@ -222,7 +232,7 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
 
         if (+amount) {
           await sendSlackNotification(
-            `User: ${userId} have successfully made purchase of the amount $${+amount / 100}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`,
+            `User: ${user?.userName} with UserId: ${userId} have successfully made purchase of the amount $${+amount / 100} at ${env}. You have received ${totalSweepCoin} LiveCash and ${goldCoin} BlueChips in your wallet.`,
             'purchase'
           )
         }
