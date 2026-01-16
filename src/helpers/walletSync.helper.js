@@ -125,13 +125,15 @@ export async function syncWalletSourceToScCoin ({ wallet, WalletSourceModel, tra
   } else if (balanceDiscrepancy < 0) {
     // Untracked losses - proportionally reduce redeemable amounts
     const lossAmount = Math.abs(balanceDiscrepancy)
-    const totalRedeemableBeforeLoss = totals.psc + totals.wsc + totals.bsc
+    // FIX: Don't include PSC in total redeemable - PSC is just for record-keeping
+    // WSC already includes redeemable portion from deposits
+    const totalRedeemableBeforeLoss = totals.wsc + totals.bsc
 
     if (totalRedeemableBeforeLoss > 0) {
-      // Proportionally reduce each coin type
+      // Proportionally reduce only WSC and BSC (not PSC - it's just for tracking)
       const reductionRatio = Math.min(1, lossAmount / totalRedeemableBeforeLoss)
 
-      totals.psc = Math.max(0, totals.psc * (1 - reductionRatio))
+      // PSC stays the same - it's just a record of total purchases
       totals.wsc = Math.max(0, totals.wsc * (1 - reductionRatio))
       totals.bsc = Math.max(0, totals.bsc * (1 - reductionRatio))
 
