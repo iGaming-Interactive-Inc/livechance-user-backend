@@ -421,7 +421,7 @@ atomicRouletteRoutes
   .route('/round-details')
   .get(
     contextMiddleware(),
-    // authenticationMiddleWare,
+    authenticationMiddleWare,
     requestValidationMiddleware(getRouletteRoundDetailsSchema),
     AtomicRouletteController.getRouletteRoundDetails,
     responseValidationMiddleware()
