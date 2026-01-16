@@ -6,6 +6,7 @@ import ServiceBase from '../../libs/serviceBase'
 import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getMode } from '../../utils/game.utils'
+import axios from 'axios'
 
 const schema = {
   type: 'object',
@@ -34,6 +35,40 @@ const constraints = ajv.compile(schema)
 export default class VegasCreditCallbackService extends ServiceBase {
   get constraints () {
     return constraints
+  }
+
+  /**
+   * Publish Vegas transaction to iBankroll (non-blocking)
+   * @param {string} transactionId - Transaction UUID
+   * @param {object} metadata - Additional metadata
+   */
+  async publishToIBankroll (transactionId, metadata = {}) {
+    try {
+      const adminBackendUrl = config.get('microServices.ADMIN_URL') || 'http://admin-backend:8080'
+      const basicAuthUsername = config.get('basic_auth.username')
+      const basicAuthPassword = config.get('basic_auth.password')
+      const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+
+      const url = `${adminBackendUrl}/api/v1/ibankroll/casino-bet/transaction/${transactionId}`
+      
+      console.log('Publishing Vegas transaction to iBankroll:', transactionId)
+
+      await axios.post(url, { metadata }, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Basic ${basicAuthToken}`
+        },
+        timeout: 5000
+      })
+
+      console.log('Successfully published Vegas transaction to iBankroll:', transactionId)
+    } catch (error) {
+      // Don't throw - just log the error so transaction flow continues
+      console.error('Failed to publish to iBankroll (non-critical):', {
+        transactionId,
+        error: error.message
+      })
+    }
   }
 
   async run () {
@@ -190,6 +225,23 @@ export default class VegasCreditCallbackService extends ServiceBase {
       const transaction = await CasinoTransactionModel.create(transactionData, {
         transaction: sequelizeTransaction
       })
+
+      // Publish to iBankroll if round is closed (non-blocking)
+      if (round_end && game_round_id) {
+        // Don't await - let it run in background
+        this.publishToIBankroll(game_transaction_id, {
+          provider_response: {
+            game_id: game_id,
+            game_type: game_type,
+            game_provider: game_provider,
+            note: note,
+            amount_type: amount_type,
+            context: context
+          },
+          round_closed: true,
+          game_type: 'vegas_software'
+        }).catch(err => console.error('iBankroll publish error:', err.message))
+      }
 
       // Prepare response according to Vegas Software documentation
       const response = {
