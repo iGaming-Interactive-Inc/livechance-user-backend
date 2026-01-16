@@ -6,6 +6,7 @@ import { plus, minus } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
 import { getTequityUserNativeId } from '../../utils/tequity.utils'
+import axios from 'axios'
 
 /**
  * Tequity Originals Transaction Service
@@ -70,6 +71,40 @@ const constraints = ajv.compile(schema)
 export default class TequityTransactionService extends ServiceBase {
   get constraints () {
     return constraints
+  }
+
+  /**
+   * Publish Tequity transaction to iBankroll (non-blocking)
+   * @param {string} transactionId - Transaction UUID
+   * @param {object} metadata - Additional metadata
+   */
+  async publishToIBankroll (transactionId, metadata = {}) {
+    try {
+      const adminBackendUrl = config.get('microServices.ADMIN_URL') || 'http://admin-backend:8080'
+      const basicAuthUsername = config.get('basic_auth.username')
+      const basicAuthPassword = config.get('basic_auth.password')
+      const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+
+      const url = `${adminBackendUrl}/api/v1/ibankroll/casino-bet/transaction/${transactionId}`
+      
+      console.log('Publishing Tequity transaction to iBankroll:', transactionId)
+
+      await axios.post(url, { metadata }, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Basic ${basicAuthToken}`
+        },
+        timeout: 5000
+      })
+
+      console.log('Successfully published Tequity transaction to iBankroll:', transactionId)
+    } catch (error) {
+      // Don't throw - just log the error so transaction flow continues
+      console.error('Failed to publish to iBankroll (non-critical):', {
+        transactionId,
+        error: error.message
+      })
+    }
   }
 
   async run () {
@@ -304,6 +339,22 @@ export default class TequityTransactionService extends ServiceBase {
         await CasinoTransactionModel.create(transactionData, {
           transaction: sequelizeTransaction
         })
+
+        // Publish to iBankroll if round is finished (non-blocking)
+        if (roundFinished && roundId) {
+          // Don't await - let it run in background
+          this.publishToIBankroll(transactionId, {
+            provider_response: {
+              game: game || name,
+              round_id: roundId,
+              category: category,
+              jackpot_amount: jackpotAmount,
+              campaign_data: campaignData
+            },
+            round_closed: true,
+            game_type: 'tequity_originals'
+          }).catch(err => console.error('iBankroll publish error:', err.message))
+        }
 
         // Emit socket events
         if (WalletEmitter) {
