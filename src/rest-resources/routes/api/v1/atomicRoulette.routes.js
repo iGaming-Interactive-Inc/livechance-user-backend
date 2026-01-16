@@ -355,6 +355,18 @@ const postCheckFairnessSchemas = {
   }
 }
 
+const getRouletteRoundDetailsSchema = {
+  querySchema: {
+    type: 'object',
+    properties: {
+      limit: { type: 'string' },
+      offset: { type: 'string' },
+      liveStreamId: { type: 'string' }
+    },
+    required: ['liveStreamId']
+  },
+}
+
 // place-bet
 atomicRouletteRoutes
   .route('/place-bet').post(
@@ -403,6 +415,16 @@ atomicRouletteRoutes
     authenticationMiddleWare,
     AtomicRouletteController.createUserChat,
     responseValidationMiddleware(postCreateChatSchema)
+  )
+
+atomicRouletteRoutes
+  .route('/round-details')
+  .get(
+    contextMiddleware(),
+    // authenticationMiddleWare,
+    requestValidationMiddleware(getRouletteRoundDetailsSchema),
+    AtomicRouletteController.getRouletteRoundDetails,
+    responseValidationMiddleware()
   )
 
 atomicRouletteRoutes

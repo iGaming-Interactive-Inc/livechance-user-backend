@@ -13,6 +13,7 @@ import AtomicRoulettePlaceHostBetService from '../../services/game/atomicRoulett
 import GetServerTimeService from '../../services/game/atomicRoulette/atomicRouletteServerTime.service'
 import AtomicRouletteTopWinsService from '../../services/game/atomicRoulette/atomicRouletteTopWins.service'
 import AtomicRouletteUserBetOnHostBoardService from '../../services/game/atomicRoulette/atomicRouletteUserBetOnHostBoard.service'
+import GetAtomicRouletteRoundsDetailsByMeetingIdService from '../../services/game/atomicRoulette/getAtomicRouletteRoundsDetailsByMeetingId.service'
 import GetNTPTimeService from '../../services/game/atomicRoulette/getNTPTime.service'
 import GetTipsTransactionsService from '../../services/game/atomicRoulette/getTipsTransactions.service'
 import GetUserChatService from '../../services/game/atomicRoulette/getUserChat.service'
@@ -166,6 +167,24 @@ export default class AtomicRouletteController {
   static async getUserChat (req, res, next) {
     try {
       const { result, successful, errors } = await GetUserChatService.execute(req.query, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+    /**
+   * Controller method to get all chats of streaming.
+   *
+   * @static
+   * @param {object} req - object contains all the request params sent from the client
+   * @param {object} res - object contains all the response params sent to the client
+   * @param {function} next - function to execute next middleware
+   * @memberof AtomicRouletteController
+  */
+  static async getRouletteRoundDetails (req, res, next) {
+    try {
+      const { result, successful, errors } = await GetAtomicRouletteRoundsDetailsByMeetingIdService.execute(req.query, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)
