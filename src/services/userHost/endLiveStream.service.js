@@ -132,12 +132,6 @@ export default class EndLiveStreamService extends ServiceBase {
     // 4️⃣ End stream
     await this.endStream(liveStream, userDetails, sequelizeTransaction)
 
-    // 5️⃣ Emit socket event
-    AtomicRouletteEmitter.emitAtomicRouletteStreamEnded({
-      meetingId,
-      message: 'Stream ended - host compensated successfully'
-    })
-
     return {
       message: 'Meeting ended and host compensated successfully',
       data: {
@@ -149,45 +143,53 @@ export default class EndLiveStreamService extends ServiceBase {
 
   // 🔸 Helper: End stream properly
   async endStream(liveStream, userDetails, transaction) {
-    userDetails.isLiveStreamingActive = false
-    await userDetails.save({ transaction })
+    try {
+      userDetails.isLiveStreamingActive = false
+      await userDetails.save({ transaction })
+      await liveStream.update(
+        { isLiveStreamActive: false, updatedAt: new Date(), endTime: new Date() },
+        { transaction }
+      )
+      // 🎯 Stop content moderation for stream
+      const taskId = liveStream.zegoModerationTaskId
+      if (taskId) {
+        try {
+          Logger.info('📡 Stopping content moderation for stream', { taskId, meetingId: liveStream.meetingId })
 
-    await liveStream.update(
-      { isLiveStreamActive: false, updatedAt: new Date(), endTime: new Date() },
-      { transaction }
-    )
+          const moderationResult = await StopContentModerationService.run(
+            { taskId, meetingId: liveStream.meetingId },
+            { ...this.context, sequelizeTransaction: transaction }
+          )
 
-    // 🎯 Stop content moderation for stream
-    const taskId = liveStream.zegoModerationTaskId
-    if (taskId) {
-      try {
-        Logger.info('📡 Stopping content moderation for stream', { taskId, meetingId: liveStream.meetingId })
-
-        const moderationResult = await StopContentModerationService.run(
-          { taskId, meetingId: liveStream.meetingId },
-          { ...this.context, sequelizeTransaction: transaction }
-        )
-
-        if (!moderationResult.errors || moderationResult.errors.length === 0) {
-          Logger.info('✅ Content moderation stopped', {
+          if (!moderationResult.errors || moderationResult.errors.length === 0) {
+            Logger.info('✅ Content moderation stopped', {
+              taskId,
+              meetingId: liveStream.meetingId
+            })
+          } else {
+            Logger.warn('⚠️ Content moderation stop failed (stream still ended)', {
+              errors: moderationResult.errors,
+              taskId,
+              meetingId: liveStream.meetingId
+            })
+          }
+        } catch (error) {
+          Logger.error('❌ Error during moderation shutdown', {
+            error: error.message,
             taskId,
             meetingId: liveStream.meetingId
           })
-        } else {
-          Logger.warn('⚠️ Content moderation stop failed (stream still ended)', {
-            errors: moderationResult.errors,
-            taskId,
-            meetingId: liveStream.meetingId
-          })
+          // Don't fail stream end if moderation stop fails
         }
-      } catch (error) {
-        Logger.error('❌ Error during moderation shutdown', {
-          error: error.message,
-          taskId,
-          meetingId: liveStream.meetingId
-        })
-        // Don't fail stream end if moderation stop fails
       }
+    } catch (error) {
+      Logger.info('Error in ending stream', { exception: error })
+    } finally {
+      // 5️⃣ Emit socket event
+      AtomicRouletteEmitter.emitAtomicRouletteStreamEnded({
+        meetingId: liveStream.meetingId,
+        message: 'Stream ended - host compensated successfully'
+      })
     }
   }
 
