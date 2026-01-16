@@ -8,6 +8,7 @@
     "start": "node ./dist/index.js",
     "babel-node": "babel-node --inspect=0.0.0.0:9229",
     "lint": "standard --fix",
+    "lint:fix": "eslint src/ test/ --fix",
     "start:dev": "APP_SECRET=notronisca nodemon --exec npm run babel-node -- ./index.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "sequelize": "npm run babel-node node_modules/.bin/sequelize-cli"
