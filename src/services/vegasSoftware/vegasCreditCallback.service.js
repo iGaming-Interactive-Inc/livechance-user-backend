@@ -42,25 +42,20 @@ export default class VegasCreditCallbackService extends ServiceBase {
    * @param {string} transactionId - Transaction UUID
    * @param {object} metadata - Additional metadata
    */
-  async publishToIBankroll (transactionId, metadata = {}) {
+  async publishToIBankroll (transactionId, payload = {}) {
     try {
-      const adminBackendUrl = config.get('microServices.ADMIN_URL') || 'http://admin-backend:8080'
+      const adminBackendUrl = config.get('admin_backend_app_url') || 'http://admin-backend:8080'
       const basicAuthUsername = config.get('basic_auth.username')
       const basicAuthPassword = config.get('basic_auth.password')
       const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
-
       const url = `${adminBackendUrl}/api/v1/ibankroll/casino-bet/transaction/${transactionId}`
-      
-      console.log('Publishing Vegas transaction to iBankroll:', transactionId)
-
-      await axios.post(url, { metadata }, {
+      await axios.post(url, payload, {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Basic ${basicAuthToken}`
         },
         timeout: 5000
       })
-
       console.log('Successfully published Vegas transaction to iBankroll:', transactionId)
     } catch (error) {
       // Don't throw - just log the error so transaction flow continues
@@ -229,7 +224,18 @@ export default class VegasCreditCallbackService extends ServiceBase {
       // Publish to iBankroll if round is closed (non-blocking)
       if (round_end && game_round_id) {
         // Don't await - let it run in background
+        // Calculate balances and status
+        const balance_before = userWallet.amount;
+        const balance_after = newBalance;
+        const status = round_end ? 'settled' : 'pending';
+        const amount = 0; // Vegas credit is a win, not a bet
+        const payout = creditAmount;
         this.publishToIBankroll(game_transaction_id, {
+          amount,
+          payout,
+          balance_before,
+          balance_after,
+          status,
           provider_response: {
             game_id: game_id,
             game_type: game_type,

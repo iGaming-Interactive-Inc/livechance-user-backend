@@ -78,25 +78,22 @@ export default class TequityTransactionService extends ServiceBase {
    * @param {string} transactionId - Transaction UUID
    * @param {object} metadata - Additional metadata
    */
-  async publishToIBankroll (transactionId, metadata = {}) {
+  async publishToIBankroll (transactionId, payload = {}) {
+    console.log('========publishToIBankroll=======')
+    console.log('Publishing to iBankroll:', { transactionId, payload })
     try {
-      const adminBackendUrl = config.get('microServices.ADMIN_URL') || 'http://admin-backend:8080'
+      const adminBackendUrl = config.get('admin_backend_app_url') || 'http://admin-backend:8080'
       const basicAuthUsername = config.get('basic_auth.username')
       const basicAuthPassword = config.get('basic_auth.password')
       const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
-
       const url = `${adminBackendUrl}/api/v1/ibankroll/casino-bet/transaction/${transactionId}`
-      
-      console.log('Publishing Tequity transaction to iBankroll:', transactionId)
-
-      await axios.post(url, { metadata }, {
+      await axios.post(url, payload, {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Basic ${basicAuthToken}`
         },
         timeout: 5000
       })
-
       console.log('Successfully published Tequity transaction to iBankroll:', transactionId)
     } catch (error) {
       // Don't throw - just log the error so transaction flow continues
@@ -261,6 +258,7 @@ export default class TequityTransactionService extends ServiceBase {
           return this.addError('TequityInsufficientFunds', 'Insufficient balance')
         }
 
+        const balance_before = userWallet.amount;
         newBalance = minus(userWallet.amount, transactionAmount)
         await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
 
@@ -295,6 +293,26 @@ export default class TequityTransactionService extends ServiceBase {
           transaction: sequelizeTransaction
         })
 
+        // Publish to iBankroll (non-blocking, status: pending)
+        if (roundId) {
+          this.publishToIBankroll(transactionId, {
+            amount: parseFloat(amount),
+            payout: 0,
+            balance_before,
+            balance_after: newBalance,
+            status: 'pending',
+            provider_response: {
+              game: game || name,
+              round_id: roundId,
+              category: category,
+              jackpot_amount: jackpotAmount,
+              campaign_data: campaignData
+            },
+            round_closed: false,
+            game_type: 'tequity_originals'
+          }).catch(err => console.error('iBankroll publish error:', err.message))
+        }
+
         // Emit socket event for wallet update
         if (WalletEmitter) {
           WalletEmitter.emitUserWalletBalance({
@@ -306,6 +324,7 @@ export default class TequityTransactionService extends ServiceBase {
         console.log('Withdraw processed successfully:', transactionAmount)
       } else if (type === 'deposit') {
         // Deposit = Win (add to balance)
+        const balance_before = userWallet.amount;
         newBalance = plus(userWallet.amount, transactionAmount)
         await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
 
@@ -340,10 +359,14 @@ export default class TequityTransactionService extends ServiceBase {
           transaction: sequelizeTransaction
         })
 
-        // Publish to iBankroll if round is finished (non-blocking)
+        // Publish to iBankroll (non-blocking, status: settled)
         if (roundFinished && roundId) {
-          // Don't await - let it run in background
           this.publishToIBankroll(transactionId, {
+            amount: parseFloat(amount),
+            payout: newBalance > balance_before ? newBalance - balance_before : 0,
+            balance_before,
+            balance_after: newBalance,
+            status: 'settled',
             provider_response: {
               game: game || name,
               round_id: roundId,
@@ -363,7 +386,7 @@ export default class TequityTransactionService extends ServiceBase {
 
         // Emit live wins if significant amount
         if (LiveWinsEmitter && transactionAmount >= 10) {
-          LiveWinsEmitter.emitLiveWin({
+          LiveWinsEmitter.emitLiveWins({
             userId: user.id,
             userName: user.user_name || user.email,
             gameName: gameRecord?.gameName || game || 'Casino Game',
