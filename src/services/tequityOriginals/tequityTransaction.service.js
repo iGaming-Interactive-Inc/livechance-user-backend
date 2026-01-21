@@ -1,7 +1,6 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
 import jwt from 'jsonwebtoken'
-import axios from 'axios'
 import config from '../../configs/app.config'
 import { plus, minus } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
