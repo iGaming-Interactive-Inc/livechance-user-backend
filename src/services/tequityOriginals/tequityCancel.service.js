@@ -1,6 +1,7 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
 import jwt from 'jsonwebtoken'
+import axios from 'axios'
 import config from '../../configs/app.config'
 import { plus } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
@@ -204,6 +205,52 @@ export default class TequityCancelService extends ServiceBase {
       console.log('Cancel processed successfully:', transactionId)
       console.log('Refunded amount:', refundAmount)
       console.log('New balance:', newBalance)
+
+      // This code here is responsible to reverse XP for cancelled transactions
+      // -------------------- XP REVERSAL SECTION --------------------
+      try {
+        // XP Reversal Inputs - send negative XP to reverse the original XP gain
+        const xpPayload = {
+          userId,
+          betId: originalTransaction ? originalTransaction.id : transactionId,
+          game: `Tequity_Cancel_${originalTransaction.gameId || 'Unknown'}`,
+          blueChipsPlayed: 0,
+          liveCashPlayed: 0,
+          totalXpEarned: 0
+        }
+
+        /**
+         * Currency mapping for Tequity games:
+         * SC → LiveCash (Sweep Coins)
+         * GC → BlueChips (Gold Coins)
+         *
+         * XP Rules (from your leveling system doc):
+         *  - 1 XP per 100,000 BlueChips played
+         *  - 10 XP per 1 LiveCash played
+         *
+         * For cancellation, we send NEGATIVE XP to reverse the original gain
+         */
+        if (currency.toLowerCase() === 'sc') {
+          // LiveCash - reverse XP
+          xpPayload.liveCashPlayed = -refundAmount
+          xpPayload.totalXpEarned = -refundAmount * 10
+        } else if (currency.toLowerCase() === 'gc') {
+          // BlueChips - reverse XP
+          xpPayload.blueChipsPlayed = -refundAmount
+          xpPayload.totalXpEarned = -refundAmount / 100000
+        }
+
+        console.log('📊 Sending XP reversal payload:', xpPayload)
+
+        await axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
+          timeout: 5000 // prevent hanging
+        })
+      } catch (xpError) {
+        console.error('❌ Failed to reverse XP for cancelled transaction:', xpError.message)
+        // Do not rethrow — XP reversal failure should never block cancellation
+      }
+
+      // End of XP reversal code
 
       // Prepare response
       const response = {

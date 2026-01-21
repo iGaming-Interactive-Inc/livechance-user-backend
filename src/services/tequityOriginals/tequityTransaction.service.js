@@ -1,6 +1,7 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
 import jwt from 'jsonwebtoken'
+import axios from 'axios'
 import config from '../../configs/app.config'
 import { plus, minus } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
@@ -256,7 +257,7 @@ export default class TequityTransactionService extends ServiceBase {
           actionType: 'DEBIT'
         }
 
-        await CasinoTransactionModel.create(transactionData, {
+        const transactionRecord = await CasinoTransactionModel.create(transactionData, {
           transaction: sequelizeTransaction
         })
 
@@ -269,6 +270,50 @@ export default class TequityTransactionService extends ServiceBase {
         }
 
         console.log('Withdraw processed successfully:', transactionAmount)
+
+        // This code here is responsible to send XP calculation job to the XP queue
+        // -------------------- XP JOB ENQUEUE SECTION --------------------
+        try {
+          // XP Calculation Inputs
+          const xpPayload = {
+            userId,
+            betId: transactionRecord ? transactionRecord.id : transactionId,
+            game: `Tequity_${game || 'Unknown'}`,
+            blueChipsPlayed: 0,
+            liveCashPlayed: 0,
+            totalXpEarned: 0
+          }
+
+          /**
+           * Currency mapping for Tequity games:
+           * SC → LiveCash (Sweep Coins)
+           * GC → BlueChips (Gold Coins)
+           *
+           * XP Rules (from your leveling system doc):
+           *  - 1 XP per 100,000 BlueChips played
+           *  - 10 XP per 1 LiveCash played
+           */
+          if (currency.toLowerCase() === 'sc') {
+            // LiveCash
+            xpPayload.liveCashPlayed = transactionAmount
+            xpPayload.totalXpEarned = transactionAmount * 10
+          } else if (currency.toLowerCase() === 'gc') {
+            // BlueChips
+            xpPayload.blueChipsPlayed = transactionAmount
+            xpPayload.totalXpEarned = transactionAmount / 100000
+          }
+
+          console.log('📊 Sending XP job payload:', xpPayload)
+
+          await axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
+            timeout: 5000 // prevent hanging
+          })
+        } catch (xpError) {
+          console.error('❌ Failed to enqueue XP calculation job:', xpError)
+          // Do not rethrow — XP queue failure should never block bet placement
+        }
+
+        // End of XP calculation job code
       } else if (type === 'deposit') {
         // Deposit = Win (add to balance)
         newBalance = plus(userWallet.amount, transactionAmount)
