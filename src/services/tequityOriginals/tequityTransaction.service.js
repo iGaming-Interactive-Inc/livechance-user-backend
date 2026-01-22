@@ -310,7 +310,9 @@ export default class TequityTransactionService extends ServiceBase {
               campaign_data: campaignData
             },
             round_closed: false,
-            game_type: 'tequity_originals'
+            game_type: 'tequity_originals',
+            currency: currency,
+            timestamp: Math.floor(Date.now() / 1000)
           }).catch(err => console.error('iBankroll publish error:', err.message))
         }
 
@@ -420,7 +422,9 @@ export default class TequityTransactionService extends ServiceBase {
               campaign_data: campaignData
             },
             round_closed: true,
-            game_type: 'tequity_originals'
+            game_type: 'tequity_originals',
+            currency: currency,
+            timestamp: Math.floor(Date.now() / 1000)
           }).catch(err => console.error('iBankroll publish error:', err.message))
         }
 
