@@ -82,38 +82,59 @@ export default class GetUserDetailService extends ServiceBase {
 
     // Calculate total GC and SC bets placed by the user using raw SQL queries
     // This is much more efficient than fetching all records and summing in JavaScript
+    // Includes both regular transactions and casino transactions
     const [gcBetResult, scBetResult] = await Promise.all([
-      // Get total GC bets
+      // Get total GC bets (regular + casino transactions)
       sequelize.query(
-        `SELECT COALESCE(SUM(t.amount), 0) as total
-         FROM transactions t
-         INNER JOIN wallets w ON t.source_wallet_id = w.id
-         INNER JOIN currencies c ON w.currency_id = c.id
-         WHERE t.actionee_id = :userId
-           AND t.transaction_type IN (:transactionTypes)
-           AND c.code = 'GC'`,
+        `SELECT COALESCE(SUM(total_amount), 0) as total
+         FROM (
+           SELECT SUM(t.amount) as total_amount
+           FROM transactions t
+           INNER JOIN wallets w ON t.source_wallet_id = w.id
+           INNER JOIN currencies c ON w.currency_id = c.id
+           WHERE t.actionee_id = :userId
+             AND t.transaction_type IN (:transactionTypes)
+             AND c.code = 'GC'
+           UNION ALL
+           SELECT SUM(ct.amount) as total_amount
+           FROM casino_transactions ct
+           INNER JOIN currencies c ON ct.currency_id = c.id
+           WHERE ct.actionee_id = :userId
+             AND ct.transaction_type IN (:transactionTypes)
+             AND c.code = 'GC'
+         ) combined`,
         {
           replacements: {
             userId: this.context.auth.id,
-            transactionTypes: [TRANSACTION_TYPES.BET, TRANSACTION_TYPES.INSURANCE_BET, TRANSACTION_TYPES.USER_BET_ON_HOST_BOARD]
+            transactionTypes: [TRANSACTION_TYPES.BET, TRANSACTION_TYPES.INSURANCE_BET, TRANSACTION_TYPES.USER_BET_ON_HOST_BOARD, TRANSACTION_TYPES.DEBIT]
           },
           type: sequelize.QueryTypes.SELECT,
           transaction: sequelizeTransaction
         }
       ),
-      // Get total SC bets
+      // Get total SC bets (regular + casino transactions)
       sequelize.query(
-        `SELECT COALESCE(SUM(t.amount), 0) as total
-         FROM transactions t
-         INNER JOIN wallets w ON t.source_wallet_id = w.id
-         INNER JOIN currencies c ON w.currency_id = c.id
-         WHERE t.actionee_id = :userId
-           AND t.transaction_type IN (:transactionTypes)
-           AND c.code = 'SC'`,
+        `SELECT COALESCE(SUM(total_amount), 0) as total
+         FROM (
+           SELECT SUM(t.amount) as total_amount
+           FROM transactions t
+           INNER JOIN wallets w ON t.source_wallet_id = w.id
+           INNER JOIN currencies c ON w.currency_id = c.id
+           WHERE t.actionee_id = :userId
+             AND t.transaction_type IN (:transactionTypes)
+             AND c.code = 'SC'
+           UNION ALL
+           SELECT SUM(ct.amount) as total_amount
+           FROM casino_transactions ct
+           INNER JOIN currencies c ON ct.currency_id = c.id
+           WHERE ct.actionee_id = :userId
+             AND ct.transaction_type IN (:transactionTypes)
+             AND c.code = 'SC'
+         ) combined`,
         {
           replacements: {
             userId: this.context.auth.id,
-            transactionTypes: [TRANSACTION_TYPES.BET, TRANSACTION_TYPES.INSURANCE_BET, TRANSACTION_TYPES.USER_BET_ON_HOST_BOARD]
+            transactionTypes: [TRANSACTION_TYPES.BET, TRANSACTION_TYPES.INSURANCE_BET, TRANSACTION_TYPES.USER_BET_ON_HOST_BOARD, TRANSACTION_TYPES.DEBIT]
           },
           type: sequelize.QueryTypes.SELECT,
           transaction: sequelizeTransaction
