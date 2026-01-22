@@ -105,6 +105,9 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
         betDetails,
         betAmount,
         currencyId,
+        clientSeed, // Store client seed for provable fairness
+        serverSeed: currentRound.serverSeed, // Store server seed from round
+        nonce: 0, // First bet in sequence
         currentGameSettings: {
           gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE,
           minBet: minBetAmount.amount,
