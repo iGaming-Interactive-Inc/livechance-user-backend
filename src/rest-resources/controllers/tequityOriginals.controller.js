@@ -220,14 +220,16 @@ export default class TequityOriginalsController {
         authToken: token
       }
 
-      const serviceResult = await TequityTransactionService.execute(req.body, context)
+      const { result, successful, errors } = await TequityTransactionService.execute(req.body, context)
 
-      if (serviceResult.successful) {
-        console.log('[Tequity] Transaction processed:', serviceResult.result)
-        res.status(200).json(serviceResult.result)
+      if (successful) {
+        console.log('[Tequity] Transaction processed:', result)
+        // Use sendResponse to set res.payload and commit transaction
+        res.payload = { data: result, errors: [] }
+        return res.status(200).json(result)
       } else {
-        console.error('[Tequity] Transaction failed:', serviceResult.errors)
-        TequityOriginalsController.handleTequityErrors(res, serviceResult, 400)
+        console.error('[Tequity] Transaction failed:', errors)
+        TequityOriginalsController.handleTequityErrors(res, { errors }, 400)
       }
     } catch (error) {
       console.error('[Tequity] Error in transaction:', error)
@@ -264,14 +266,16 @@ export default class TequityOriginalsController {
         authToken: token
       }
 
-      const serviceResult = await TequityCancelService.execute(req.body, context)
+      const { result, successful, errors } = await TequityCancelService.execute(req.body, context)
 
-      if (serviceResult.successful) {
-        console.log('[Tequity] Cancel processed:', serviceResult.result)
-        res.status(200).json(serviceResult.result)
+      if (successful) {
+        console.log('[Tequity] Cancel processed:', result)
+        // Use sendResponse to set res.payload and commit transaction
+        res.payload = { data: result, errors: [] }
+        return res.status(200).json(result)
       } else {
-        console.error('[Tequity] Cancel failed:', serviceResult.errors)
-        TequityOriginalsController.handleTequityErrors(res, serviceResult, 400)
+        console.error('[Tequity] Cancel failed:', errors)
+        TequityOriginalsController.handleTequityErrors(res, { errors }, 400)
       }
     } catch (error) {
       console.error('[Tequity] Error in cancel:', error)

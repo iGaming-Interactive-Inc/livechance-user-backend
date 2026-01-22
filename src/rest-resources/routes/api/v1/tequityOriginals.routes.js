@@ -199,7 +199,7 @@ tequityOriginalsRoutes.post(
 tequityOriginalsRoutes.put(
   '/transaction',
   tequityOriginalsHmacValidationMiddleware(),
-  contextMiddleware(),
+  contextMiddleware(true),
   requestValidationMiddleware(transactionSchemas),
   TequityOriginalsController.transaction,
   responseValidationMiddleware()
@@ -209,7 +209,7 @@ tequityOriginalsRoutes.put(
 tequityOriginalsRoutes.post(
   '/transaction',
   tequityOriginalsHmacValidationMiddleware(),
-  contextMiddleware(),
+  contextMiddleware(true),
   requestValidationMiddleware(transactionSchemas),
   TequityOriginalsController.transaction,
   responseValidationMiddleware()
@@ -240,7 +240,7 @@ tequityOriginalsRoutes.post(
 tequityOriginalsRoutes.delete(
   '/cancel',
   tequityOriginalsHmacValidationMiddleware(),
-  contextMiddleware(),
+  contextMiddleware(true),
   requestValidationMiddleware(cancelSchemas),
   TequityOriginalsController.cancel,
   responseValidationMiddleware()
@@ -250,7 +250,7 @@ tequityOriginalsRoutes.delete(
 tequityOriginalsRoutes.post(
   '/cancel',
   tequityOriginalsHmacValidationMiddleware(),
-  contextMiddleware(),
+  contextMiddleware(true),
   requestValidationMiddleware(cancelSchemas),
   TequityOriginalsController.cancel,
   responseValidationMiddleware()

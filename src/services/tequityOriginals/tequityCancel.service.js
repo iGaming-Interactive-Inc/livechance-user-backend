@@ -5,7 +5,7 @@ import axios from 'axios'
 import config from '../../configs/app.config'
 import { plus } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
-import { getTequityUserNativeId } from '../../utils/tequity.utils'
+import { getCurrencyViaTequityMapping, getTequityUserNativeId } from '../../utils/tequity.utils'
 
 /**
  * Tequity Originals Cancel Service
@@ -158,6 +158,26 @@ export default class TequityCancelService extends ServiceBase {
 
       await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
 
+      // Reverse wallet source balance updates (add back the bet amount)
+      const UpdateWalletSourceBalancesService = (await import('../wagering/updateWalletSourceBalances.service.js')).default
+      await UpdateWalletSourceBalancesService.execute({
+        userId: user.id,
+        userWalletId: userWallet.id,
+        changeAmount: refundAmount,
+        changeType: 'win' // Adding back, so use 'win' type
+      }, this.context)
+
+      // Reverse wagering progress (subtract from completed playthrough)
+      const ReverseWageringService = (await import('../wagering/reverseWagering.service.js')).default
+      await ReverseWageringService.execute({
+        userId: user.id,
+        userWalletId: userWallet.id,
+        betAmount: refundAmount
+      }, this.context).catch(err => {
+        console.error('Failed to reverse wagering (non-critical):', err.message)
+        // Don't fail the cancellation if wagering reversal fails
+      })
+
       // Mark original transaction as refunded
       await originalTransaction.update(
         {
@@ -230,11 +250,12 @@ export default class TequityCancelService extends ServiceBase {
          *
          * For cancellation, we send NEGATIVE XP to reverse the original gain
          */
-        if (currency.toLowerCase() === 'sc') {
+        const xpCurrency = getCurrencyViaTequityMapping[currency.toLowerCase()] || currency.toLowerCase()
+        if (xpCurrency === 'sc') {
           // LiveCash - reverse XP
           xpPayload.liveCashPlayed = -refundAmount
           xpPayload.totalXpEarned = -refundAmount * 10
-        } else if (currency.toLowerCase() === 'gc') {
+        } else if (xpCurrency === 'gc') {
           // BlueChips - reverse XP
           xpPayload.blueChipsPlayed = -refundAmount
           xpPayload.totalXpEarned = -refundAmount / 100000

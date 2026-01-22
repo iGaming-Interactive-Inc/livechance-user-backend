@@ -6,6 +6,7 @@ import ServiceBase from '../../libs/serviceBase'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getMode } from '../../utils/game.utils'
 import config from '../../configs/app.config'
+import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 
 const schema = {
   type: 'object',
@@ -218,6 +219,32 @@ export default class VegasDebitCallbackService extends ServiceBase {
       console.log('Debit transaction successful for user:', user.id)
       console.log('Amount debited:', debitAmount, 'New balance:', newBalance)
       console.log('---------======================= VegasDebitCallbackService ---- END =======================---------')
+
+      // Import services for wallet source updates
+      const UpdateWalletSourceBalancesService = (await import('../wagering/updateWalletSourceBalances.service.js')).default
+      const HandleBonusWageringService = (await import('../bonus/handleBonusWagering.service.js')).default
+
+      // Update wallet source balances - deduct bet amount
+      await UpdateWalletSourceBalancesService.execute({
+        userId: user.id,
+        userWalletId: userWallet.id,
+        changeAmount: debitAmount,
+        changeType: 'bet'
+      }, this.context)
+
+      // Track wagering in OLD system (UserBonus) - for backward compatibility
+      await HandleBonusWageringService.execute({
+        userId: user.id,
+        userWalletId: userWallet.id,
+        betAmount: +debitAmount
+      }, this.context)
+
+      // Track wagering in NEW system (WalletSource) - for redemption module
+      await HandleMultiSourceWageringService.execute({
+        userId: user.id,
+        userWalletId: userWallet.id,
+        betAmount: +debitAmount
+      }, this.context)
 
       // This code here is responsible to send XP calculation job to the XP queue
       // -------------------- XP JOB ENQUEUE SECTION --------------------

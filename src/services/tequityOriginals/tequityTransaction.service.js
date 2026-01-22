@@ -5,8 +5,9 @@ import config from '../../configs/app.config'
 import { plus, minus } from 'number-precision'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
-import { getTequityUserNativeId } from '../../utils/tequity.utils'
 import axios from 'axios'
+import { getCurrencyViaTequityMapping, getTequityUserNativeId } from '../../utils/tequity.utils'
+import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 
 /**
  * Tequity Originals Transaction Service
@@ -403,6 +404,33 @@ export default class TequityTransactionService extends ServiceBase {
 
         console.log('Withdraw processed successfully:', transactionAmount)
 
+        // Import services for wallet source updates
+        const UpdateWalletSourceBalancesService = (await import('../wagering/updateWalletSourceBalances.service.js')).default
+        const HandleBonusWageringService = (await import('../bonus/handleBonusWagering.service.js')).default
+
+        console.log('Tequity withdraw - updating wallet sources for wagering tracking', transactionAmount)
+        // Update wallet source balances - deduct bet amount
+        await UpdateWalletSourceBalancesService.execute({
+          userId: user.id,
+          userWalletId: userWallet.id,
+          changeAmount: transactionAmount,
+          changeType: 'bet'
+        }, this.context)
+
+        // Track wagering in OLD system (UserBonus) - for backward compatibility
+        await HandleBonusWageringService.execute({
+          userId: user.id,
+          userWalletId: userWallet.id,
+          betAmount: +transactionAmount
+        }, this.context)
+
+        // Track wagering in NEW system (WalletSource) - for redemption module
+        await HandleMultiSourceWageringService.execute({
+          userId: user.id,
+          userWalletId: userWallet.id,
+          betAmount: +transactionAmount
+        }, this.context)
+
         // This code here is responsible to send XP calculation job to the XP queue
         // -------------------- XP JOB ENQUEUE SECTION --------------------
         try {
@@ -425,11 +453,13 @@ export default class TequityTransactionService extends ServiceBase {
            *  - 1 XP per 100,000 BlueChips played
            *  - 10 XP per 1 LiveCash played
            */
-          if (currency.toLowerCase() === 'sc') {
+          const xpCurrency = getCurrencyViaTequityMapping[currency.toLowerCase()] || currency.toLowerCase()
+          console.log('Determined XP currency for Tequity transaction:', xpCurrency)
+          if (xpCurrency === 'sc') {
             // LiveCash
             xpPayload.liveCashPlayed = transactionAmount
             xpPayload.totalXpEarned = transactionAmount * 10
-          } else if (currency.toLowerCase() === 'gc') {
+          } else if (xpCurrency === 'gc') {
             // BlueChips
             xpPayload.blueChipsPlayed = transactionAmount
             xpPayload.totalXpEarned = transactionAmount / 100000

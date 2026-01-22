@@ -177,6 +177,8 @@ export default class VegasSoftwareController {
       const serviceResult = await VegasDebitCallbackService.execute(req.body, req.context)
       if (serviceResult.successful) {
         console.log('serviceResult.result', serviceResult.result)
+        // Set payload for transaction commit
+        res.payload = { data: serviceResult.result, errors: [] }
         res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
@@ -202,6 +204,8 @@ export default class VegasSoftwareController {
       const serviceResult = await VegasCreditCallbackService.execute(req.body, req.context)
       if (serviceResult.successful) {
         console.log('serviceResult.result', serviceResult.result)
+        // Set payload for transaction commit
+        res.payload = { data: serviceResult.result, errors: [] }
         res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)
@@ -226,6 +230,8 @@ export default class VegasSoftwareController {
       console.log('req.body', req.body)
       const serviceResult = await VegasRefundCallbackService.execute(req.body, req.context)
       if (serviceResult.successful) {
+        // Set payload for transaction commit
+        res.payload = { data: serviceResult.result, errors: [] }
         res.status(200).json(serviceResult.result)
       } else {
         VegasSoftwareController.handleVegasErrors(res, serviceResult, 400)

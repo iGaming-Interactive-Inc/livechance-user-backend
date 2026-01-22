@@ -8,6 +8,10 @@ import LiveWinsEmitter from '../../../socket-resources/emitters/liveWinBet.emitt
 import { ROULETTE_BET_TYPES } from '../../../utils/atomicRoulette.utils'
 import CreateDebitTransactionService from '../common/createDebitTransaction.service'
 import GameSettingsService from '../common/gameSettings.service'
+import HandleMultiSourceWageringService from '../../wagering/handleMultiSourceWagering.service'
+import axios from 'axios'
+import config from '../../../configs/app.config'
+
 const constraints = ajv.compile({
   type: 'object',
   properties: {
@@ -143,6 +147,7 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
       // Skip wallet balance emit if in creator mode
       if (!isCreatorMode) {
         HostWalletEmitter.emitHostWalletBalance(hostWallet?.toJSON(), hostWallet.ownerId)
+        await HandleMultiSourceWageringService.execute({ userId: hostId, userWalletId: hostWallet.id, betAmount: +betAmount }, this.context)
       }
       if (atomicRouletteGameBet.result === BET_RESULT.WON) {
         const liveWinPayload = {
@@ -155,6 +160,52 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
         }
         await LiveWinsEmitter.emitLiveWins(liveWinPayload)
       }
+
+      if (!isCreatorMode) {
+        // This code here is responsible to send XP calculation job to the XP queue
+        // -------------------- XP JOB ENQUEUE SECTION --------------------
+        try {
+          // XP Calculation Inputs
+          const xpPayload = {
+            userId,
+            betId: atomicRouletteGameBet.id,
+            game: 'AtomicRoulette',
+            blueChipsPlayed: 0,
+            liveCashPlayed: 0,
+            totalXpEarned: 0
+          }
+
+          /**
+           * currencyId = 1 → LiveCash
+           * currencyId = 2 → BlueChips
+           *
+           * XP Rules (from your leveling system doc):
+           *  - 1 XP per 100,000 BlueChips played
+           *  - 10 XP per 1 LiveCash played
+           */
+          if (+currencyId === 1) {
+            // LiveCash
+            xpPayload.liveCashPlayed = betAmount
+            xpPayload.totalXpEarned = betAmount * 10
+          } else if (+currencyId === 2) {
+            // BlueChips
+            xpPayload.blueChipsPlayed = betAmount
+            xpPayload.totalXpEarned = betAmount / 100000
+          }
+
+          console.log('📊 Sending XP job payload:', xpPayload)
+
+          await axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
+            timeout: 5000 // prevent hanging
+          })
+        } catch (xpError) {
+          console.error('❌ Failed to enqueue XP calculation job:', xpError.message)
+          // Do not rethrow — XP queue failure should never block bet placement
+        }
+        // End of XP calculation job code
+
+      }
+
       return atomicRouletteGameBet
     } catch (error) {
       throw new APIError({ name: 'Internal', description: error.message })

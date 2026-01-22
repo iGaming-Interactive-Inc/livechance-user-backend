@@ -12,3 +12,8 @@ export const getTequityMappedCurrency = (currency) => {
 export const getTequityUserNativeId = (userId, currency) => {
   return `tequity_user_${userId.toString()}_${getTequityMappedCurrency(currency.toLowerCase())}`
 }
+
+export const getCurrencyViaTequityMapping = {
+  'livechance_sc': 'SC',
+  'livechance_gc': 'GC'
+}

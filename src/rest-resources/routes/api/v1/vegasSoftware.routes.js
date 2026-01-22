@@ -136,7 +136,7 @@ vegasSoftwareRoutes
 vegasSoftwareRoutes
   .route('/debit')
   .post(
-    contextMiddleware(false),
+    contextMiddleware(true),
     requestValidationMiddleware(debitSchemas),
     vegasSoftwareHashValidationMiddleware('debit'),
     VegasSoftwareController.debit,
@@ -147,7 +147,7 @@ vegasSoftwareRoutes
 vegasSoftwareRoutes
   .route('/credit')
   .post(
-    contextMiddleware(false),
+    contextMiddleware(true),
     requestValidationMiddleware(creditSchemas),
     vegasSoftwareHashValidationMiddleware('credit'),
     VegasSoftwareController.credit,
@@ -158,7 +158,7 @@ vegasSoftwareRoutes
 vegasSoftwareRoutes
   .route('/refund')
   .post(
-    contextMiddleware(false),
+    contextMiddleware(true),
     requestValidationMiddleware(refundSchemas),
     vegasSoftwareHashValidationMiddleware('refund'),
     VegasSoftwareController.refund,

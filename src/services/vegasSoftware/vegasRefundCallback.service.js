@@ -158,6 +158,26 @@ export default class VegasRefundCallbackService extends ServiceBase {
                       const newBalance = plus(userWallet.amount, refundAmount)
                       await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
 
+                      // Reverse wallet source balance updates (add back the bet amount)
+                      const UpdateWalletSourceBalancesService = (await import('../wagering/updateWalletSourceBalances.service.js')).default
+                      await UpdateWalletSourceBalancesService.execute({
+                        userId: user.id,
+                        userWalletId: userWallet.id,
+                        changeAmount: refundAmount,
+                        changeType: 'win' // Adding back, so use 'win' type
+                      }, this.context)
+
+                      // Reverse wagering progress (subtract from completed playthrough)
+                      const ReverseWageringService = (await import('../wagering/reverseWagering.service.js')).default
+                      await ReverseWageringService.execute({
+                        userId: user.id,
+                        userWalletId: userWallet.id,
+                        betAmount: refundAmount
+                      }, this.context).catch(err => {
+                        console.error('Failed to reverse wagering (non-critical):', err.message)
+                        // Don't fail the refund if wagering reversal fails
+                      })
+
                       // Mark original transaction as refunded
                       await originalTransaction.update({
                         refunded: true,

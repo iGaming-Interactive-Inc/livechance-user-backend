@@ -7,6 +7,7 @@ import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getMode } from '../../utils/game.utils'
 import axios from 'axios'
+// import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 
 const schema = {
   type: 'object',
@@ -221,6 +222,17 @@ export default class VegasCreditCallbackService extends ServiceBase {
         transaction: sequelizeTransaction
       })
 
+      // Import wallet source balance update service
+      const UpdateWalletSourceBalancesService = (await import('../wagering/updateWalletSourceBalances.service.js')).default
+
+      // Update wallet source balances - add winning amount to track profit
+      await UpdateWalletSourceBalancesService.execute({
+        userId: user.id,
+        userWalletId: userWallet.id,
+        changeAmount: creditAmount,
+        changeType: 'win'
+      }, this.context)
+
       // Publish to iBankroll if round is closed (non-blocking)
       if (round_end && game_round_id) {
         // Don't await - let it run in background
@@ -280,6 +292,13 @@ export default class VegasCreditCallbackService extends ServiceBase {
           createdAt: new Date().toISOString()
         }
         LiveWinsEmitter.emitLiveWins(liveWinPayload)
+
+        // Track winning amount towards playthrough
+        // await HandleMultiSourceWageringService.execute({
+        //   userId: user.id,
+        //   userWalletId: userWallet.id,
+        //   betAmount: +creditAmount
+        // }, this.context)
       }
       console.log('Credit transaction successful for user:', user.id)
       console.log('Amount credited:', creditAmount, 'New balance:', newBalance)
