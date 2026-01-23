@@ -4,7 +4,7 @@ import config from '../../configs/app.config'
 import jwt from 'jsonwebtoken'
 import geoip from 'geoip-lite'
 import { Op } from 'sequelize'
-import { getTequityMappedCurrency } from '../../utils/tequity.utils'
+import { getTequityGameThemeBasedOnCurrency, getTequityMappedCurrency } from '../../utils/tequity.utils'
 
 /**
  * Tequity Originals Game Launch Service
@@ -247,7 +247,8 @@ export default class TequityGameLaunchService extends ServiceBase {
       depositUrl: depositUrl,
       refreshUrl: refreshUrl,
       lobbyUrl: lobbyUrl,
-      exitTarget: exitTarget
+      exitTarget: exitTarget,
+      theme: getTequityGameThemeBasedOnCurrency(currency)
     })
 
     // Path: /launch/{fun|real}

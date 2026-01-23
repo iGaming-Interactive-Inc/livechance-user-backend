@@ -17,3 +17,14 @@ export const getCurrencyViaTequityMapping = {
   'livechance_sc': 'SC',
   'livechance_gc': 'GC'
 }
+
+export const getTequityGameThemeBasedOnCurrency = (currency) => {
+  let gameTheme = 'livechance'
+  if (currency.toLowerCase() === 'livechance_sc') {
+    gameTheme = 'livechance-green'
+  } else if (currency.toLowerCase() === 'livechance_gc') {
+    gameTheme = 'livechance-blue'
+  }
+  console.log('Tequity Game Theme:', gameTheme, currency)
+  return gameTheme
+}
