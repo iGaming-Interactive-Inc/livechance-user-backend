@@ -25,9 +25,10 @@ const constraints = ajv.compile({
     },
     currencyId: { type: 'string' },
     meetingId: { type: 'string' },
-    isCreatorMode: { type: 'boolean' }
+    isCreatorMode: { type: 'boolean' },
+    clientSeed: { type: 'string' }
   },
-  required: ['betDetails', 'currencyId', 'meetingId']
+  required: ['betDetails', 'currencyId', 'meetingId', 'clientSeed']
 })
 
 export default class AtomicRulettePlaceHostBetService extends ServiceBase {
@@ -36,12 +37,17 @@ export default class AtomicRulettePlaceHostBetService extends ServiceBase {
   }
 
   async run () {
-    const { betDetails, currencyId, meetingId, isCreatorMode } = this.args
+    const { betDetails, currencyId, meetingId, isCreatorMode, clientSeed } = this.args
     const {
       dbModels: { User: UserModel, Wallet: WalletModel, Currency: CurrencyModel, AtomicRouletteBet: AtomicRouletteBetModel, AtomicRouletteRoundDetail: AtomicRouletteRoundDetailModel },
       auth: { id: hostId },
       sequelizeTransaction
     } = this.context
+
+     // Validate client seed
+    if (!clientSeed || clientSeed.length < 1) {
+      return this.addError('InvalidClientSeedErrorType', 'Client seed is required for provable fairness')
+    }
 
     const host = await UserModel.findOne({
       attributes: ['userName'],

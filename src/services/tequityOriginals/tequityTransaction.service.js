@@ -293,28 +293,6 @@ export default class TequityTransactionService extends ServiceBase {
           transaction: sequelizeTransaction
         })
 
-        // Publish to iBankroll (non-blocking, status: pending)
-        if (roundId) {
-          this.publishToIBankroll(transactionId, {
-            amount: parseFloat(amount),
-            payout: 0,
-            balance_before,
-            balance_after: newBalance,
-            status: 'pending',
-            provider_response: {
-              game: game || name,
-              round_id: roundId,
-              category: category,
-              jackpot_amount: jackpotAmount,
-              campaign_data: campaignData
-            },
-            round_closed: false,
-            game_type: 'tequity_originals',
-            currency: currency,
-            timestamp: Math.floor(Date.now() / 1000)
-          }).catch(err => console.error('iBankroll publish error:', err.message))
-        }
-
         // Emit socket event for wallet update
         if (WalletEmitter) {
           WalletEmitter.emitUserWalletBalance({
@@ -324,6 +302,104 @@ export default class TequityTransactionService extends ServiceBase {
         }
 
         console.log('Withdraw processed successfully:', transactionAmount)
+
+        // Import services for wallet source updates
+        const UpdateWalletSourceBalancesService = (await import('../wagering/updateWalletSourceBalances.service.js')).default
+        const HandleBonusWageringService = (await import('../bonus/handleBonusWagering.service.js')).default
+
+        console.log('Tequity withdraw - updating wallet sources for wagering tracking', transactionAmount)
+        // Update wallet source balances - deduct bet amount
+        await UpdateWalletSourceBalancesService.execute({
+          userId: user.id,
+          userWalletId: userWallet.id,
+          changeAmount: transactionAmount,
+          changeType: 'bet'
+        }, this.context)
+
+        // Track wagering in OLD system (UserBonus) - for backward compatibility
+        await HandleBonusWageringService.execute({
+          userId: user.id,
+          userWalletId: userWallet.id,
+          betAmount: +transactionAmount
+        }, this.context)
+
+        // Track wagering in NEW system (WalletSource) - for redemption module
+        await HandleMultiSourceWageringService.execute({
+          userId: user.id,
+          userWalletId: userWallet.id,
+          betAmount: +transactionAmount
+        }, this.context)
+
+        // This code here is responsible to send XP calculation job to the XP queue
+        // -------------------- XP JOB ENQUEUE SECTION --------------------
+        try {
+          // XP Calculation Inputs
+          const xpPayload = {
+            userId,
+            betId: transactionRecord ? transactionRecord.id : transactionId,
+            game: `Tequity_${game || 'Unknown'}`,
+            blueChipsPlayed: 0,
+            liveCashPlayed: 0,
+            totalXpEarned: 0
+          }
+
+          /**
+           * Currency mapping for Tequity games:
+           * SC → LiveCash (Sweep Coins)
+           * GC → BlueChips (Gold Coins)
+           *
+           * XP Rules (from your leveling system doc):
+           *  - 1 XP per 100,000 BlueChips played
+           *  - 10 XP per 1 LiveCash played
+           */
+          const xpCurrency = getCurrencyViaTequityMapping[currency.toLowerCase()] || currency.toLowerCase()
+          console.log('Determined XP currency for Tequity transaction:', xpCurrency)
+          if (xpCurrency === 'sc') {
+            // LiveCash
+            xpPayload.liveCashPlayed = transactionAmount
+            xpPayload.totalXpEarned = transactionAmount * 10
+          } else if (xpCurrency === 'gc') {
+            // BlueChips
+            xpPayload.blueChipsPlayed = transactionAmount
+            xpPayload.totalXpEarned = transactionAmount / 100000
+          }
+
+          console.log('📊 Sending XP job payload:', xpPayload)
+
+          await axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
+            timeout: 5000 // prevent hanging
+          })
+        } catch (xpError) {
+          console.error('❌ Failed to enqueue XP calculation job:', xpError)
+          // Do not rethrow — XP queue failure should never block bet placement
+        }
+
+        // End of XP calculation job code
+
+
+        // Publish to iBankroll (non-blocking, status: pending) ONLY after transaction is committed
+        if (roundId && transactionRecord && sequelizeTransaction) {
+          sequelizeTransaction.afterCommit(() => {
+            this.publishToIBankroll(transactionRecord.transactionId, {
+              amount: parseFloat(amount),
+              payout: 0,
+              balance_before,
+              balance_after: newBalance,
+              status: 'pending',
+              provider_response: {
+                game: game || name,
+                round_id: roundId,
+                category: category,
+                jackpot_amount: jackpotAmount,
+                campaign_data: campaignData
+              },
+              round_closed: false,
+              game_type: 'tequity_originals',
+              currency: currency,
+              timestamp: Math.floor(Date.now() / 1000)
+            }).catch(err => console.error('iBankroll publish error:', err.message))
+          })
+        }
       } else if (type === 'deposit') {
         // Deposit = Win (add to balance)
         const balance_before = userWallet.amount;
@@ -357,31 +433,22 @@ export default class TequityTransactionService extends ServiceBase {
           actionType: 'CREDIT'
         }
 
-        await CasinoTransactionModel.create(transactionData, {
+        const createdTransaction = await CasinoTransactionModel.create(transactionData, {
           transaction: sequelizeTransaction
         })
 
-        // Publish to iBankroll (non-blocking, status: settled)
-        if (roundFinished && roundId) {
-          this.publishToIBankroll(transactionId, {
-            amount: parseFloat(amount),
-            payout: newBalance > balance_before ? newBalance - balance_before : 0,
-            balance_before,
-            balance_after: newBalance,
-            status: 'settled',
-            provider_response: {
-              game: game || name,
-              round_id: roundId,
-              category: category,
-              jackpot_amount: jackpotAmount,
-              campaign_data: campaignData
-            },
-            round_closed: true,
-            game_type: 'tequity_originals',
-            currency: currency,
-            timestamp: Math.floor(Date.now() / 1000)
-          }).catch(err => console.error('iBankroll publish error:', err.message))
-        }
+        console.log('Tequity Deposit - updating wallet sources for wagering tracking', transactionAmount)
+
+        // Import the wallet source balance update service
+        const UpdateWalletSourceBalancesService = (await import('../wagering/updateWalletSourceBalances.service.js')).default
+
+        // Update wallet source balances - add winning amount to track profit
+        await UpdateWalletSourceBalancesService.execute({
+          userId: user.id,
+          userWalletId: userWallet.id,
+          changeAmount: transactionAmount,
+          changeType: 'win'
+        }, this.context)
 
         // Emit socket events
         if (WalletEmitter) {
@@ -400,6 +467,30 @@ export default class TequityTransactionService extends ServiceBase {
         }
 
         console.log('Deposit processed successfully:', transactionAmount)
+
+          // Publish to iBankroll (non-blocking, status: settled) ONLY after transaction is committed
+          if (roundFinished && roundId && createdTransaction && sequelizeTransaction) {
+            sequelizeTransaction.afterCommit(() => {
+              this.publishToIBankroll(createdTransaction.transactionId, {
+                amount: parseFloat(amount),
+                payout: newBalance > balance_before ? newBalance - balance_before : 0,
+                balance_before,
+                balance_after: newBalance,
+                status: 'settled',
+                provider_response: {
+                  game: game || name,
+                  round_id: roundId,
+                  category: category,
+                  jackpot_amount: jackpotAmount,
+                  campaign_data: campaignData
+                },
+                round_closed: true,
+                game_type: 'tequity_originals',
+                currency: currency,
+                timestamp: Math.floor(Date.now() / 1000)
+              }).catch(err => console.error('iBankroll publish error:', err.message))
+            })
+          }
       }
 
       // Prepare response
