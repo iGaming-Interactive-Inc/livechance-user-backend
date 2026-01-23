@@ -52,9 +52,10 @@ const postPlaceHostBetSchemas = {
       },
       currencyId: { type: 'string' },
       meetingId: { type: 'string' },
-      isCreatorMode: { type: 'boolean' }
+      isCreatorMode: { type: 'boolean' },
+      clientSeed: { type: 'string' }
     },
-    required: ['betDetails', 'currencyId', 'meetingId']
+    required: ['betDetails', 'currencyId', 'meetingId', 'clientSeed']
   }
 }
 
