@@ -288,6 +288,38 @@ export default class VegasDebitCallbackService extends ServiceBase {
 
       // End of XP calculation job code
 
+      // Prepare iBankroll payload (debit = bet placed)
+      const balance_before = Number(userWallet.amount) + Number(debitAmount);
+      const balance_after = Number(newBalance);
+      const status = 'placed';
+      const amount = Number(debitAmount);
+      const payout = 0;
+      const provider_response = {
+        game_id: game_id,
+        game_type: game_type,
+        game_provider: game_provider,
+        note: note,
+        amount_type: amount_type,
+        context: context
+      };
+      const ibankrollPayload = {
+        amount,
+        payout,
+        balance_before,
+        balance_after,
+        status,
+        provider_response,
+        round_closed: false,
+        currency,
+        game_type: 'vegas_software'
+      };
+
+      // Publish to iBankroll only after DB commit
+      sequelizeTransaction.afterCommit(() => {
+        this.publishToIBankroll(game_transaction_id, ibankrollPayload)
+          .catch(err => console.error('iBankroll publish error (debit):', err.message));
+      });
+
       return response
     } catch (error) {
       console.error('Error in VegasDebitCallbackService:', error)

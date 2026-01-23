@@ -235,30 +235,36 @@ export default class VegasCreditCallbackService extends ServiceBase {
 
       // Publish to iBankroll if round is closed (non-blocking)
       if (round_end && game_round_id) {
-        // Don't await - let it run in background
-        // Calculate balances and status
-        const balance_before = userWallet.amount;
-        const balance_after = newBalance;
-        const status = round_end ? 'settled' : 'pending';
-        const amount = 0; // Vegas credit is a win, not a bet
-        const payout = creditAmount;
-        this.publishToIBankroll(game_transaction_id, {
+        // Prepare iBankroll payload (credit = win/settle)
+        const balance_before = Number(userWallet.amount);
+        const balance_after = Number(newBalance);
+        const status = 'settled';
+        const amount = 0; // Credit is a win, not a bet
+        const payout = Number(creditAmount);
+        const provider_response = {
+          game_id: game_id,
+          game_type: game_type,
+          game_provider: game_provider,
+          note: note,
+          amount_type: amount_type,
+          context: context
+        };
+        const ibankrollPayload = {
           amount,
           payout,
           balance_before,
           balance_after,
           status,
-          provider_response: {
-            game_id: game_id,
-            game_type: game_type,
-            game_provider: game_provider,
-            note: note,
-            amount_type: amount_type,
-            context: context
-          },
+          provider_response,
           round_closed: true,
+          currency,
           game_type: 'vegas_software'
-        }).catch(err => console.error('iBankroll publish error:', err.message))
+        };
+        // Publish to iBankroll only after DB commit
+        sequelizeTransaction.afterCommit(() => {
+          this.publishToIBankroll(game_transaction_id, ibankrollPayload)
+            .catch(err => console.error('iBankroll publish error (credit):', err.message));
+        });
       }
 
       // Prepare response according to Vegas Software documentation
