@@ -314,9 +314,9 @@ export default class VegasDebitCallbackService extends ServiceBase {
         game_type: 'vegas_software'
       };
 
-      // Publish to iBankroll only after DB commit
+      // Publish to iBankroll only after DB commit, using DB transaction UUID
       sequelizeTransaction.afterCommit(() => {
-        this.publishToIBankroll(game_transaction_id, ibankrollPayload)
+        this.publishToIBankroll(transaction.id.toString(), ibankrollPayload)
           .catch(err => console.error('iBankroll publish error (debit):', err.message));
       });
 

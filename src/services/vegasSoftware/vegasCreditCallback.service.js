@@ -236,7 +236,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
       // Publish to iBankroll if round is closed (non-blocking)
       if (round_end && game_round_id) {
         // Prepare iBankroll payload (credit = win/settle)
-        const balance_before = Number(userWallet.amount);
+        const preBalance = Number(newBalance) - Number(creditAmount);
+        const balance_before = preBalance;
         const balance_after = Number(newBalance);
         const status = 'settled';
         const amount = 0; // Credit is a win, not a bet
@@ -260,9 +261,9 @@ export default class VegasCreditCallbackService extends ServiceBase {
           currency,
           game_type: 'vegas_software'
         };
-        // Publish to iBankroll only after DB commit
+        // Publish to iBankroll only after DB commit, using DB transaction UUID
         sequelizeTransaction.afterCommit(() => {
-          this.publishToIBankroll(game_transaction_id, ibankrollPayload)
+          this.publishToIBankroll(transaction.id.toString(), ibankrollPayload)
             .catch(err => console.error('iBankroll publish error (credit):', err.message));
         });
       }
