@@ -263,7 +263,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
         };
         // Publish to iBankroll only after DB commit, using DB transaction UUID
         sequelizeTransaction.afterCommit(() => {
-          this.publishToIBankroll(transaction.id.toString(), ibankrollPayload)
+          this.publishToIBankroll(transaction.transactionId.toString(), ibankrollPayload)
             .catch(err => console.error('iBankroll publish error (credit):', err.message));
         });
       }
