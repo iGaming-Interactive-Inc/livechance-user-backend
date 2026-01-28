@@ -91,31 +91,38 @@ export default class TequityOriginalsController {
    */
   static handleTequityErrors (res, serviceResult, defaultStatusCode = 400) {
     const errors = serviceResult?.errors || {}
-    const serviceName = serviceResult?.constructor?.name || 'UnknownService'
-    const serviceErrors = errors[serviceName] || {}
 
-    if (Object.keys(serviceErrors).length > 0) {
-      // Get the first error
-      const errorKey = Object.keys(serviceErrors)[0]
-      const errorMessage = serviceErrors[errorKey]
+    // The errors object has service name as keys
+    const serviceNames = Object.keys(errors)
 
-      const errorResponse = TequityOriginalsController.mapErrorTypeToTequityResponse(errorKey)
-      const statusCode = TequityOriginalsController.getStatusCodeFromErrorCode(errorResponse.code)
+    if (serviceNames.length > 0) {
+      const serviceName = serviceNames[0]
+      const serviceErrors = errors[serviceName] || {}
 
-      res.status(statusCode).json({
-        error: {
-          code: errorResponse.code,
-          message: errorMessage || errorResponse.message
-        }
-      })
-    } else {
-      res.status(defaultStatusCode).json({
-        error: {
-          code: 'UNKNOWN',
-          message: 'An error occurred while processing the request'
-        }
-      })
+      const errorKeys = Object.keys(serviceErrors)
+      if (errorKeys.length > 0) {
+        const errorKey = errorKeys[0]
+        const errorMessage = serviceErrors[errorKey]
+
+        const errorResponse = TequityOriginalsController.mapErrorTypeToTequityResponse(errorKey)
+        const statusCode = TequityOriginalsController.getStatusCodeFromErrorCode(errorResponse.code)
+
+        return res.status(statusCode).json({
+          error: {
+            code: errorResponse.code,
+            message: errorMessage || errorResponse.message
+          }
+        })
+      }
     }
+
+    // Default fallback
+    res.status(defaultStatusCode).json({
+      error: {
+        code: 'UNKNOWN',
+        message: 'An error occurred while processing the request'
+      }
+    })
   }
 
   /**

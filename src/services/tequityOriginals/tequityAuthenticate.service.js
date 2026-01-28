@@ -173,9 +173,9 @@ export default class TequityAuthenticateService extends ServiceBase {
         currency: getTequityMappedCurrency(currency.toLowerCase()),
         brand: config.get('app.appName') || 'LiveChance Casino',
         nickname: user.user_name || user.email.split('@')[0],
-        gender: user.gender || undefined,
-        country: user.country_code?.toLowerCase() || undefined,
-        jurisdiction: user.jurisdiction?.toUpperCase() || undefined,
+        gender: (user.gender === 'm' || user.gender === 'f') ? user.gender : '',
+        country: user.country_code?.toLowerCase() || '',
+        jurisdiction: user.jurisdiction?.toLowerCase() || '',
         sessionData: sessionData,
         campaignTypes: ['freeBets', 'tournament', 'prizeDrop']
       }
