@@ -26,7 +26,7 @@ export default class TequityOriginalsController {
       TequityPlayerUnauthorized: { code: 'PLAYER_UNAUTHORIZED', message: 'Could not authorize the player' },
       TequityServerUnauthorized: { code: 'SERVER_UNAUTHORIZED', message: 'Could not authorize the server' },
       TequitySessionExpired: { code: 'SESSION_EXPIRED', message: 'Player session has expired' },
-      TequityInvalidSessionKey: { code: 'SESSION_EXPIRED', message: 'Invalid or expired session key' },
+      TequityInvalidSessionKey: { code: 'PLAYER_UNAUTHORIZED', message: 'Invalid or expired session key' },
       TequityInvalidHMAC: { code: 'SERVER_UNAUTHORIZED', message: 'Invalid HMAC signature' },
 
       // Balance and transaction errors
