@@ -16,6 +16,7 @@ import GetLiveStreamIsLikeStatusService from '../../services/userHost/liveStream
 import GetLikeCount from '../../services/userHost/isLikeCount.service'
 import GetBetDetails from '../../services/userHost/getBetDetails.service'
 import GetTotalLikeCount from '../../services/userHost/getTotalLikeCount.service'
+import UpdateLiveStreamDetailsService from '../../services/userHost/UpdateLiveStreamDetails.service'
 
 export default class UserHostController {
   static async endLiveStream (req, res, next) {
@@ -165,6 +166,15 @@ export default class UserHostController {
   static async totalLikeCount (req, res, next) {
     try {
       const { result, successful, errors } = await GetTotalLikeCount.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async updateLiveStreamDetails (req, res, next) {
+    try {
+      const { result, successful, errors } = await UpdateLiveStreamDetailsService.execute(req.body, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)

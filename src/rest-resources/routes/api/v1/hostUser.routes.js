@@ -59,6 +59,17 @@ const getHostDetailsSchemas = {
   }
 }
 
+const updateLiveStreamingDetailsSchemas = {
+  bodySchema: {
+    type: 'object',
+    properties: {
+      meetingId: { type: 'string' },
+      numberOfUsersJoined: { type: ['number', 'string'] }
+    },
+    required: ['meetingId', 'numberOfUsersJoined']
+  },
+}
+
 // const postLiveStreamSchema = {
 //   bodySchema: {
 //     type: 'object',
@@ -155,6 +166,16 @@ userHostRoutes
     // authenticationMiddleWare,
     requestValidationMiddleware(),
     UserHostController.getLiveStreamDetails,
+    responseValidationMiddleware()
+  )
+
+userHostRoutes
+  .route('/update-live-stream-details')
+  .put(
+    contextMiddleware(),
+    authenticationMiddleWare,
+    requestValidationMiddleware(updateLiveStreamingDetailsSchemas),
+    UserHostController.updateLiveStreamDetails,
     responseValidationMiddleware()
   )
 
