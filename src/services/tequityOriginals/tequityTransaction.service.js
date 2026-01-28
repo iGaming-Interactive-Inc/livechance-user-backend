@@ -232,8 +232,8 @@ export default class TequityTransactionService extends ServiceBase {
         }
       }
 
-      // Check if round is already finished
-      if (roundId && roundFinished) {
+      // Check if round is already finished (for both deposits and withdrawals)
+      if (roundId) {
         const roundFinishedTransaction = await CasinoTransactionModel.findOne({
           where: {
             roundId: roundId,
@@ -244,6 +244,10 @@ export default class TequityTransactionService extends ServiceBase {
 
         if (roundFinishedTransaction) {
           console.error('Round already finished:', roundId)
+          // For deposits to finished rounds, return UNKNOWN error as per test requirements
+          if (type === 'deposit') {
+            return this.addError('TequityUnknownError', 'Cannot accept deposit - round already finished')
+          }
           return this.addError('TequityRoundFinished', 'Cannot accept transaction - round already finished')
         }
       }
@@ -253,15 +257,27 @@ export default class TequityTransactionService extends ServiceBase {
 
       // Process transaction based on type
       if (type === 'withdraw') {
-        // Withdraw = Bet (deduct from balance)
-        if (userWallet.amount < transactionAmount) {
-          console.error('Insufficient balance for withdraw:', userWallet.amount, 'vs', transactionAmount)
-          return this.addError('TequityInsufficientFunds', 'Insufficient balance')
+        // Check if this is a free bet (campaignType: 'freeBets')
+        const isFreeBet = campaignType === 'freeBets'
+
+        // Withdraw = Bet (deduct from balance UNLESS it's a free bet)
+        if (!isFreeBet) {
+          if (userWallet.amount < transactionAmount) {
+            console.error('Insufficient balance for withdraw:', userWallet.amount, 'vs', transactionAmount)
+            return this.addError('TequityInsufficientFunds', 'Insufficient balance')
+          }
         }
 
         const balance_before = userWallet.amount;
-        newBalance = minus(userWallet.amount, transactionAmount)
-        await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
+
+        // Free bets don't affect balance
+        if (isFreeBet) {
+          newBalance = userWallet.amount
+          console.log('Free bet withdrawal - balance unchanged:', newBalance)
+        } else {
+          newBalance = minus(userWallet.amount, transactionAmount)
+          await userWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
+        }
 
         // Create transaction record
         const transactionData = {
@@ -294,7 +310,7 @@ export default class TequityTransactionService extends ServiceBase {
           transaction: sequelizeTransaction
         })
 
-       
+
 
         // Emit socket event for wallet update
         if (WalletEmitter) {
@@ -440,7 +456,7 @@ export default class TequityTransactionService extends ServiceBase {
           transaction: sequelizeTransaction
         })
 
-       
+
 
         console.log('Tequity Deposit - updating wallet sources for wagering tracking', transactionAmount)
 
