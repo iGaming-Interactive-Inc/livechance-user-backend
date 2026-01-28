@@ -4,6 +4,7 @@ import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
 import moment from 'moment'
 import { PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS, TRANSACTION_TYPES, USER_TYPES } from '../../libs/constants'
+import { v4 as uuidv4 } from 'uuid'
 // import { v4 as uuidv4 } from 'uuid'
 
 const schema = {
@@ -159,6 +160,57 @@ export default class CreatePaymentPageService extends ServiceBase {
         receivedAmount: sweepPackage.sweepCoin
       }
 
+      const createdTransaction = await PaymentTransactionModel.create(scWalletTransactionObj, { transaction: sequelizeTransaction })
+
+      // Non-blocking publish to admin /transactions (iBankroll)
+      try {
+        const adminBackendUrl = config.get('admin_backend_app_url')
+        const basicAuthUsername = config.get('basic_auth.username')
+        const basicAuthPassword = config.get('basic_auth.password')
+        const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+        const url = `${adminBackendUrl}/api/v1/ibankroll/transactions`
+
+        const payload = {
+          transaction_id: createdTransaction.transactionId,
+          message_id: uuidv4(),
+          user_id: String(userId),
+          type: 'deposit',
+          status: 'CREATED',
+          amount: Number(sweepPackage.amountInUsd),
+          currency: String(this.args.currencyCode || 'USD').toUpperCase(),
+          processed_amount: null,
+          processed_currency: null,
+          payment_method: 'breezecash',
+          payment_provider: 'breezepay',
+          transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+          metadata: {
+            page_id: pageId,
+            package_id: sweepPackage.id,
+            sweep_coin: sweepPackage.sweepCoin,
+            gold_coin: sweepPackage.goldCoin,
+            bonus_percentage: sweepPackage.bonusPercentage
+          }
+        }
+
+        await axios.post(url, payload, {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Basic ${basicAuthToken}`
+          },
+          timeout: 5000
+        })
+      } catch (e) {
+        console.error('Non-blocking iBankroll publish (deposit CREATED) failed:', e.message)
+        if (e.response) {
+          console.error('iBankroll publish error details:', {
+            status: e.response.status,
+            statusText: e.response.statusText,
+            url: e.config?.url,
+            data: e.response.data
+          })
+        }
+      }
+
       // const gcWalletTransactionObj = {
       //   actioneeType: USER_TYPES.USER,
       //   actioneeId: userId,
@@ -179,7 +231,7 @@ export default class CreatePaymentPageService extends ServiceBase {
       //   receivedAmount: sweepPackage.goldCoin,
       // }
 
-      await PaymentTransactionModel.create(scWalletTransactionObj, { transaction: sequelizeTransaction })
+      // already created above
       // await PaymentTransactionModel.create(gcWalletTransactionObj, { transaction: sequelizeTransaction })
 
       return { data: response.data, successful: true }

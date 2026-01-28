@@ -196,6 +196,49 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         }
         await transaction.save({ transaction: sequelizeTransaction })
 
+        // Non-blocking publish to admin /transactions (iBankroll) for deposit PROCESSED
+        try {
+          const adminBackendUrl = (await import('../../configs/app.config')).default.get('admin_backend_app_url')
+          const configModule = (await import('../../configs/app.config')).default
+          const basicAuthUsername = configModule.get('basic_auth.username')
+          const basicAuthPassword = configModule.get('basic_auth.password')
+          const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+          const url = `${adminBackendUrl}/api/v1/ibankroll/transactions`
+          const { v4: uuidv4 } = await import('uuid')
+
+          const payload = {
+            transaction_id: transaction.transactionId,
+            message_id: uuidv4(),
+            user_id: String(userId),
+            type: 'deposit',
+            status: 'PROCESSED',
+            amount: Number(sweepPackage.amountInUsd),
+            currency: 'USD',
+            processed_amount: Number(sweepPackage.amountInUsd),
+            processed_currency: 'USD',
+            payment_method: 'breezecash',
+            payment_provider: 'breezepay',
+            transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+            metadata: {
+              page_id: transaction.paymentGatewayTxnId,
+              package_id: packageDetails.packageId,
+              total_sweep_coin: totalSweepCoin,
+              gold_coin: goldCoin
+            }
+          }
+
+          const axiosMod = await import('axios')
+          await axiosMod.default.post(url, payload, {
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Basic ${basicAuthToken}`
+            },
+            timeout: 5000
+          })
+        } catch (e) {
+          console.error('Non-blocking iBankroll publish (deposit PROCESSED) failed:', e.message)
+        }
+
         // Create separate transaction for GC
         // await PaymentTransactionModel.create({
         //   actioneeType: USER_TYPES.USER,
@@ -252,10 +295,68 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
       } else if (status === 'EXPIRED' || status === 'CANCELLED') {
         transaction.status = TRANSACTION_STATUS[status]
         await transaction.save({ transaction: sequelizeTransaction })
+        // Non-blocking publish for expired/cancelled
+        try {
+          const configModule = (await import('../../configs/app.config')).default
+          const adminBackendUrl = configModule.get('admin_backend_app_url')
+          const basicAuthUsername = configModule.get('basic_auth.username')
+          const basicAuthPassword = configModule.get('basic_auth.password')
+          const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+          const { v4: uuidv4 } = await import('uuid')
+          const axiosMod = await import('axios')
+          await axiosMod.default.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+            transaction_id: transaction.transactionId,
+            message_id: uuidv4(),
+            user_id: String(transaction.actioneeId),
+            type: 'deposit',
+            status: status,
+            amount: Number(transaction.amount),
+            currency: 'USD',
+            transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+            metadata: { page_id: transaction.paymentGatewayTxnId }
+          }, {
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Basic ${basicAuthToken}`
+            },
+            timeout: 5000
+          })
+        } catch (e) {
+          console.error(`Non-blocking iBankroll publish (deposit ${status}) failed:`, e.message)
+        }
         return { status: 200, message: `Transaction ${status.toLowerCase()}` }
       } else if (status === 'PENDING') {
         transaction.status = TRANSACTION_STATUS.PENDING
         await transaction.save({ transaction: sequelizeTransaction })
+        // Non-blocking publish for pending
+        try {
+          const configModule = (await import('../../configs/app.config')).default
+          const adminBackendUrl = configModule.get('admin_backend_app_url')
+          const basicAuthUsername = configModule.get('basic_auth.username')
+          const basicAuthPassword = configModule.get('basic_auth.password')
+          const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+          const { v4: uuidv4 } = await import('uuid')
+          const axiosMod = await import('axios')
+          await axiosMod.default.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+            transaction_id: transaction.transactionId,
+            message_id: uuidv4(),
+            user_id: String(transaction.actioneeId),
+            type: 'deposit',
+            status: 'PENDING',
+            amount: Number(transaction.amount),
+            currency: 'USD',
+            transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+            metadata: { page_id: transaction.paymentGatewayTxnId }
+          }, {
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Basic ${basicAuthToken}`
+            },
+            timeout: 5000
+          })
+        } catch (e) {
+          console.error('Non-blocking iBankroll publish (deposit PENDING) failed:', e.message)
+        }
         return { status: 200, message: 'Transaction pending' }
       }
 

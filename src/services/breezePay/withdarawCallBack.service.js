@@ -7,6 +7,9 @@ import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { deductFromWalletSources } from '../../helpers/walletSync.helper'
 import CalculateRedeemableBalanceService from '../redemption/calculateRedeemableBalance.service'
 import { verifyBreezeWebhookSignature, logWebhookEvent } from '../../helpers/breezeWebhook.helper'
+import axios from 'axios'
+import config from '../../configs/app.config'
+import { v4 as uuidv4 } from 'uuid'
 
 const schema = {
   type: 'object',
@@ -83,10 +86,16 @@ export default class WithdrawalCallbackService extends ServiceBase {
         id: pageId,
         status: paymentStatus,
         pendingStatus,
-        amount: withdrawAmountInCents
+        amount: withdrawAmountInCents,
+        fundingCurrency
       } = payoutData
 
       const withdrawAmount = withdrawAmountInCents / 100 // Convert cents to standard currency unit
+
+      // Sanitize currency to ISO 4217 3-letter uppercase; map tokens like USDC → USD
+      const publishCurrency = /^[A-Z]{3}$/.test(String(fundingCurrency || '').toUpperCase())
+        ? String(fundingCurrency).toUpperCase()
+        : 'USD'
 
       console.log(`\n==========withdrawAmount ${withdrawAmount} BREEZE WITHDRAWAL WEBHOOK RECEIVED ==========`)
 
@@ -155,6 +164,27 @@ export default class WithdrawalCallbackService extends ServiceBase {
           transaction.status = TRANSACTION_STATUS.CREATED
           transaction.comments = 'Payout page has been created successfully'
           await transaction.save({ transaction: sequelizeTransaction })
+          // Non-blocking publish
+          try {
+            const adminBackendUrl = config.get('admin_backend_app_url')
+            const basicAuthUsername = config.get('basic_auth.username')
+            const basicAuthPassword = config.get('basic_auth.password')
+            const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+            await axios.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+              transaction_id: transaction.transactionId,
+              message_id: uuidv4(),
+              user_id: String(userId),
+              type: 'withdrawal',
+              status: 'CREATED',
+              amount: withdrawAmount,
+              currency: publishCurrency,
+              transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+              metadata: { page_id: pageId }
+            }, {
+              headers: { 'Content-Type': 'application/json', Authorization: `Basic ${basicAuthToken}` },
+              timeout: 5000
+            })
+          } catch (e) { console.error('iBankroll publish (withdrawal CREATED) failed:', e.message) }
           WalletEmitter.emitUserWalletBalance({
             ...walletInfo.toJSON()
           }, walletInfo.ownerId)
@@ -186,6 +216,27 @@ export default class WithdrawalCallbackService extends ServiceBase {
           }
 
           await transaction.save({ transaction: sequelizeTransaction })
+          // Non-blocking publish
+          try {
+            const adminBackendUrl = config.get('admin_backend_app_url')
+            const basicAuthUsername = config.get('basic_auth.username')
+            const basicAuthPassword = config.get('basic_auth.password')
+            const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+            await axios.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+              transaction_id: transaction.transactionId,
+              message_id: uuidv4(),
+              user_id: String(userId),
+              type: 'withdrawal',
+              status: 'PENDING',
+              amount: withdrawAmount,
+              currency: publishCurrency,
+              transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+              metadata: { page_id: pageId, pending_status: pendingStatus }
+            }, {
+              headers: { 'Content-Type': 'application/json', Authorization: `Basic ${basicAuthToken}` },
+              timeout: 5000
+            })
+          } catch (e) { console.error('iBankroll publish (withdrawal PENDING) failed:', e.message) }
           WalletEmitter.emitUserWalletBalance({
             ...walletInfo.toJSON()
           }, walletInfo.ownerId)
@@ -196,6 +247,27 @@ export default class WithdrawalCallbackService extends ServiceBase {
           transaction.status = TRANSACTION_STATUS.PROCESSING
           transaction.comments = 'Breeze is processing the payout through third-party providers'
           await transaction.save({ transaction: sequelizeTransaction })
+          // Non-blocking publish
+          try {
+            const adminBackendUrl = config.get('admin_backend_app_url')
+            const basicAuthUsername = config.get('basic_auth.username')
+            const basicAuthPassword = config.get('basic_auth.password')
+            const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+            await axios.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+              transaction_id: transaction.transactionId,
+              message_id: uuidv4(),
+              user_id: String(userId),
+              type: 'withdrawal',
+              status: 'PROCESSING',
+              amount: withdrawAmount,
+              currency: publishCurrency,
+              transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+              metadata: { page_id: pageId }
+            }, {
+              headers: { 'Content-Type': 'application/json', Authorization: `Basic ${basicAuthToken}` },
+              timeout: 5000
+            })
+          } catch (e) { console.error('iBankroll publish (withdrawal PROCESSING) failed:', e.message) }
           WalletEmitter.emitUserWalletBalance({
             ...walletInfo.toJSON(),
             closePayoutPage: true
@@ -249,6 +321,27 @@ export default class WithdrawalCallbackService extends ServiceBase {
           transaction.isSuccess = true
           transaction.comments = 'Funds successfully sent to customer (crypto confirmed or bank accepted)'
           await transaction.save({ transaction: sequelizeTransaction })
+          // Non-blocking publish
+          try {
+            const adminBackendUrl = config.get('admin_backend_app_url')
+            const basicAuthUsername = config.get('basic_auth.username')
+            const basicAuthPassword = config.get('basic_auth.password')
+            const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+            await axios.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+              transaction_id: transaction.transactionId,
+              message_id: uuidv4(),
+              user_id: String(userId),
+              type: 'withdrawal',
+              status: 'PROCESSED',
+              amount: withdrawAmount,
+              currency: publishCurrency,
+              transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+              metadata: { page_id: pageId }
+            }, {
+              headers: { 'Content-Type': 'application/json', Authorization: `Basic ${basicAuthToken}` },
+              timeout: 5000
+            })
+          } catch (e) { console.error('iBankroll publish (withdrawal PROCESSED) failed:', e.message) }
 
           // Emit wallet update with new scCoin values
           WalletEmitter.emitUserWalletBalance({
@@ -264,6 +357,27 @@ export default class WithdrawalCallbackService extends ServiceBase {
           walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
           await walletInfo.save({ transaction: sequelizeTransaction })
           await transaction.save({ transaction: sequelizeTransaction })
+          // Non-blocking publish
+          try {
+            const adminBackendUrl = config.get('admin_backend_app_url')
+            const basicAuthUsername = config.get('basic_auth.username')
+            const basicAuthPassword = config.get('basic_auth.password')
+            const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+            await axios.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+              transaction_id: transaction.transactionId,
+              message_id: uuidv4(),
+              user_id: String(userId),
+              type: 'withdrawal',
+              status: 'REFUNDED',
+              amount: withdrawAmount,
+              currency: publishCurrency,
+              transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+              metadata: { page_id: pageId }
+            }, {
+              headers: { 'Content-Type': 'application/json', Authorization: `Basic ${basicAuthToken}` },
+              timeout: 5000
+            })
+          } catch (e) { console.error('iBankroll publish (withdrawal REFUNDED) failed:', e.message) }
           WalletEmitter.emitUserWalletBalance({
             ...walletInfo.toJSON(),
             closePayoutPage: true
@@ -277,6 +391,27 @@ export default class WithdrawalCallbackService extends ServiceBase {
           walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
           await walletInfo.save({ transaction: sequelizeTransaction })
           await transaction.save({ transaction: sequelizeTransaction })
+          // Non-blocking publish
+          try {
+            const adminBackendUrl = config.get('admin_backend_app_url')
+            const basicAuthUsername = config.get('basic_auth.username')
+            const basicAuthPassword = config.get('basic_auth.password')
+            const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+            await axios.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+              transaction_id: transaction.transactionId,
+              message_id: uuidv4(),
+              user_id: String(userId),
+              type: 'withdrawal',
+              status: 'CANCELLED',
+              amount: withdrawAmount,
+              currency: publishCurrency,
+              transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+              metadata: { page_id: pageId }
+            }, {
+              headers: { 'Content-Type': 'application/json', Authorization: `Basic ${basicAuthToken}` },
+              timeout: 5000
+            })
+          } catch (e) { console.error('iBankroll publish (withdrawal CANCELLED) failed:', e.message) }
           WalletEmitter.emitUserWalletBalance({
             ...walletInfo.toJSON(),
             closePayoutPage: true
@@ -290,6 +425,27 @@ export default class WithdrawalCallbackService extends ServiceBase {
           walletInfo.amount = plus(walletInfo.amount, withdrawAmount)
           await walletInfo.save({ transaction: sequelizeTransaction })
           await transaction.save({ transaction: sequelizeTransaction })
+          // Non-blocking publish
+          try {
+            const adminBackendUrl = config.get('admin_backend_app_url')
+            const basicAuthUsername = config.get('basic_auth.username')
+            const basicAuthPassword = config.get('basic_auth.password')
+            const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+            await axios.post(`${adminBackendUrl}/api/v1/ibankroll/transactions`, {
+              transaction_id: transaction.transactionId,
+              message_id: uuidv4(),
+              user_id: String(userId),
+              type: 'withdrawal',
+              status: 'EXPIRED',
+              amount: withdrawAmount,
+              currency: publishCurrency,
+              transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+              metadata: { page_id: pageId }
+            }, {
+              headers: { 'Content-Type': 'application/json', Authorization: `Basic ${basicAuthToken}` },
+              timeout: 5000
+            })
+          } catch (e) { console.error('iBankroll publish (withdrawal EXPIRED) failed:', e.message) }
           WalletEmitter.emitUserWalletBalance({
             ...walletInfo.toJSON(),
             closePayoutPage: true

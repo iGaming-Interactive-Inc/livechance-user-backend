@@ -5,6 +5,7 @@ import ajv from '../../libs/ajv'
 import { PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS, TRANSACTION_TYPES, USER_TYPES, MAX_DAILY_REDEMPTION_AMOUNT } from '../../libs/constants'
 import moment from 'moment'
 import { Op } from 'sequelize'
+import { v4 as uuidv4 } from 'uuid'
 
 const schema = {
   type: 'object',
@@ -151,7 +152,42 @@ export default class CreatePayoutService extends ServiceBase {
         receivedAmount: +this.args.amount
       }
 
-      await PaymentTransactionModel.create(scWalletTransactionObj, { transaction: sequelizeTransaction })
+      const createdTransaction = await PaymentTransactionModel.create(scWalletTransactionObj, { transaction: sequelizeTransaction })
+
+      // Non-blocking publish to admin /transactions (iBankroll)
+      try {
+        const adminBackendUrl = config.get('admin_backend_app_url')
+        const basicAuthUsername = config.get('basic_auth.username')
+        const basicAuthPassword = config.get('basic_auth.password')
+        const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+        const url = `${adminBackendUrl}/api/v1/ibankroll/transactions`
+
+        const payload = {
+          transaction_id: createdTransaction.transactionId,
+          message_id: uuidv4(),
+          user_id: String(userId),
+          type: 'withdrawal',
+          status: 'CREATED',
+          amount: +this.args.amount,
+          currency: String(this.args.currencyCode || 'USD').toUpperCase(),
+          processed_amount: null,
+          processed_currency: null,
+          payment_method: 'breezecash',
+          payment_provider: 'breezepay',
+          transaction_unix_timestamp: Math.floor(Date.now() / 1000),
+          metadata: { page_id: pageId }
+        }
+
+        await axios.post(url, payload, {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Basic ${basicAuthToken}`
+          },
+          timeout: 5000
+        })
+      } catch (e) {
+        console.error('Non-blocking iBankroll publish (withdrawal CREATED) failed:', e.message)
+      }
 
       return { data: response.data, successful: true }
     } catch (error) {

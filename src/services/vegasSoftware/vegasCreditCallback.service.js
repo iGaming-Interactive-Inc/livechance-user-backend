@@ -45,7 +45,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
    */
   async publishToIBankroll (transactionId, payload = {}) {
     try {
-      const adminBackendUrl = config.get('admin_backend_app_url') || 'http://admin-backend:8080'
+      const adminBackendUrl = config.get('admin_backend_app_url')
       const basicAuthUsername = config.get('basic_auth.username')
       const basicAuthPassword = config.get('basic_auth.password')
       const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')

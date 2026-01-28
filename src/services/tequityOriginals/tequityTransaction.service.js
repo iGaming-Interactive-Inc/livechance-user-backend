@@ -83,7 +83,7 @@ export default class TequityTransactionService extends ServiceBase {
     console.log('========publishToIBankroll=======')
     console.log('Publishing to iBankroll:', { transactionId, payload })
     try {
-      const adminBackendUrl = config.get('admin_backend_app_url') || 'http://admin-backend:8080'
+      const adminBackendUrl = config.get('admin_backend_app_url')
       const basicAuthUsername = config.get('basic_auth.username')
       const basicAuthPassword = config.get('basic_auth.password')
       const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
