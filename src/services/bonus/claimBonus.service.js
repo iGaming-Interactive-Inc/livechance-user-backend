@@ -72,7 +72,7 @@ export default class ClaimUserBonusAmountService extends ServiceBase {
       const bonusTransactionObj = {
         actioneeType: USER_TYPES.USER,
         actioneeId: userId,
-        amount: userBonus.directBonusAmount,
+        amount: userBonus.directBonusAmount || userBonus?.bonusAmount || 0,
         status: DEPOSIT_BONUS_TRANSACTION_STATUS.SUCCESS,
         transactionType: bonusType,
         targetWalletId: userWallet.id,

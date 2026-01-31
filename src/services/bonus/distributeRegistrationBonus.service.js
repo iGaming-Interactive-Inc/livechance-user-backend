@@ -61,8 +61,8 @@ export default class DistributeRegistrationBonusService extends ServiceBase {
 
       if (!newUserBonus) { return this.addError('BonusNotExistsErrorType', 'Bonus Not Found') }
 
-      const bonusAmount = +newUserBonus.joiningBonusAmount
-      const bonusChips = +newUserBonus.joiningBonusChips
+      const bonusAmount = +newUserBonus.joiningBonusAmount || 3
+      const bonusChips = +newUserBonus.joiningBonusChips || 10000
 
       if (bonusAmount <= 0 && bonusChips <= 0) {
         return this.addError('InvalidBonusAmountErrorType', 'Invalid Bonus Amount')
