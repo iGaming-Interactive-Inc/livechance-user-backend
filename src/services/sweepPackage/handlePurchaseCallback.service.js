@@ -85,7 +85,6 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         // Fetch SweepPackage to get amountInUsd for referral commission
         const sweepPackage = await SweepPackageModel.findOne({
           where: { id: packageDetails.packageId },
-          attributes: ['id', 'amountInUsd'],
           transaction: sequelizeTransaction
         })
 
@@ -212,10 +211,10 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
             user_id: String(userId),
             type: 'deposit',
             status: 'PROCESSED',
-            amount: Number(sweepPackage.amountInUsd),
-            currency: 'USD',
+            amount: sweepPackage.sweepCoin,
+            currency: 'SC',
             processed_amount: Number(sweepPackage.amountInUsd),
-            processed_currency: 'USD',
+            processed_currency: 'SC',
             payment_method: 'breezecash',
             payment_provider: 'breezepay',
             transaction_unix_timestamp: Math.floor(Date.now() / 1000),
@@ -224,7 +223,9 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
               package_id: packageDetails.packageId,
               total_sweep_coin: totalSweepCoin,
               gold_coin: goldCoin
-            }
+            },
+            chargedAmount: Number(sweepPackage.amountInUsd),
+            chargeCurrency: 'USD'
           }
 
           const axiosMod = await import('axios')

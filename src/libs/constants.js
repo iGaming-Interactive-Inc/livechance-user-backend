@@ -196,7 +196,8 @@ export const TRANSACTION_STATUS = {
   UNPAID: 'unpaid',
   PAID: 'paid',
   CREATED: 'created',
-  PROCESSED: 'processed'
+  PROCESSED: 'processed',
+  SUCCESS: 'success'
 }
 
 export const WALLET_EMIT_TYPES = {

@@ -137,7 +137,7 @@ export default class CreatePaymentPageService extends ServiceBase {
       const scWalletTransactionObj = {
         actioneeType: USER_TYPES.USER,
         actioneeId: userId,
-        amount: sweepPackage.amountInUsd,
+        amount: sweepPackage.sweepCoin,
         targetWalletId: scWallet.id,
         status: TRANSACTION_STATUS.UNPAID,
         paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
@@ -154,6 +154,8 @@ export default class CreatePaymentPageService extends ServiceBase {
           goldCoin: sweepPackage.goldCoin,
           bonusPercentage: sweepPackage.bonusPercentage
         },
+        chargedAmount: sweepPackage.amountInUsd,
+        chargeCurrency: this.args.currencyCode,
         primaryWalletId: primaryCurrencyWallet.id,
         chargeCurrency: this.args.currencyCode,
         receivedCurrency: this.args.currencyCode,
@@ -176,8 +178,8 @@ export default class CreatePaymentPageService extends ServiceBase {
           user_id: String(userId),
           type: 'deposit',
           status: 'CREATED',
-          amount: Number(sweepPackage.amountInUsd),
-          currency: String(this.args.currencyCode || 'USD').toUpperCase(),
+          amount: sweepPackage.sweepCoin,
+          currency: 'SC',
           processed_amount: null,
           processed_currency: null,
           payment_method: 'breezecash',
@@ -189,7 +191,9 @@ export default class CreatePaymentPageService extends ServiceBase {
             sweep_coin: sweepPackage.sweepCoin,
             gold_coin: sweepPackage.goldCoin,
             bonus_percentage: sweepPackage.bonusPercentage
-          }
+          },
+          chargedAmount: sweepPackage.amountInUsd,
+          chargeCurrency: this.args.currencyCode || 'USD'
         }
 
         await axios.post(url, payload, {

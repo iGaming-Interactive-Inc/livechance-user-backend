@@ -133,6 +133,7 @@ export default class CreatePayoutService extends ServiceBase {
         actioneeType: USER_TYPES.USER,
         actioneeId: userId,
         amount: +this.args.amount,
+        currency: 'SC',
         sourceWalletId: scWallet.id,
         status: TRANSACTION_STATUS.CREATED,
         paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
@@ -147,6 +148,7 @@ export default class CreatePayoutService extends ServiceBase {
           sweepCoin: +this.args.amount
         },
         primaryWalletId: primaryCurrencyWallet.id,
+        chargedAmount: +this.args.amount,
         chargeCurrency: this.args.currencyCode,
         receivedCurrency: this.args.currencyCode,
         receivedAmount: +this.args.amount
@@ -169,13 +171,15 @@ export default class CreatePayoutService extends ServiceBase {
           type: 'withdrawal',
           status: 'CREATED',
           amount: +this.args.amount,
-          currency: String(this.args.currencyCode || 'USD').toUpperCase(),
+          currency: 'SC',
           processed_amount: null,
           processed_currency: null,
           payment_method: 'breezecash',
           payment_provider: 'breezepay',
           transaction_unix_timestamp: Math.floor(Date.now() / 1000),
-          metadata: { page_id: pageId }
+          metadata: { page_id: pageId },
+          chargedAmount: +this.args.amount,
+          chargeCurrency: this.args.currencyCode || 'USD'
         }
 
         await axios.post(url, payload, {

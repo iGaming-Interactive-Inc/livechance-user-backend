@@ -79,7 +79,7 @@ export default class PurchaseSweepPackageService extends ServiceBase {
     const transaction = await PaymentTransactionModel.create({
       actioneeType: 'USER',
       actioneeId: userId,
-      amount: parseFloat(sweepPackage.amountInUsd),
+      amount: sweepPackage.sweepCoin,
       status: 'pending',
       transactionType: 'deposit',
       targetWalletId: primaryWallet.walletId,
@@ -93,7 +93,9 @@ export default class PurchaseSweepPackageService extends ServiceBase {
         sweepCoin: parseFloat(sweepPackage.sweepCoin),
         bonusPercentage: parseFloat(sweepPackage.bonusPercentage),
         isPurchase: true
-      }
+      },
+      chargedAmount: parseFloat(sweepPackage.amountInUsd),
+      chargeCurrency: 'USD',
     }, {
       transaction: sequelizeTransaction
     })
