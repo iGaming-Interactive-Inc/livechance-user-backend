@@ -308,6 +308,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
         balance_before,
         balance_after,
         status,
+        edge: 100 - Number(game?.rtp),
         provider_response,
         round_closed: false,
         currency,

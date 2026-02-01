@@ -404,6 +404,7 @@ export default class TequityTransactionService extends ServiceBase {
               balance_before,
               balance_after: newBalance,
               status: 'pending',
+              edge: 100 - Number(TEQUITY_GAMES_RTP),
               provider_response: {
                 game: game || name,
                 round_id: roundId,
@@ -497,6 +498,7 @@ export default class TequityTransactionService extends ServiceBase {
                 balance_before,
                 balance_after: newBalance,
                 status: 'settled',
+                edge: 100 - Number(TEQUITY_GAMES_RTP),
                 provider_response: {
                   game: game || name,
                   round_id: roundId,
