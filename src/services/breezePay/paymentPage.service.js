@@ -123,16 +123,16 @@ export default class CreatePaymentPageService extends ServiceBase {
         transaction: sequelizeTransaction
       })
 
-      // const gcWallet = await WalletModel.findOne({
-      //   where: { ownerId: userId },
-      //   include: [{
-      //     model: CurrencyModel,
-      //     as: 'currency',
-      //     where: { code: 'GC' }
-      //   }],
-      //   lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
-      //   transaction: sequelizeTransaction
-      // })
+      const gcWallet = await WalletModel.findOne({
+        where: { ownerId: userId },
+        include: [{
+          model: CurrencyModel,
+          as: 'currency',
+          where: { code: 'GC' }
+        }],
+        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
+        transaction: sequelizeTransaction
+      })
 
       const scWalletTransactionObj = {
         actioneeType: USER_TYPES.USER,
@@ -158,11 +158,42 @@ export default class CreatePaymentPageService extends ServiceBase {
         chargeCurrency: this.args.currencyCode,
         primaryWalletId: primaryCurrencyWallet.id,
         chargeCurrency: this.args.currencyCode,
-        receivedCurrency: this.args.currencyCode,
+        receivedCurrency: 'SC',
         receivedAmount: sweepPackage.sweepCoin
       }
 
       const createdTransaction = await PaymentTransactionModel.create(scWalletTransactionObj, { transaction: sequelizeTransaction })
+
+      // Create GC transaction record
+      const gcWalletTransactionObj = {
+        actioneeType: USER_TYPES.USER,
+        actioneeId: userId,
+        amount: sweepPackage.goldCoin,
+        targetWalletId: gcWallet.id,
+        status: TRANSACTION_STATUS.UNPAID,
+        paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
+        paymentGateway: PAYMENT_GATEWAY.BREEZE_CASH,
+        transactionType: TRANSACTION_TYPES.DEPOSIT,
+        transactionDateTime: moment().format('yyyy-MM-DD:HH:mm:ss'),
+        currencyId: gcWallet.currencyId,
+        isSuccess: false,
+        paymentGatewayTxnId: `${pageId}-GC`,
+        moreDetails: {
+          isPurchase: true,
+          packageId: sweepPackage.id,
+          sweepCoin: sweepPackage.sweepCoin,
+          goldCoin: sweepPackage.goldCoin,
+          bonusPercentage: sweepPackage.bonusPercentage,
+          relatedScTransaction: createdTransaction.transactionId
+        },
+        chargedAmount: sweepPackage.amountInUsd,
+        chargeCurrency: this.args.currencyCode,
+        primaryWalletId: primaryCurrencyWallet.id,
+        receivedCurrency: 'GC',
+        receivedAmount: sweepPackage.goldCoin
+      }
+
+      await PaymentTransactionModel.create(gcWalletTransactionObj, { transaction: sequelizeTransaction })
 
       // Non-blocking publish to admin /transactions (iBankroll)
       try {
@@ -214,29 +245,6 @@ export default class CreatePaymentPageService extends ServiceBase {
           })
         }
       }
-
-      // const gcWalletTransactionObj = {
-      //   actioneeType: USER_TYPES.USER,
-      //   actioneeId: userId,
-      //   amount: sweepPackage.amountInUsd,
-      //   targetWalletId: gcWallet.id,
-      //   status: TRANSACTION_STATUS.UNPAID,
-      //   paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
-      //   paymentGateway: PAYMENT_GATEWAY.BREEZE_CASH,
-      //   transactionType: TRANSACTION_TYPES.DEPOSIT,
-      //   transactionDateTime: moment().format('yyyy-MM-DD:HH:mm:ss'),
-      //   currencyId: gcWallet.currencyId,
-      //   isSuccess: false,
-      //   paymentGatewayTxnId: pageId,
-      //   moreDetails: { isPurchase: true },
-      //   primaryWalletId: primaryCurrencyWallet.id,
-      //   chargeCurrency: this.args.currencyCode,
-      //   receivedCurrency: 'GC',
-      //   receivedAmount: sweepPackage.goldCoin,
-      // }
-
-      // already created above
-      // await PaymentTransactionModel.create(gcWalletTransactionObj, { transaction: sequelizeTransaction })
 
       return { data: response.data, successful: true }
     } catch (error) {

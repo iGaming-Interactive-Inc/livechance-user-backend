@@ -240,24 +240,21 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
           console.error('Non-blocking iBankroll publish (deposit PROCESSED) failed:', e.message)
         }
 
-        // Create separate transaction for GC
-        // await PaymentTransactionModel.create({
-        //   actioneeType: USER_TYPES.USER,
-        //   actioneeId: userId,
-        //   amount: goldCoin,
-        //   status: TRANSACTION_STATUS.PAID,
-        //   transactionType: TRANSACTION_TYPES.DEPOSIT,
-        //   targetWalletId: gcWallet.id,
-        //   currencyId: gcWallet.currencyId,
-        //   paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
-        //   isSuccess: true,
-        //   moreDetails: {
-        //     packageId: packageDetails.packageId,
-        //     relatedTransaction: transaction.transactionId
-        //   }
-        // }, {
-        //   transaction: sequelizeTransaction
-        // })
+        // Find and update GC transaction
+        const gcTransaction = await PaymentTransactionModel.findOne({
+          where: {
+            paymentGatewayTxnId: `${pageId}-GC`,
+            actioneeId: userId
+          },
+          transaction: sequelizeTransaction
+        })
+
+        if (gcTransaction) {
+          gcTransaction.status = TRANSACTION_STATUS.PAID
+          gcTransaction.isSuccess = true
+          gcTransaction.amount = goldCoin
+          await gcTransaction.save({ transaction: sequelizeTransaction })
+        }
 
         // Sync wallet.scCoin fields with wallet_sources
         await syncWalletSourceToScCoin({
