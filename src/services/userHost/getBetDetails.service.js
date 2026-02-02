@@ -1,4 +1,5 @@
 import ServiceBase from '../../libs/serviceBase'
+import { Op } from 'sequelize'
 
 export default class GetBetDetails extends ServiceBase {
   async run () {
@@ -43,8 +44,14 @@ export default class GetBetDetails extends ServiceBase {
         {
           model: LiveStreamMetadata,
           as: 'meeting',
-          attributes: ['createdAt', 'updatedAt', 'endTime'],
-          required: false
+          attributes: ['createdAt', 'updatedAt', 'endTime', 'isLiveStreamActive'],
+          where: {
+            [Op.or]: [
+              { isLiveStreamActive: false },
+              { endTime: { [Op.ne]: null } }
+            ]
+          },
+          required: true
         }
       ],
       group: ['AtomicRouletteBet.meeting_id', 'meeting.id'],
@@ -60,7 +67,7 @@ export default class GetBetDetails extends ServiceBase {
       blueChipWinningAmount: parseFloat(row.blueChipWinningAmount || 0),
       noOfUsers: parseInt(row.noOfUsers, 10),
       createdAt: row['meeting.createdAt'],
-      deletedAt: row['meeting.updatedAt'] // If you meant to use 'updatedAt', correct it accordingly
+      deletedAt: row['meeting.endTime']
     }))
 
     return { data }
