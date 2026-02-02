@@ -8,6 +8,7 @@ import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
 import axios from 'axios'
 import { getCurrencyViaTequityMapping, getTequityUserNativeId } from '../../utils/tequity.utils'
 import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
+import { TEQUITY_GAMES_RTP } from '../../libs/constants.js'
 
 /**
  * Tequity Originals Transaction Service
