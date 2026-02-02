@@ -53,12 +53,15 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
 
     const rows = rouletteBets.rows.map(bet => bet?.toJSON()) || []
 
-    // 2️⃣ Group by userId → Calculate totals
+    // 2️⃣ Group by userId AND currencyId → Calculate totals
     const totalsMap = {}
     for (const bet of rows) {
       const userId = bet.user.id
-      if (!totalsMap[userId]) {
-        totalsMap[userId] = {
+      const currencyId = bet.currencyId
+      const key = `${userId}_${currencyId}`
+
+      if (!totalsMap[key]) {
+        totalsMap[key] = {
           user: {
             userId: bet.user.id,
             userName: bet.user.userName,
@@ -71,7 +74,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           }
         }
       }
-      totalsMap[userId].user.totalWinningAmount += Number(bet.winningAmount)
+      totalsMap[key].user.totalWinningAmount += Number(bet.winningAmount)
     }
 
     // 3️⃣ Convert to array + sort by totalWinningAmount desc
