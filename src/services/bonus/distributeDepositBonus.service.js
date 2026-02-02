@@ -102,7 +102,7 @@ export default class DistributeDepositBonusService extends ServiceBase {
     //   amount: bonusAmount,
     //   status: TRANSACTION_STATUS.SUCCESS,
     //   transactionType: TRANSACTION_TYPES.BONUS_DEPOSIT,
-    //   targetWalletId: walletId,
+    //   targetWalletId: wallet.id,
     //   currencyId: currencyId,
     //   paymentMethod: PAYMENT_METHODS.BONUS
     // }

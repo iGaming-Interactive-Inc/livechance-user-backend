@@ -82,7 +82,7 @@ export default class PurchaseSweepPackageService extends ServiceBase {
       amount: sweepPackage.sweepCoin,
       status: 'pending',
       transactionType: 'deposit',
-      targetWalletId: primaryWallet.walletId,
+      targetWalletId: primaryWallet.id,
       currencyId: primaryWallet.currencyId,
       paymentMethod: 'breezeCash',
       paymentGateway: 'breezeCash',

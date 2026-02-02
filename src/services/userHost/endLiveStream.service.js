@@ -224,7 +224,7 @@ export default class EndLiveStreamService extends ServiceBase {
         amount,
         status: TRANSACTION_STATUS.PAID,
         transactionType: TRANSACTION_TYPES.HOST_COMPENSATION,
-        targetWalletId: wallet.walletId,
+        targetWalletId: wallet.id,
         currencyId,
         paymentMethod: PAYMENT_METHODS.SYSTEM,
         isSuccess: true,

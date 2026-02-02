@@ -247,7 +247,7 @@ export default class HandleSweepPackagePurchaseCallbackService extends ServiceBa
         //   amount: goldCoin,
         //   status: TRANSACTION_STATUS.PAID,
         //   transactionType: TRANSACTION_TYPES.DEPOSIT,
-        //   targetWalletId: gcWallet.walletId,
+        //   targetWalletId: gcWallet.id,
         //   currencyId: gcWallet.currencyId,
         //   paymentMethod: PAYMENT_METHODS.BREEZE_CASH,
         //   isSuccess: true,

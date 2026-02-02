@@ -128,7 +128,7 @@ export default class CreateStreamerReferralCommissionService extends ServiceBase
             amount: commissionAmount,
             status: TRANSACTION_STATUS.PAID,
             transactionType: TRANSACTION_TYPES.STREAMER_REFERRAL_COMMISSION,
-            targetWalletId: wallet.walletId,
+            targetWalletId: wallet.id,
             currencyId,
             paymentMethod: PAYMENT_METHODS.SYSTEM,
             isSuccess: true,

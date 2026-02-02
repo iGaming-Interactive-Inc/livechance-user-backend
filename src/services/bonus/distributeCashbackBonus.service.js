@@ -102,7 +102,7 @@ export default class DistributeCashbackBonusService extends ServiceBase {
       amount,
       status: TRANSACTION_STATUS.PAID,
       transactionType: TRANSACTION_TYPES.BONUS_DEPOSIT,
-      targetWalletId: scWallet.walletId,
+      targetWalletId: scWallet.id,
       currencyId: scWallet.currencyId,
       paymentMethod: PAYMENT_METHODS.BONUS,
       isSuccess: true,
