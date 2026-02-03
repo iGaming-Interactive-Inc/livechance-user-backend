@@ -48,7 +48,7 @@ export default class CreateAccessToken extends ServiceBase {
       const response = await createAccessToken({
         externalUserId,
         levelName,
-        ttlInSecs: 600,
+        ttlInSecs: 1800, // 30 minutes - increased from 600 (10 minutes)
         secretKey,
         appToken
       })

@@ -42,6 +42,13 @@ export default class UpdateKycMethodService extends ServiceBase {
     const webhookSecret = config.get('kyc_verification.sumsub_webhook_secret')
     const receivedDigest = headers?.['x-payload-digest']
     const digestAlgorithm = headers?.['x-payload-digest-alg'] || 'HMAC_SHA256_HEX'
+    const isProduction = process.env.NODE_ENV === 'production'
+
+    // In production, webhook secret is mandatory
+    if (isProduction && !webhookSecret) {
+      console.error('Webhook secret is not configured in production environment')
+      return this.addError('InternalServerErrorType', 'Webhook verification not configured')
+    }
 
     if (webhookSecret) {
       const isValid = verifyWebhookSignature(
@@ -61,7 +68,7 @@ export default class UpdateKycMethodService extends ServiceBase {
       }
       console.log('Webhook signature verified successfully')
     } else {
-      console.warn('Sumsub webhook secret is not configured. Skipping signature verification.')
+      console.warn('Sumsub webhook secret is not configured. Skipping signature verification in development.')
     }
 
     try {
@@ -71,11 +78,27 @@ export default class UpdateKycMethodService extends ServiceBase {
         return this.addError('BadRequestType', 'Missing externalUserId in webhook payload')
       }
 
-      // Extract userId from externalUserId
-      const userId = payload.externalUserId.split('-')[1]
-      if (!userId) {
+      // Extract userId from externalUserId with improved validation
+      // Expected formats: "basic-123", "advanced-456", or just "789"
+      let userId
+      const externalUserIdParts = payload.externalUserId.split('-')
+
+      if (externalUserIdParts.length === 2) {
+        // Format: "basic-123" or "advanced-456"
+        userId = externalUserIdParts[1]
+      } else if (externalUserIdParts.length === 1) {
+        // Format: "123" (direct user ID)
+        userId = externalUserIdParts[0]
+      } else {
+        // Invalid format
         console.error('Invalid externalUserId format', payload.externalUserId)
-        return this.addError('BadRequestType', 'Invalid externalUserId format')
+        return this.addError('BadRequestType', `Invalid externalUserId format: ${payload.externalUserId}`)
+      }
+
+      // Validate userId is numeric
+      if (!userId || isNaN(userId)) {
+        console.error('Invalid userId extracted from externalUserId', { externalUserId: payload.externalUserId, userId })
+        return this.addError('BadRequestType', 'Invalid userId in externalUserId')
       }
 
       // Extract webhook data
@@ -140,13 +163,28 @@ export default class UpdateKycMethodService extends ServiceBase {
         case 'applicantWorkflowCompleted':
           // Final review completed
           if (reviewAnswer === 'GREEN') {
-            kycStatusJson[kycLevelField] = 'completed'
-            shouldUpdateDb = true
-            shouldEmitWallet = true
-            walletEmitData = {
-              closeKycPopup: true,
-              sumsubKycStatus: kycStatusJson,
-              kycApprovalMessage: 'KYC verification successful!'
+            console.log('user passed kyc verification ====', { userId, payload })
+            // Additional age verification check
+            const dobString = payload.applicantData?.dob
+            if (dobString && !this._verifyMinimumAge(dobString, 21)) {
+              console.error(`User ${userId} failed age verification. Age is below 21.`)
+              kycStatusJson[kycLevelField] = 'rejected'
+              shouldUpdateDb = true
+              shouldEmitWallet = true
+              walletEmitData = {
+                closeKycPopup: true,
+                sumsubKycStatus: kycStatusJson,
+                kycRejectionMessage: 'KYC verification failed. You must be at least 21 years old to use our services.'
+              }
+            } else {
+              kycStatusJson[kycLevelField] = 'completed'
+              shouldUpdateDb = true
+              shouldEmitWallet = true
+              walletEmitData = {
+                closeKycPopup: true,
+                sumsubKycStatus: kycStatusJson,
+                kycApprovalMessage: 'KYC verification successful!'
+              }
             }
           } else if (reviewAnswer === 'RED') {
             // Check if FINAL rejection or RETRY
@@ -330,5 +368,30 @@ export default class UpdateKycMethodService extends ServiceBase {
 
     // Default to basicKyc
     return 'basicKyc'
+  }
+
+  /**
+   * Helper method to verify minimum age requirement
+   * @param {string} dobString - Date of birth in format YYYY-MM-DD
+   * @param {number} minimumAge - Minimum required age
+   * @returns {boolean} - True if age meets requirement, false otherwise
+   */
+  _verifyMinimumAge (dobString, minimumAge) {
+    try {
+      const dob = new Date(dobString)
+      const today = new Date()
+      let age = today.getFullYear() - dob.getFullYear()
+      const monthDiff = today.getMonth() - dob.getMonth()
+
+      // Adjust age if birthday hasn't occurred this year
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+        age--
+      }
+
+      return age >= minimumAge
+    } catch (error) {
+      console.error('Error calculating age:', error)
+      return false
+    }
   }
 }
