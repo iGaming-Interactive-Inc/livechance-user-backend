@@ -69,7 +69,7 @@ export default class JoinLiveStreamService extends ServiceBase {
 
       // 4) fetch user's wallet (prefer primary, fall back to any wallet)
       let userWallet = await WalletModel.findOne({
-        where: { ownerId: userId, ownerType: USER_TYPES.USER, primary: true },
+        where: { ownerId: userId, ownerType: USER_TYPES.USER, currencyId: 2 },
         transaction: sequelizeTransaction
       })
 
