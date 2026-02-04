@@ -89,7 +89,7 @@ export default class CreatePaymentPageService extends ServiceBase {
         customer: {
           referenceId: existingUser.userName
         },
-        successReturnUrl: 'https://www.livechance.com'
+        // successReturnUrl: 'https://www.livechance.com'
         // failReturnUrl: 'https://www.livechance.com'
       }
       // console.log('Payload for payment page:', payload)

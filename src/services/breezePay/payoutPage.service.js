@@ -91,7 +91,7 @@ export default class CreatePayoutService extends ServiceBase {
         },
         clientReferenceId: `cus_${userId}_${Date.now()}`,
         releaseMethod: 'AUTOMATIC',
-        successReturnUrl: 'https://www.livechance.com'
+        // successReturnUrl: 'https://www.livechance.com'
         // failureReturnUrl: 'https://www.livechance.com'
       }
 
