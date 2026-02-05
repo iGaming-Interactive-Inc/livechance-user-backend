@@ -40,7 +40,18 @@ export default class TransactionList extends ServiceBase {
       actioneeId: userId,
       transactionType,
       status,
-      paymentGatewayTxnId
+      paymentGatewayTxnId,
+      ...(
+        transactionType === TRANSACTION_TYPES.DEPOSIT
+          ? { receivedCurrency: {
+            // * NOTE - *
+            // For backward transaction data compatibility on dev server I have putted condition
+            // for USD as well, because we have data available there. Otherwise It should only be 'SC'
+            // Will put SC only once, we are all Okay with transaction data and resetup dev and stage DB
+            [Op.in]: ['SC', null, 'USD']
+          } }
+          : {}
+      )
     }
     if (transactionType === TRANSACTION_TYPES.REFERRAL_COMMISSION) {
       whereCondition.transactionType = {
