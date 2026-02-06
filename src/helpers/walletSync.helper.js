@@ -329,6 +329,7 @@ export async function deductFromWalletSources ({ amount, walletSources, wallet, 
   // Step 3: Deduct proportionally from each source
   let remainingToDeduct = amount
   const updatedSources = []
+  const deductionBreakdown = [] // Track exactly what was deducted from each source
 
   for (const source of walletSources) {
     if (remainingToDeduct <= 0.001) break
@@ -344,6 +345,15 @@ export async function deductFromWalletSources ({ amount, walletSources, wallet, 
     const toDeduct = Math.min(sourceData.redeemableAmount, amount * proportion, remainingToDeduct)
 
     console.log(`🔍 WITHDRAWAL: Source ${source.id} - redeemable: ${sourceData.redeemableAmount}, proportion: ${(proportion * 100).toFixed(2)}%, deducting: ${toDeduct}`)
+
+    // Store deduction details for potential restoration
+    deductionBreakdown.push({
+      sourceId: source.id,
+      sourceType: source.sourceType,
+      amountDeducted: toDeduct,
+      currentBalanceBefore: sourceData.currentBalance,
+      currentBalanceAfter: Math.max(0, sourceData.currentBalance - toDeduct)
+    })
 
     // Update currentBalance
     const newCurrentBalance = Math.max(0, sourceData.currentBalance - toDeduct)
@@ -399,6 +409,206 @@ export async function deductFromWalletSources ({ amount, walletSources, wallet, 
   // Step 4: Sync wallet.scCoin fields
   const updatedScCoin = await syncWalletSourceToScCoin({ wallet, WalletSourceModel, transaction })
   console.log(`🔍 WITHDRAWAL: Updated scCoin - WSC: ${updatedScCoin.wsc}, BSC: ${updatedScCoin.bsc}`)
+
+  return { updatedSources, deductionBreakdown }
+}
+
+/**
+ * Restore amount back to wallet sources (inverse of deductFromWalletSources)
+ * Used when withdrawal is rejected/cancelled/expired
+ * Uses deduction breakdown to restore exact amounts that were deducted
+ *
+ * @param {Object} params
+ * @param {number} params.amount - Total amount to restore
+ * @param {Array} params.walletSources - Active/completed wallet sources
+ * @param {Object} params.wallet - Wallet instance
+ * @param {Object} params.WalletSourceModel - WalletSource model
+ * @param {Object} params.transaction - Sequelize transaction
+ * @param {Array} params.deductionBreakdown - Array of {sourceId, amountDeducted} from original deduction
+ * @returns {Promise<Array>} Updated sources
+ */
+export async function restoreToWalletSources ({ amount, walletSources, wallet, WalletSourceModel, transaction, deductionBreakdown = null }) {
+  console.log(`🔄 RESTORATION: Starting restoration of ${amount} SC`)
+  console.log(`🔄 RESTORATION: Wallet amount before: ${wallet.amount}`)
+
+  // Step 1: Add back to wallet.amount
+  const newWalletAmount = wallet.amount + amount
+  await wallet.update({ amount: newWalletAmount }, { transaction })
+  console.log(`🔄 RESTORATION: Updated wallet.amount to ${newWalletAmount}`)
+
+  // If no sources exist, just update wallet and return
+  if (walletSources.length === 0) {
+    console.log(`🔄 RESTORATION: No wallet sources to restore - only updated wallet.amount`)
+    const updatedScCoin = await syncWalletSourceToScCoin({ wallet, WalletSourceModel, transaction })
+    console.log(`🔄 RESTORATION: Updated scCoin - WSC: ${updatedScCoin.wsc}, BSC: ${updatedScCoin.bsc}`)
+    return []
+  }
+
+  const updatedSources = []
+
+  // CRITICAL: Use deduction breakdown for exact restoration if available
+  if (deductionBreakdown && deductionBreakdown.length > 0) {
+    console.log(`🔄 RESTORATION: Using deduction breakdown for exact restoration`)
+
+    // Create a map of sources by ID for quick lookup
+    const sourceMap = new Map()
+    for (const source of walletSources) {
+      sourceMap.set(source.id, source)
+    }
+
+    // Restore exact amounts that were deducted
+    for (const deduction of deductionBreakdown) {
+      const source = sourceMap.get(deduction.sourceId)
+      if (!source) {
+        console.warn(`🔄 RESTORATION: Source ${deduction.sourceId} not found - skipping`)
+        continue
+      }
+
+      const toRestore = deduction.amountDeducted
+      const sourceCurrentBalance = source.currentBalance || 0
+
+      console.log(`🔄 RESTORATION: Source ${source.id} - restoring exact amount: ${toRestore} SC`)
+
+      // Update currentBalance
+      const newCurrentBalance = sourceCurrentBalance + toRestore
+
+      // Calculate new redeemable amount after restoration
+      const progress = source.requiredPlaythrough > 0
+        ? Math.min(source.completedPlaythrough / source.requiredPlaythrough, 1)
+        : 0
+
+      const newLockedAmount = source.initialAmount * (1 - progress)
+      const newProfit = Math.max(0, newCurrentBalance - source.initialAmount)
+
+      let newRedeemableAmount = 0
+      if (newCurrentBalance >= source.initialAmount) {
+        // Has profit - redeemable = unlocked portion + profit
+        const redeemableFromPlaythrough = source.initialAmount * progress
+        newRedeemableAmount = redeemableFromPlaythrough + newProfit
+      } else if (newCurrentBalance > newLockedAmount) {
+        // Lost some but more than locked
+        newRedeemableAmount = Math.max(0, newCurrentBalance - newLockedAmount)
+      } else {
+        // Still below locked amount
+        newRedeemableAmount = 0
+      }
+
+      // Determine new status
+      let newStatus = source.status
+
+      // If source was marked as REDEEMED but now has balance, revert to ACTIVE or COMPLETED
+      if (source.status === WALLET_SOURCE_STATUS.REDEEMED && newCurrentBalance > 0.001) {
+        if (progress >= 1) {
+          newStatus = WALLET_SOURCE_STATUS.COMPLETED
+          console.log(`🔄 RESTORATION: Source ${source.id} - Reverting from REDEEMED to COMPLETED`)
+        } else {
+          newStatus = WALLET_SOURCE_STATUS.ACTIVE
+          console.log(`🔄 RESTORATION: Source ${source.id} - Reverting from REDEEMED to ACTIVE`)
+        }
+      }
+
+      // Update the source
+      await source.update({
+        currentBalance: Number(newCurrentBalance) || 0,
+        redeemableAmount: Number(newRedeemableAmount) || 0,
+        status: newStatus
+      }, { transaction })
+
+      console.log(`🔄 RESTORATION: Source ${source.id} updated - currentBalance: ${newCurrentBalance}, redeemableAmount: ${newRedeemableAmount}, status: ${newStatus}`)
+
+      updatedSources.push(source)
+    }
+  } else {
+    // FALLBACK: Proportional restoration based on current balance (less accurate)
+    console.warn(`⚠️ RESTORATION: No deduction breakdown available - using fallback proportional restoration`)
+
+    // Calculate total current balance across all sources
+    let totalCurrentBalance = 0
+    for (const source of walletSources) {
+      totalCurrentBalance += source.currentBalance || 0
+    }
+
+    if (totalCurrentBalance === 0) {
+      console.warn(`⚠️ RESTORATION: No current balance in sources - cannot restore proportionally`)
+      const updatedScCoin = await syncWalletSourceToScCoin({ wallet, WalletSourceModel, transaction })
+      console.log(`🔄 RESTORATION: Updated scCoin - WSC: ${updatedScCoin.wsc}, BSC: ${updatedScCoin.bsc}`)
+      return []
+    }
+
+    // Step 3: Restore proportionally to each source based on their current balance
+    let remainingToRestore = amount
+
+    for (const source of walletSources) {
+      if (remainingToRestore <= 0.001) break
+
+      const sourceCurrentBalance = source.currentBalance || 0
+      if (sourceCurrentBalance <= 0.001) {
+        console.log(`🔄 RESTORATION: Skipping source ${source.id} - no current balance`)
+        continue
+      }
+
+      // Calculate proportion based on current balance
+      const proportion = sourceCurrentBalance / totalCurrentBalance
+      const toRestore = Math.min(amount * proportion, remainingToRestore)
+
+      console.log(`🔄 RESTORATION: Source ${source.id} - currentBalance: ${sourceCurrentBalance}, proportion: ${(proportion * 100).toFixed(2)}%, restoring: ${toRestore}`)
+
+      // Update currentBalance
+      const newCurrentBalance = sourceCurrentBalance + toRestore
+
+      // Calculate new redeemable amount after restoration
+      const progress = source.requiredPlaythrough > 0
+        ? Math.min(source.completedPlaythrough / source.requiredPlaythrough, 1)
+        : 0
+
+      const newLockedAmount = source.initialAmount * (1 - progress)
+      const newProfit = Math.max(0, newCurrentBalance - source.initialAmount)
+
+      let newRedeemableAmount = 0
+      if (newCurrentBalance >= source.initialAmount) {
+        // Has profit - redeemable = unlocked portion + profit
+        const redeemableFromPlaythrough = source.initialAmount * progress
+        newRedeemableAmount = redeemableFromPlaythrough + newProfit
+      } else if (newCurrentBalance > newLockedAmount) {
+        // Lost some but more than locked
+        newRedeemableAmount = Math.max(0, newCurrentBalance - newLockedAmount)
+      } else {
+        // Still below locked amount
+        newRedeemableAmount = 0
+      }
+
+      // Determine new status
+      let newStatus = source.status
+
+      // If source was marked as REDEEMED but now has balance, revert to ACTIVE or COMPLETED
+      if (source.status === WALLET_SOURCE_STATUS.REDEEMED && newCurrentBalance > 0.001) {
+        if (progress >= 1) {
+          newStatus = WALLET_SOURCE_STATUS.COMPLETED
+          console.log(`🔄 RESTORATION: Source ${source.id} - Reverting from REDEEMED to COMPLETED`)
+        } else {
+          newStatus = WALLET_SOURCE_STATUS.ACTIVE
+          console.log(`🔄 RESTORATION: Source ${source.id} - Reverting from REDEEMED to ACTIVE`)
+        }
+      }
+
+      // Update the source
+      await source.update({
+        currentBalance: Number(newCurrentBalance) || 0,
+        redeemableAmount: Number(newRedeemableAmount) || 0,
+        status: newStatus
+      }, { transaction })
+
+      console.log(`🔄 RESTORATION: Source ${source.id} updated - currentBalance: ${newCurrentBalance}, redeemableAmount: ${newRedeemableAmount}, status: ${newStatus}`)
+
+      updatedSources.push(source)
+      remainingToRestore -= toRestore
+    }
+
+    console.log(`🔄 RESTORATION: Remaining after restoration: ${remainingToRestore.toFixed(4)}`)
+  }
+  // Step 4: Sync wallet.scCoin fields
+  const updatedScCoin = await syncWalletSourceToScCoin({ wallet, WalletSourceModel, transaction })
+  console.log(`🔄 RESTORATION: Updated scCoin - WSC: ${updatedScCoin.wsc}, BSC: ${updatedScCoin.bsc}`)
 
   return updatedSources
 }
