@@ -156,7 +156,7 @@ export default class UserHostController {
 
   static async betDetails (req, res, next) {
     try {
-      const { result, successful, errors } = await GetBetDetails.execute(req.body, req.context)
+      const { result, successful, errors } = await GetBetDetails.execute(req.query, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)

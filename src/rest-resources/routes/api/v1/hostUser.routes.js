@@ -112,6 +112,17 @@ const postCreateChatSchema = {
   }
 }
 
+// Query schema for GET /bet-details
+const getBetDetailsSchemas = {
+  querySchema: {
+    type: 'object',
+    properties: {
+      limit: { type: ['number', 'string'] },
+      offset: { type: ['number', 'string'] }
+    }
+  }
+}
+
 userHostRoutes
   .route('/end-stream')
   .post(
@@ -268,7 +279,7 @@ userHostRoutes
   .get(
     contextMiddleware(true),
     authenticationMiddleWare,
-    requestValidationMiddleware(),
+    requestValidationMiddleware(getBetDetailsSchemas),
     UserHostController.betDetails,
     responseValidationMiddleware()
   )
