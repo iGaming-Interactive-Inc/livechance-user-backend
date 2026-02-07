@@ -28,6 +28,11 @@ export default (sequelize, DataTypes) => {
         key: 'id'
       }
     },
+    providerTypeId: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 4
+    },
     gameName: {
       type: DataTypes.STRING,
       allowNull: true
