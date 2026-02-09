@@ -306,7 +306,6 @@ export default class VegasDebitCallbackService extends ServiceBase {
 
       // Publish to iBankroll only after DB commit, using DB transaction UUID
       sequelizeTransaction.afterCommit(() => {
-        console.log('✌️providerType.find(p => p.id === game.providerType )?.name --->', providerType.find(p => p.id === game.providerType)?.name)
         const iBankrollPayload = {
           amount,
           payout,
@@ -318,7 +317,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
           round_closed: false,
           currency,
           game_type: 'vegas_software',
-          provider_type: (game && game.providerType && providerType.find(p => p.id === game.providerType)?.name) || 'game-shows'
+          provider_type: (game && game.providerTypeId && providerType.find(p => p.id === game.providerTypeId)?.name) || 'game-shows'
         };
         console.log('✌️iBankrollPayload --->', iBankrollPayload)
         this.publishToIBankroll(transaction.transactionId.toString(), iBankrollPayload)
