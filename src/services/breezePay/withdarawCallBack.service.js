@@ -1,7 +1,7 @@
 import { plus } from 'number-precision'
 import { Op } from 'sequelize'
 import ajv from '../../libs/ajv'
-import { TRANSACTION_STATUS, WALLET_SOURCE_STATUS } from '../../libs/constants'
+import { TRANSACTION_STATUS, WALLET_SOURCE_STATUS, EMAIL_TEMPLATE_CATEGORY } from '../../libs/constants'
 import ServiceBase from '../../libs/serviceBase'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { deductFromWalletSources, restoreToWalletSources } from '../../helpers/walletSync.helper'
@@ -70,7 +70,9 @@ export default class WithdrawalCallbackService extends ServiceBase {
           Wallet: WalletModel,
           PaymentTransaction: PaymentTransactionModel,
           Currency: CurrencyModel,
-          WalletSource: WalletSourceModel
+          WalletSource: WalletSourceModel,
+          User: UserModel,
+          CrmTemplate: CrmTemplateModel
         },
         sequelizeTransaction
       } = this.context
@@ -149,7 +151,58 @@ export default class WithdrawalCallbackService extends ServiceBase {
       // Get userId from the transaction record
       const userId = transaction.actioneeId
 
+      // Fetch user details
+      const user = await UserModel.findOne({
+        where: { id: userId },
+        attributes: ['id', 'email', 'userName', 'firstName', 'lastName'],
+        transaction: sequelizeTransaction
+      })
+
       console.log(`🔍 WEBHOOK RECEIVED: Status=${paymentStatus}, PageId=${pageId}, Amount=${withdrawAmount} SC, UserId=${userId}`)
+
+      // Helper function to send redemption email
+      const sendRedemptionEmail = async (category, additionalData = {}) => {
+        try {
+          if (!user || !user.email) {
+            console.warn(`⚠️ User ${userId} not found or has no email, skipping email notification`)
+            return
+          }
+
+          // Fetch CRM template
+          const crmTemplate = await CrmTemplateModel.findOne({
+            where: { category },
+            transaction: sequelizeTransaction
+          })
+
+          if (!crmTemplate) {
+            console.warn(`⚠️ Email template not found for category: ${category}`)
+            return
+          }
+
+          // Prepare email data
+          const emailData = {
+            email: user.email,
+            name: user.userName || user.firstName || 'User',
+            amount: withdrawAmount.toFixed(2),
+            currencyCode: publishCurrency,
+            appName: config.get('app.appName'),
+            pageId,
+            ...additionalData
+          }
+
+          // Send email via game engine service
+          await axios.post(`${config.get('game_engine_url')}/api/v1/mail/send-mail`, {
+            email: user.email,
+            crmId: crmTemplate.id,
+            emailDynamicData: emailData
+          })
+
+          console.log(`✅ Email sent successfully: ${category} to ${user.email}`)
+        } catch (emailError) {
+          console.error(`❌ Failed to send email for category ${category}:`, emailError.message)
+          // Don't throw error - email failure shouldn't block the main process
+        }
+      }
 
       // Handle different payout statuses according to Breeze documentation
       // NOTE: Balance was already deducted when payout was created (Breezecash recommended flow)
@@ -211,6 +264,8 @@ export default class WithdrawalCallbackService extends ServiceBase {
           }
 
           await transaction.save({ transaction: sequelizeTransaction })
+          // Send email notification
+          await sendRedemptionEmail(EMAIL_TEMPLATE_CATEGORY.WITHDRAW_REQUEST_INITIATED)
           // Non-blocking publish
           try {
             const adminBackendUrl = config.get('admin_backend_app_url')
@@ -301,6 +356,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
               balanceDeductedAtProcessing: true,
               deductionTimestamp: new Date().toISOString()
             }
+
+          // Note: No email sent for PROCESSING status as it's an interim state
+          // Email will be sent when final status (PROCESSED, REFUNDED, etc.) is reached
+
           } catch (deductError) {
             console.error(`❌ WEBHOOK: Deduction failed at PROCESSING:`, deductError.message)
             transaction.comments = `Processing started but deduction failed: ${deductError.message}`
@@ -362,6 +421,9 @@ export default class WithdrawalCallbackService extends ServiceBase {
           transaction.isSuccess = true
           transaction.comments = 'Funds successfully sent to customer (balance was deducted at PROCESSING status)'
           await transaction.save({ transaction: sequelizeTransaction })
+
+          // Send success email notification
+          await sendRedemptionEmail(EMAIL_TEMPLATE_CATEGORY.WITHDRAW_REQUEST_SUCCESS)
 
           // Non-blocking publish
           try {
@@ -489,6 +551,9 @@ export default class WithdrawalCallbackService extends ServiceBase {
 
           await transaction.save({ transaction: sequelizeTransaction })
 
+          // Send failed email notification with refund info
+          await sendRedemptionEmail(EMAIL_TEMPLATE_CATEGORY.WITHDRAW_REQUEST_FAILED)
+
           // Non-blocking publish
           try {
             const adminBackendUrl = config.get('admin_backend_app_url')
@@ -614,6 +679,9 @@ export default class WithdrawalCallbackService extends ServiceBase {
 
           await transaction.save({ transaction: sequelizeTransaction })
 
+          // Send rejected email notification with refund info
+          await sendRedemptionEmail(EMAIL_TEMPLATE_CATEGORY.WITHDRAW_REQUEST_REJECTED)
+
           // Non-blocking publish
           try {
             const adminBackendUrl = config.get('admin_backend_app_url')
@@ -738,6 +806,9 @@ export default class WithdrawalCallbackService extends ServiceBase {
           }
 
           await transaction.save({ transaction: sequelizeTransaction })
+
+          // Send rejected email notification with refund info
+          await sendRedemptionEmail(EMAIL_TEMPLATE_CATEGORY.WITHDRAW_REQUEST_REJECTED)
 
           // Non-blocking publish
           try {
