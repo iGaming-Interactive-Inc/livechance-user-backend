@@ -31,11 +31,11 @@ const schema = {
 const constraints = ajv.compile(schema)
 
 export default class VegasDebitCallbackService extends ServiceBase {
-  get constraints () {
+  get constraints() {
     return constraints
   }
 
-  async run () {
+  async run() {
     console.log('---------======================== VegasDebitCallbackService ---- START =======================---------')
 
     const {
@@ -303,10 +303,10 @@ export default class VegasDebitCallbackService extends ServiceBase {
         amount_type: amount_type,
         context: context
       };
-      
+
       // Publish to iBankroll only after DB commit, using DB transaction UUID
       sequelizeTransaction.afterCommit(() => {
-        console.log('✌️providerType.find(p => p.id === game.providerType )?.name --->', providerType.find(p => p.id === game.providerType )?.name)
+        console.log('✌️providerType.find(p => p.id === game.providerType )?.name --->', providerType.find(p => p.id === game.providerType)?.name)
         const iBankrollPayload = {
           amount,
           payout,
@@ -318,7 +318,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
           round_closed: false,
           currency,
           game_type: 'vegas_software',
-          provider_type: providerType.find(p => p.id === game.providerType )?.name
+          provider_type: (game && game.providerType && providerType.find(p => p.id === game.providerType)?.name) || 'game-shows'
         };
         console.log('✌️iBankrollPayload --->', iBankrollPayload)
         this.publishToIBankroll(transaction.transactionId.toString(), iBankrollPayload)

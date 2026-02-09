@@ -226,12 +226,13 @@ export default class TequityTransactionService extends ServiceBase {
           where: { gameCode: game },
           transaction: sequelizeTransaction
         })
-
+        
         if (!gameRecord) {
           console.warn('Game not found:', game)
           // Don't fail - game might not be synced yet
         }
       }
+      console.log('✌️gameRecord --->', gameRecord)
 
       // Check if round is already finished (for both deposits and withdrawals)
       if (roundId) {
@@ -418,7 +419,7 @@ export default class TequityTransactionService extends ServiceBase {
               game_type: 'tequity_originals',
               currency: currency,
               timestamp: Math.floor(Date.now() / 1000),
-              provider_type: providerType.find(p => p.id === gameRecord.providerType)?.name
+              provider_type: (gameRecord && gameRecord.providerType && providerType.find(p => p.id === gameRecord.providerType)?.name) || 'game-shows'
             }).catch(err => console.error('iBankroll publish error:', err.message))
           })
         }
@@ -512,7 +513,7 @@ export default class TequityTransactionService extends ServiceBase {
             game_type: 'tequity_originals',
             currency: currency,
             timestamp: Math.floor(Date.now() / 1000),
-            provider_type: providerType.find(p => p.id === game.providerType )?.name
+            provider_type: (gameRecord && gameRecord.providerType && providerType.find(p => p.id === gameRecord.providerType)?.name) || 'game-shows'
           }
           sequelizeTransaction.afterCommit(() => {
             this.publishToIBankroll(createdTransaction.transactionId, iBankrollPayload)
