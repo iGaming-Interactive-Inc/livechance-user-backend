@@ -152,7 +152,7 @@ export default class InitiateBreezepayRedemptionService extends ServiceBase {
         failureReturnUrl: `${config.get('user_frontend_app_url')}/profile?redemption=failed`
       }
 
-      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payout_pages?livemode=false`
+      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payout_pages?livemode=${config.get('breezecash.breezecash_live_mode')}`
       const apiKey = config.get('breezecash.breezecash_api_key')
 
       const headers = {

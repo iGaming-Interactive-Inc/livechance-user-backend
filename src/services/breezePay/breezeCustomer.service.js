@@ -42,7 +42,7 @@ export default class CustomerRequest extends ServiceBase {
         // supportedPaymentMethods: ['FIAT']
       })
 
-      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/customers`
+      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/customers?livemode=${config.get('breezecash.breezecash_live_mode')}`
       const apiKey = config.get('breezecash.breezecash_api_key')
       const encodedAuth = Buffer.from(`${apiKey}:`).toString('base64')
 

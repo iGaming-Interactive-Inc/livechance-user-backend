@@ -17,7 +17,7 @@ export default class GetPaymentPageService extends ServiceBase {
       // const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payment_pages`
       const apiKey = config.get('breezecash.breezecash_api_key')
       // 🧠 Breeze Endpoint
-      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payment_pages/${pageId}`
+      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payment_pages/${pageId}?livemode=${config.get('breezecash.breezecash_live_mode')}`
 
       // const url = `https://api.breeze.cash/v1/payment_pages/${pageId}`
 

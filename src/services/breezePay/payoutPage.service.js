@@ -139,7 +139,7 @@ export default class CreatePayoutService extends ServiceBase {
         releaseMethod: 'AUTOMATIC'
       }
 
-      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payout_pages?livemode=false`
+      const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payout_pages?livemode=${config.get('breezecash.breezecash_live_mode')}`
       const apiKey = config.get('breezecash.breezecash_api_key')
 
       const headers = {
