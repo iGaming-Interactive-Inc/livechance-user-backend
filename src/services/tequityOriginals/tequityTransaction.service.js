@@ -71,7 +71,7 @@ const schema = {
 const constraints = ajv.compile(schema)
 
 export default class TequityTransactionService extends ServiceBase {
-  get constraints () {
+  get constraints() {
     return constraints
   }
 
@@ -80,7 +80,7 @@ export default class TequityTransactionService extends ServiceBase {
    * @param {string} transactionId - Transaction UUID
    * @param {object} metadata - Additional metadata
    */
-  async publishToIBankroll (transactionId, payload = {}) {
+  async publishToIBankroll(transactionId, payload = {}) {
     console.log('========publishToIBankroll=======')
     console.log('Publishing to iBankroll:', { transactionId, payload })
     try {
@@ -106,7 +106,7 @@ export default class TequityTransactionService extends ServiceBase {
     }
   }
 
-  async run () {
+  async run() {
     console.log('----- TequityTransactionService START -----')
 
     const {
@@ -396,7 +396,7 @@ export default class TequityTransactionService extends ServiceBase {
 
         // End of XP calculation job code
 
-         // Publish to iBankroll (non-blocking, status: pending) ONLY after transaction is committed
+        // Publish to iBankroll (non-blocking, status: pending) ONLY after transaction is committed
         if (roundId && transactionRecord && sequelizeTransaction) {
           sequelizeTransaction.afterCommit(() => {
             this.publishToIBankroll(transactionRecord.transactionId, {
@@ -417,7 +417,7 @@ export default class TequityTransactionService extends ServiceBase {
               game_type: 'tequity_originals',
               currency: currency,
               timestamp: Math.floor(Date.now() / 1000),
-              provider_type: providerType.find(p => p.id === gameRecord.providerType )?.name
+              provider_type: providerType.find(p => p.id === gameRecord.providerType)?.name
             }).catch(err => console.error('iBankroll publish error:', err.message))
           })
         }
@@ -439,7 +439,7 @@ export default class TequityTransactionService extends ServiceBase {
           roundId: roundId || null,
           roundClosed: roundFinished || false,
           bonus: category === 'promo',
-          providerExtraData:  { provider: 'tequity' },
+          providerExtraData: { provider: 'tequity' },
           transactionType: 'credit',
           extraData: {
             category: category || 'normal',
@@ -492,29 +492,31 @@ export default class TequityTransactionService extends ServiceBase {
 
         console.log('Deposit processed successfully:', transactionAmount)
         // Publish to iBankroll (non-blocking, status: settled) ONLY after transaction is committed
-          if (roundFinished && roundId && createdTransaction && sequelizeTransaction) {
-            sequelizeTransaction.afterCommit(() => {
-              this.publishToIBankroll(createdTransaction.transactionId, {
-                amount: parseFloat(amount),
-                payout: newBalance > balance_before ? newBalance - balance_before : 0,
-                balance_before,
-                balance_after: newBalance,
-                status: 'settled',
-                edge: 100 - Number(TEQUITY_GAMES_RTP),
-                provider_response: {
-                  game: game || name,
-                  round_id: roundId,
-                  category: category,
-                  jackpot_amount: jackpotAmount,
-                  campaign_data: campaignData
-                },
-                round_closed: true,
-                game_type: 'tequity_originals',
-                currency: currency,
-                timestamp: Math.floor(Date.now() / 1000)
-              }).catch(err => console.error('iBankroll publish error:', err.message))
-            })
+        if (roundFinished && roundId && createdTransaction && sequelizeTransaction) {
+          const iBankrollPayload = {
+            amount: parseFloat(amount),
+            payout: newBalance > balance_before ? newBalance - balance_before : 0,
+            balance_before,
+            balance_after: newBalance,
+            status: 'settled',
+            edge: 100 - Number(TEQUITY_GAMES_RTP),
+            provider_response: {
+              game: game || name,
+              round_id: roundId,
+              category: category,
+              jackpot_amount: jackpotAmount,
+              campaign_data: campaignData
+            },
+            round_closed: true,
+            game_type: 'tequity_originals',
+            currency: currency,
+            timestamp: Math.floor(Date.now() / 1000)
           }
+          sequelizeTransaction.afterCommit(() => {
+            this.publishToIBankroll(createdTransaction.transactionId, iBankrollPayload)
+              .catch(err => console.error('iBankroll publish error:', err.message))
+          })
+        }
       }
 
       // Prepare response

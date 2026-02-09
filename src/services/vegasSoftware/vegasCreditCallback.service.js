@@ -251,7 +251,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
           amount_type: amount_type,
           context: context
         };
-        const ibankrollPayload = {
+        const iBankrollPayload = {
           amount,
           payout,
           balance_before,
@@ -265,8 +265,9 @@ export default class VegasCreditCallbackService extends ServiceBase {
           provider_type: providerType.find(p => p.id === game.providerType )?.name
         };
         // Publish to iBankroll only after DB commit, using DB transaction UUID
+        console.log('✌️iBankrollPayload --->', iBankrollPayload)
         sequelizeTransaction.afterCommit(() => {
-          this.publishToIBankroll(transaction.transactionId.toString(), ibankrollPayload)
+          this.publishToIBankroll(transaction.transactionId.toString(), iBankrollPayload)
             .catch(err => console.error('iBankroll publish error (credit):', err.message));
         });
       }
