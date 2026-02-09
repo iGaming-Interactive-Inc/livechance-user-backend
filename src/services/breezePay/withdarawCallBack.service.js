@@ -264,8 +264,6 @@ export default class WithdrawalCallbackService extends ServiceBase {
           }
 
           await transaction.save({ transaction: sequelizeTransaction })
-          // Send email notification
-          await sendRedemptionEmail(EMAIL_TEMPLATE_CATEGORY.WITHDRAW_REQUEST_INITIATED)
           // Non-blocking publish
           try {
             const adminBackendUrl = config.get('admin_backend_app_url')
@@ -403,6 +401,9 @@ export default class WithdrawalCallbackService extends ServiceBase {
             ...walletInfo.toJSON(),
             closePayoutPage: true
           }, walletInfo.ownerId)
+
+          // Send email notification
+          await sendRedemptionEmail(EMAIL_TEMPLATE_CATEGORY.WITHDRAW_REQUEST_INITIATED)
 
           return { status: 200, message: 'Transaction is processing. Balance deducted successfully.' }
 
