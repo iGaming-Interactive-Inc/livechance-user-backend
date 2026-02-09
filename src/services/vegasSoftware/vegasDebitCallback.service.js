@@ -7,6 +7,7 @@ import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getMode } from '../../utils/game.utils'
 import config from '../../configs/app.config'
 import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
+import { providerType } from '../../libs/constants.js'
 
 const schema = {
   type: 'object',
