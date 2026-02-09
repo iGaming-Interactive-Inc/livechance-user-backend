@@ -458,3 +458,32 @@ export const REFERRAL_COMMISSION_TYPE = {
 }
 
 export const TEQUITY_GAMES_RTP = 96
+
+
+export const providerType = [
+  {
+    id: 1,
+    name: 'slots',
+    rtp: '96%' // RTP can be a string or a number depending on how you want to represent it
+  },
+  {
+    id: 2,
+    name: 'roulette',
+    rtp: '96%' // RTP can be a string or a number depending on how you want to represent it
+  },
+  {
+    id: 3,
+    name: 'blackjack',
+    rtp: '96%' // RTP can be a string or a number depending on how you want to represent it
+  },
+  {
+    id: 4,
+    name: 'baccarat',
+    rtp: '96%' // RTP can be a string or a number depending on how you want to represent it
+  },
+  {
+    id: 5,
+    name: 'game-shows',
+    rtp: '96%' // RTP can be a string or a number depending on how you want to represent it
+  }
+]

@@ -416,7 +416,8 @@ export default class TequityTransactionService extends ServiceBase {
               round_closed: false,
               game_type: 'tequity_originals',
               currency: currency,
-              timestamp: Math.floor(Date.now() / 1000)
+              timestamp: Math.floor(Date.now() / 1000),
+              provider_type: providerType.find(p => p.id === gameRecord.providerType )?.name
             }).catch(err => console.error('iBankroll publish error:', err.message))
           })
         }

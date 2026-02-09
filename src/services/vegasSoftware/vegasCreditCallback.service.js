@@ -7,6 +7,7 @@ import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getMode } from '../../utils/game.utils'
 import axios from 'axios'
+import { providerType } from '../../libs/constants.js'
 // import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 
 const schema = {
@@ -260,7 +261,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
           provider_response,
           round_closed: true,
           currency,
-          game_type: 'vegas_software'
+          game_type: 'vegas_software',
+          provider_type: providerType.find(p => p.id === game.providerType )?.name
         };
         // Publish to iBankroll only after DB commit, using DB transaction UUID
         sequelizeTransaction.afterCommit(() => {

@@ -312,7 +312,8 @@ export default class VegasDebitCallbackService extends ServiceBase {
         provider_response,
         round_closed: false,
         currency,
-        game_type: 'vegas_software'
+        game_type: 'vegas_software',
+        provider_type: providerType.find(p => p.id === game.providerType )?.name
       };
 
       // Publish to iBankroll only after DB commit, using DB transaction UUID
