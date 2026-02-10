@@ -264,9 +264,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
             round_closed: true,
             currency,
             game_type: 'vegas_software',
-            provider_type: (game && game.providerTypeId && providerType.find(p => p.id === game.providerTypeId)?.name) || 'game-shows'
+            provider_type: (game && game?.providerTypeId && providerType.find(p => Number(p.id) === Number(game?.providerTypeId))?.name) || 'game-shows'
           };
-          console.log('✌️iBankrollPayload --->', iBankrollPayload)
           this.publishToIBankroll(transaction.transactionId.toString(), iBankrollPayload)
             .catch(err => console.error('iBankroll publish error (credit):', err.message));
         });

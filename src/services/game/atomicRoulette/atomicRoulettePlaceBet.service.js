@@ -44,14 +44,27 @@ const constraints = ajv.compile({
  * @extends {ServiceBase}
  */
 export default class AtomicRoulettePlaceBetService extends ServiceBase {
-  get constraints () {
+  get constraints() {
     return constraints
   }
 
-  async run () {
-    const { betDetails, currencyId, hostId, meetingId, clientSeed } = this.args
+  async run() {
     const {
-      dbModels: { User: UserModel, Wallet: WalletModel, Currency: CurrencyModel, AtomicRouletteBet: AtomicRouletteBetModel, AtomicRouletteRoundDetail: AtomicRouletteRoundDetailModel },
+      betDetails,
+      currencyId,
+      hostId,
+      meetingId,
+      clientSeed 
+    } = this.args
+
+    const {
+      dbModels: {
+        User: UserModel,
+        Wallet: WalletModel,
+        Currency: CurrencyModel,
+        AtomicRouletteBet: AtomicRouletteBetModel,
+        AtomicRouletteRoundDetail: AtomicRouletteRoundDetailModel
+      },
       sequelizeTransaction,
       auth: { id: userId }
     } = this.context
@@ -138,13 +151,9 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
       const isPaymentMethodBonus = false
       // Updating user wallet
       await userWallet.reload({ lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel }, transaction: sequelizeTransaction })
-      // deduct from nonCashAmount first
-      // if (userWallet.nonCashAmount >= betAmount) {
-      //   isPaymentMethodBonus = true
-      //   userWallet.nonCashAmount = minus(userWallet.nonCashAmount, betAmount)
-      // } else {
+      
       userWallet.amount = minus(userWallet.amount, betAmount)
-      // }
+
       await userWallet.save({ transaction: sequelizeTransaction })
 
       await CreateDebitTransactionService.execute({
@@ -168,7 +177,6 @@ export default class AtomicRoulettePlaceBetService extends ServiceBase {
           userName: user.userName,
           winningAmount: atomicRouletteGameBet.winningAmount.toString(),
           currency: userWallet.currency.code,
-          // createdAt: new Date().toISOString(),
           userId: userId,
           currencyId: currencyId
         }

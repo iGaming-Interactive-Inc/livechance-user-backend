@@ -232,7 +232,6 @@ export default class TequityTransactionService extends ServiceBase {
           // Don't fail - game might not be synced yet
         }
       }
-      console.log('✌️gameRecord --->', gameRecord)
 
       // Check if round is already finished (for both deposits and withdrawals)
       if (roundId) {
@@ -419,7 +418,7 @@ export default class TequityTransactionService extends ServiceBase {
               game_type: 'tequity_originals',
               currency: currency,
               timestamp: Math.floor(Date.now() / 1000),
-              provider_type: (gameRecord && gameRecord.providerTypeId && providerType.find(p => p.id === gameRecord.providerTypeId)?.name) || 'game-shows'
+              provider_type: (gameRecord && gameRecord?.providerTypeId && providerType.find(p => Number(p.id) === Number(gameRecord?.providerTypeId))?.name) || 'game-shows'
             }).catch(err => console.error('iBankroll publish error:', err.message))
           })
         }
