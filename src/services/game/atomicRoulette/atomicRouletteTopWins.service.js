@@ -1,6 +1,7 @@
 import ajv from '../../../libs/ajv'
 import { BET_RESULT } from '../../../libs/constants'
 import ServiceBase from '../../../libs/serviceBase'
+import { QueryTypes } from 'sequelize'
 
 const schema = {
   type: 'object',
@@ -30,61 +31,105 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
         AtomicRouletteBet: AtomicRouletteBetModel,
         User: UserModel,
         Game: GameModel
-      }
+      },
+      sequelize
     } = this.context
 
-    const { meetingId } = this.args
+    const { meetingId, limit, offset } = this.args
 
-    // 1️⃣ Fetch raw bets
-    const rouletteBets = await AtomicRouletteBetModel.findAndCountAll({
-      where: {
-        result: BET_RESULT.WON,
-        meetingId
-      },
-      attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType'],
-      limit: this.args.limit || 100,
-      offset: this.args.offset || 0,
-      include: [
-        { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
-        { model: GameModel, attributes: ['id', 'name'], as: 'game' }
-      ],
-      order: [['winningAmount', 'DESC']]
-    })
-
-    const rows = rouletteBets.rows.map(bet => bet?.toJSON()) || []
-
-    // 2️⃣ Group by userId AND currencyId → Calculate totals
-    const totalsMap = {}
-    for (const bet of rows) {
-      const userId = bet.user.id
-      const currencyId = bet.currencyId
-      const key = `${userId}_${currencyId}`
-
-      if (!totalsMap[key]) {
-        totalsMap[key] = {
-          user: {
-            userId: bet.user.id,
-            userName: bet.user.userName,
-            totalWinningAmount: 0,
-            currencyId: bet.currencyId
-          },
-          game: {
-            id: bet.game.id,
-            name: bet.game.name
-          }
-        }
+    try {
+      // Validate meetingId
+      if (!meetingId || meetingId.trim() === '') {
+        return this.addError('InvalidMeetingErrorType', 'Meeting ID is required and cannot be empty')
       }
-      totalsMap[key].user.totalWinningAmount += Number(bet.winningAmount)
-    }
 
-    // 3️⃣ Convert to array + sort by totalWinningAmount desc
-    const totalsRows = Object.values(totalsMap)
-      .sort((a, b) => b.user.totalWinningAmount - a.user.totalWinningAmount)
+      // 1️⃣ Fetch aggregated winning and losing amounts using optimized raw SQL query
+      // This fetches ALL records at once without pagination for complete totals
+      const aggregatedQuery = `
+        SELECT
+          arb."user_id" as "userId",
+          u."user_name" as "userName",
+          arb."currency_id" as "currencyId",
+          c."code" as "currencyCode",
+          g."id" as "gameId",
+          g."name" as "gameName",
+          COALESCE(SUM(CASE WHEN arb."result" = :wonResult THEN arb."winning_amount" ELSE 0 END), 0) as "totalWinningAmount",
+          COALESCE(SUM(CASE WHEN arb."result" = :lostResult THEN arb."bet_amount" ELSE 0 END), 0) as "totalLosingAmount",
+          COALESCE(SUM(CASE WHEN arb."result" = :wonResult THEN arb."winning_amount" ELSE 0 END), 0) -
+          COALESCE(SUM(CASE WHEN arb."result" = :lostResult THEN arb."bet_amount" ELSE 0 END), 0) as "netProfit",
+          COUNT(CASE WHEN arb."result" = :wonResult THEN 1 END) as "totalWins",
+          COUNT(CASE WHEN arb."result" = :lostResult THEN 1 END) as "totalLosses",
+          COUNT(*) as "totalBets"
+        FROM "atomic_roulette_bets" arb
+        INNER JOIN "users" u ON arb."user_id" = u."id"
+        INNER JOIN "currencies" c ON arb."currency_id" = c."id"
+        INNER JOIN "games" g ON arb."game_id" = g."id"
+        WHERE arb."meeting_id" = :meetingId
+          AND arb."result" IN (:wonResult, :lostResult)
+        GROUP BY arb."user_id", u."user_name", arb."currency_id", c."code", g."id", g."name"
+        ORDER BY "netProfit" DESC, "totalWinningAmount" DESC
+      `
 
-    return {
-      totalsRows,
-      count: rouletteBets.count,
-      rows
+      const aggregatedResults = await sequelize.query(aggregatedQuery, {
+        replacements: {
+          meetingId,
+          wonResult: BET_RESULT.WON,
+          lostResult: BET_RESULT.LOST
+        },
+        type: QueryTypes.SELECT
+      })
+
+      // 2️⃣ Fetch paginated individual bet details for display
+      const rouletteBets = await AtomicRouletteBetModel.findAndCountAll({
+        where: {
+          result: BET_RESULT.WON,
+          meetingId
+        },
+        attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
+        limit: parseInt(limit) || 10,
+        offset: parseInt(offset) || 0,
+        include: [
+          { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
+          { model: GameModel, attributes: ['id', 'name'], as: 'game' }
+        ],
+        order: [['winningAmount', 'DESC']]
+      })
+
+      const rows = rouletteBets.rows.map(bet => bet?.toJSON()) || []
+
+      // 3️⃣ Format aggregated results for response
+      const totalsRows = aggregatedResults.map(row => ({
+        user: {
+          userId: row.userId,
+          userName: row.userName,
+          totalWinningAmount: parseFloat(row.totalWinningAmount) || 0,
+          totalLosingAmount: parseFloat(row.totalLosingAmount) || 0,
+          netProfit: parseFloat(row.netProfit) || 0,
+          totalWins: parseInt(row.totalWins) || 0,
+          totalLosses: parseInt(row.totalLosses) || 0,
+          totalBets: parseInt(row.totalBets) || 0,
+          currencyId: row.currencyId,
+          currencyCode: row.currencyCode
+        },
+        game: {
+          id: row.gameId,
+          name: row.gameName
+        }
+      }))
+
+      return {
+        totalsRows, // Complete aggregated data (all users, all currencies)
+        rows, // Paginated winning bet details
+        count: rouletteBets.count,
+        // totalUsers: aggregatedResults.length,
+        // paginatedBets: {
+        //   limit: parseInt(limit) || 10,
+        //   offset: parseInt(offset) || 0
+        // }
+      }
+    } catch (error) {
+      console.error('Error in AtomicRouletteTopWinsService:', error)
+      return this.addError('SomethingWentWrongErrorType', 'Error in fetching top wins for Atomic Roulette')
     }
   }
 }
