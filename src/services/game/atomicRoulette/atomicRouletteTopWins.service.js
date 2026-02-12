@@ -83,7 +83,8 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
       const rouletteBets = await AtomicRouletteBetModel.findAndCountAll({
         where: {
           result: BET_RESULT.WON,
-          meetingId
+          meetingId,
+          currencyId: 1
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
         limit: parseInt(limit) || 10,
@@ -97,29 +98,52 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
 
       const rows = rouletteBets.rows.map(bet => bet?.toJSON()) || []
 
-      // 3️⃣ Format aggregated results for response
-      const totalsRows = aggregatedResults.map(row => ({
-        user: {
-          userId: row.userId,
-          userName: row.userName,
-          totalWinningAmount: parseFloat(row.totalWinningAmount) || 0,
-          totalLosingAmount: parseFloat(row.totalLosingAmount) || 0,
-          netProfit: parseFloat(row.netProfit) || 0,
-          totalWins: parseInt(row.totalWins) || 0,
-          totalLosses: parseInt(row.totalLosses) || 0,
-          totalBets: parseInt(row.totalBets) || 0,
-          currencyId: row.currencyId,
-          currencyCode: row.currencyCode
+      const rouletteBetsGc = await AtomicRouletteBetModel.findAndCountAll({
+        where: {
+          result: BET_RESULT.WON,
+          meetingId,
+          currencyId: 2
         },
-        game: {
-          id: row.gameId,
-          name: row.gameName
+        attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
+        limit: parseInt(limit) || 10,
+        offset: parseInt(offset) || 0,
+        include: [
+          { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
+          { model: GameModel, attributes: ['id', 'name'], as: 'game' }
+        ],
+        order: [['winningAmount', 'DESC']]
+      })
+
+      const rowsGc = rouletteBetsGc.rows.map(bet => bet?.toJSON()) || []
+
+      // 3️⃣ Format aggregated results for response
+      const totalsRows = aggregatedResults.map(row => {
+        if (parseFloat(row.totalWinningAmount) > 0) {
+          return ({
+            user: {
+              userId: row.userId,
+              userName: row.userName,
+              totalWinningAmount: parseFloat(row.totalWinningAmount) || 0,
+              totalLosingAmount: parseFloat(row.totalLosingAmount) || 0,
+              netProfit: parseFloat(row.netProfit) || 0,
+              totalWins: parseInt(row.totalWins) || 0,
+              totalLosses: parseInt(row.totalLosses) || 0,
+              totalBets: parseInt(row.totalBets) || 0,
+              currencyId: row.currencyId,
+              currencyCode: row.currencyCode
+            },
+            game: {
+              id: row.gameId,
+              name: row.gameName
+            }
+          })
         }
-      }))
+      })
 
       return {
-        totalsRows, // Complete aggregated data (all users, all currencies)
-        rows, // Paginated winning bet details
+        totalsRows, // Complete aggregated data (all users, all currencies (GC, SC))
+        rows, // Paginated winning bet details for Sweep Coin
+        rowsGc, // Paginated winning bet details for Gold Coin
         count: rouletteBets.count,
         // totalUsers: aggregatedResults.length,
         // paginatedBets: {

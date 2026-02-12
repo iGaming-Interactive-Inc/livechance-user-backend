@@ -317,6 +317,31 @@ const getTopWinsSchemas = {
               }
             }
           }
+        },
+        rowsGc: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              actioneeId: { type: 'string' },
+              winningAmount: { type: ['string', 'null'] },
+              betAmount: { type: ['string', 'null'] },
+              currencyId: { type: 'string' },
+              user: {
+                type: 'object',
+                properties: {
+                  userName: { type: 'string' }
+                }
+              },
+              game: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  name: { type: 'string' }
+                }
+              }
+            }
+          }
         }
       }
     }
