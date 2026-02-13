@@ -457,7 +457,7 @@ export const REFERRAL_COMMISSION_TYPE = {
   STREAMER_DEPOSIT: 'streamer_deposit'
 }
 
-export const TEQUITY_GAMES_RTP = 96
+export const TEQUITY_GAMES_RTP = 95
 
 
 export const providerType = [
