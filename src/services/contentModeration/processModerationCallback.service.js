@@ -26,6 +26,19 @@ import redisClientObj from '../../libs/redisClient'
  * Return: Promise resolving to an object describing processing results
  */
 export default class ProcessModerationCallbackService extends ServiceBase {
+  normalizeSegmentTimestamp(auxInfo) {
+    if (!auxInfo) return null
+    const { ProcessFinishTime, ProcessEndTime, ImgTime } = auxInfo
+    if (Number.isFinite(ProcessFinishTime)) return Math.floor(ProcessFinishTime / 1000)
+    if (Number.isFinite(ProcessEndTime)) return Math.floor(ProcessEndTime / 1000)
+    if (Number.isFinite(ImgTime)) return Math.floor(ImgTime / 1000)
+    if (typeof ImgTime === 'string') {
+      const normalized = ImgTime.includes('T') ? ImgTime : ImgTime.replace(' ', 'T')
+      const parsed = Date.parse(normalized)
+      if (!Number.isNaN(parsed)) return Math.floor(parsed / 1000)
+    }
+    return null
+  }
   /**
    * Run the callback processing flow
    *
@@ -154,7 +167,7 @@ export default class ProcessModerationCallbackService extends ServiceBase {
         audioSegmentUrl: detail.AudioUrl || null,
         preAudioSegmentUrl: detail.PreAudioUrl || null,
         confidence: detail.Probability || null,
-        segmentTimestamp: auxInfo.ProcessFinishTime || auxInfo.ImgTime || null,
+        segmentTimestamp: this.normalizeSegmentTimestamp(auxInfo),
         rawData: detail,
         notificationSent: false,
         detectedAt: new Date()
