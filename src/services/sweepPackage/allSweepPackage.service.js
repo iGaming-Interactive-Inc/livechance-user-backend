@@ -34,7 +34,8 @@ export default class AllSweepPackageService extends ServiceBase {
     // 1️⃣ Fetch all packages
     const allPackages = await SweepPackageModel.findAndCountAll({
       limit,
-      offset
+      offset,
+      order: [['amountInUsd', 'ASC']]
     })
 
     // Calculate pagination info
