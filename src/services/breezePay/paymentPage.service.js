@@ -5,7 +5,7 @@ import ajv from '../../libs/ajv'
 import moment from 'moment'
 import { PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS, TRANSACTION_TYPES, USER_TYPES } from '../../libs/constants'
 import { v4 as uuidv4 } from 'uuid'
-// import { v4 as uuidv4 } from 'uuid'
+import CustomerRequest from './breezeCustomer.service'
 
 const schema = {
   type: 'object',
@@ -106,8 +106,19 @@ export default class CreatePaymentPageService extends ServiceBase {
         Authorization: `Basic ${Buffer.from(apiKey + ':').toString('base64')}`
       }
 
-      const response = await axios.post(apiUrl, payload, { headers })
-      // console.log('Breeze Payment Page Response:///////////////', response.data)
+      let response
+      try {
+        response = await axios.post(apiUrl, payload, { headers })
+      } catch (apiErr) {
+        // If customer not found, auto-create and retry once
+        if (apiErr.response?.data?.errorMessage === 'Customer not found') {
+          console.log('Customer not found on Breeze — auto-creating...')
+          await CustomerRequest.execute({ userId }, this.context)
+          response = await axios.post(apiUrl, payload, { headers })
+        } else {
+          throw apiErr
+        }
+      }
 
       const pageId = response?.data?.data?.id
 

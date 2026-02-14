@@ -47,12 +47,12 @@ export default class CancelPayoutService extends ServiceBase {
       })
 
       if (!transaction) {
-        return this.addError('TransactionNotFoundError', 'Transaction not found')
+        return this.addError('RecordNotFoundErrorType', 'Transaction not found')
       }
 
       // ---- 2. Verify it can be cancelled (CREATED or PENDING only) ----
       if (![TRANSACTION_STATUS.CREATED, TRANSACTION_STATUS.PENDING].includes(transaction.status)) {
-        return this.addError('CannotCancelError',
+        return this.addError('InvalidActionErrorType',
           `Cannot cancel a transaction in ${transaction.status} status. Only CREATED or PENDING transactions can be cancelled.`)
       }
 
@@ -87,7 +87,7 @@ export default class CancelPayoutService extends ServiceBase {
       })
 
       if (!walletInfo) {
-        return this.addError('WalletNotFoundError', 'Wallet not found')
+        return this.addError('NoWalletFoundErrorType', 'Wallet not found')
       }
 
       const wasDeducted = transaction.moreDetails?.balanceDeducted === true ||
@@ -155,7 +155,7 @@ export default class CancelPayoutService extends ServiceBase {
       }
     } catch (error) {
       console.error('Cancel payout error:', error.message)
-      return this.addError('CancelPayoutError', `Failed to cancel withdrawal: ${error.message}`)
+      return this.addError('SomethingWentWrongErrorType', `Failed to cancel withdrawal: ${error.message}`)
     }
   }
 }

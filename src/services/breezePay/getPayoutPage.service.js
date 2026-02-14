@@ -24,12 +24,12 @@ export default class GetPayoutPageService extends ServiceBase {
       })
 
       if (!transaction) {
-        return this.addError('TransactionNotFoundError', 'Transaction not found')
+        return this.addError('RecordNotFoundErrorType', 'Transaction not found')
       }
 
       // Only allow reopening CREATED or PENDING transactions
       if (![TRANSACTION_STATUS.CREATED, TRANSACTION_STATUS.PENDING].includes(transaction.status)) {
-        return this.addError('CannotReopenError',
+        return this.addError('InvalidActionErrorType',
           `Cannot reopen a transaction in ${transaction.status} status.`)
       }
 
@@ -51,7 +51,7 @@ export default class GetPayoutPageService extends ServiceBase {
       }
     } catch (error) {
       console.error('Error fetching payout page:', error?.response?.data || error.message)
-      return this.addError('GetPayoutPageError', 'Failed to fetch payout page details')
+      return this.addError('SomethingWentWrongErrorType', 'Failed to fetch payout page details')
     }
   }
 }

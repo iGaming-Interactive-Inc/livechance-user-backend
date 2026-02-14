@@ -14,6 +14,7 @@ import { deductFromWalletSources } from '../../helpers/walletSync.helper'
 import { publishWithdrawalEvent } from './helpers/iBankrollPublisher'
 import { roundMoney, safeSub } from './helpers/balanceManager'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
+import CustomerRequest from './breezeCustomer.service'
 
 const schema = {
   type: 'object',
@@ -96,7 +97,7 @@ export default class CreatePayoutService extends ServiceBase {
         transaction: sequelizeTransaction
       })
       if (!existingUser) {
-        return this.addError('UserNotFoundError', 'User not found')
+        return this.addError('UserNotExistsErrorType', 'User not found')
       }
 
       // ---- 4. Check redemption eligibility ----
@@ -111,7 +112,7 @@ export default class CreatePayoutService extends ServiceBase {
       }
 
       if (requestedAmount > redemptionData.redeemableBalance) {
-        return this.addError('InsufficientRedeemableBalance',
+        return this.addError('NotEnoughBalanceErrorType',
           `Insufficient redeemable balance. Available: ${redemptionData.redeemableBalance.toFixed(2)} SC, Requested: ${requestedAmount} SC`)
       }
 
@@ -128,11 +129,11 @@ export default class CreatePayoutService extends ServiceBase {
       })
 
       if (!scWallet) {
-        return this.addError('WalletNotFoundError', 'SC wallet not found for this user')
+        return this.addError('NoWalletFoundErrorType', 'SC wallet not found for this user')
       }
 
       if (scWallet.amount < requestedAmount) {
-        return this.addError('InsufficientBalance',
+        return this.addError('NotEnoughBalanceErrorType',
           `Wallet balance (${scWallet.amount.toFixed(2)} SC) is less than requested amount (${requestedAmount} SC)`)
       }
 
@@ -187,9 +188,16 @@ export default class CreatePayoutService extends ServiceBase {
       try {
         response = await axios.post(apiUrl, payload, { headers })
       } catch (breezeError) {
-        console.error('Breezecash API call failed:', breezeError.response?.data || breezeError.message)
-        // Throw to trigger sequelizeTransaction rollback — balance deduction is undone
-        throw new Error('Failed to create payout page with Breezecash. Please try again.')
+        // If customer not found, auto-create and retry once
+        if (breezeError.response?.data?.errorMessage === 'Customer not found') {
+          console.log('Customer not found on Breeze — auto-creating...')
+          await CustomerRequest.execute({ userId }, this.context)
+          response = await axios.post(apiUrl, payload, { headers })
+        } else {
+          console.error('Breezecash API call failed:', breezeError.response?.data || breezeError.message)
+          // Throw to trigger sequelizeTransaction rollback — balance deduction is undone
+          throw new Error('Failed to create payout page with Breezecash. Please try again.')
+        }
       }
 
       const pageId = response?.data?.data?.id
@@ -264,7 +272,7 @@ export default class CreatePayoutService extends ServiceBase {
       }
     } catch (error) {
       console.error('Redemption error:', error.response?.data || error.message)
-      return this.addError('RedemptionError',
+      return this.addError('SomethingWentWrongErrorType',
         `Failed to process redemption: ${error.message || 'Unknown error occurred'}`)
     }
   }
