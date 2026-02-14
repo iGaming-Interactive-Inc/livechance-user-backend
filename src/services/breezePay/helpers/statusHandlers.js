@@ -9,11 +9,10 @@ import WalletEmitter from '../../../socket-resources/emitters/wallet.emitter'
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-function emitWallet (walletInfo) {
-  WalletEmitter.emitUserWalletBalance({
-    ...walletInfo.toJSON(),
-    closePayoutPage: true
-  }, walletInfo.ownerId)
+function emitWallet (walletInfo, { closePayoutPage = false } = {}) {
+  const payload = { ...walletInfo.toJSON() }
+  if (closePayoutPage) payload.closePayoutPage = true
+  WalletEmitter.emitUserWalletBalance(payload, walletInfo.ownerId)
 }
 
 /**
@@ -134,7 +133,7 @@ export async function handleProcessing (ctx) {
     metadata: { balance_deducted_at_creation: true }
   })
 
-  emitWallet(walletInfo)
+  emitWallet(walletInfo, { closePayoutPage: true })
   await sendRedemptionEmail(EMAIL_TEMPLATE_CATEGORY.WITHDRAW_REQUEST_INITIATED)
 
   return { status: 200, message: 'Transaction is processing.' }
@@ -158,7 +157,7 @@ export async function handleProcessed (ctx) {
     currency: publishCurrency, pageId
   })
 
-  emitWallet(walletInfo)
+  emitWallet(walletInfo, { closePayoutPage: true })
   return { status: 200, message: 'Transaction completed successfully.' }
 }
 
@@ -190,7 +189,7 @@ export async function handleRefunded (ctx) {
       : { balance_never_deducted: true }
   })
 
-  emitWallet(walletInfo)
+  emitWallet(walletInfo, { closePayoutPage: true })
   return { status: 200, message: deducted ? 'Transaction refunded. Balance restored.' : 'Transaction refunded.' }
 }
 
@@ -222,7 +221,7 @@ export async function handleCancelled (ctx) {
       : { balance_never_deducted: true }
   })
 
-  emitWallet(walletInfo)
+  emitWallet(walletInfo, { closePayoutPage: true })
   return { status: 200, message: deducted ? 'Transaction cancelled. Balance restored.' : 'Transaction cancelled.' }
 }
 
@@ -257,7 +256,7 @@ export async function handleExpired (ctx) {
       : { balance_never_deducted: true }
   })
 
-  emitWallet(walletInfo)
+  emitWallet(walletInfo, { closePayoutPage: true })
   return { status: 200, message: deducted ? 'Transaction expired. Balance restored.' : 'Transaction expired.' }
 }
 
@@ -289,6 +288,6 @@ export async function handleRejected (ctx) {
       : { balance_never_deducted: true, reason: 'breeze_risk_check_failed' }
   })
 
-  emitWallet(walletInfo)
+  emitWallet(walletInfo, { closePayoutPage: true })
   return { status: 200, message: deducted ? 'Transaction rejected. Balance restored.' : 'Transaction rejected by risk checks.' }
 }
