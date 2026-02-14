@@ -21,20 +21,24 @@ export default class CustomerRequest extends ServiceBase {
         return this.addError('UserNotFound', 'User not found')
       }
 
+      const address = {
+        line1: existingUser.addressLine1 || '123 Main Street',
+        city: existingUser.city || 'San Francisco',
+        state: existingUser.state || 'CA',
+        postalCode: existingUser.postalCode || '94105',
+        country: 'US'
+      }
+      if (existingUser.addressLine2) {
+        address.line2 = existingUser.addressLine2
+      }
+
       const payload = JSON.stringify({
         referenceId: existingUser.userName,
         email: existingUser.email,
         firstName: existingUser.firstName || 'Test',
         lastName: existingUser.lastName || 'User',
         dateOfBirth: existingUser.dateOfBirth || '1990-01-01',
-        address: {
-          line1: existingUser.addressLine1 || '123 Main Street',
-          line2: existingUser.addressLine2 || '',
-          city: existingUser.city || 'San Francisco',
-          state: existingUser.state || 'CA',
-          postalCode: existingUser.postalCode || '94105',
-          country: 'US'
-        },
+        address,
         phoneNumber: existingUser.phone || '+14155551234',
         signupAt: new Date(existingUser.createdAt).getTime()
       })
