@@ -2,12 +2,17 @@ import axios from 'axios'
 import config from '../../configs/app.config'
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
-import { PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS, TRANSACTION_TYPES, USER_TYPES, MAX_DAILY_REDEMPTION_AMOUNT, WALLET_SOURCE_STATUS } from '../../libs/constants'
+import {
+  PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS,
+  TRANSACTION_TYPES, USER_TYPES, MAX_DAILY_REDEMPTION_AMOUNT,
+  WALLET_SOURCE_STATUS
+} from '../../libs/constants'
 import moment from 'moment'
 import { Op } from 'sequelize'
-import { v4 as uuidv4 } from 'uuid'
 import CalculateRedeemableBalanceService from '../redemption/calculateRedeemableBalance.service'
 import { deductFromWalletSources } from '../../helpers/walletSync.helper'
+import { publishWithdrawalEvent } from './helpers/iBankrollPublisher'
+import { roundMoney, safeSub } from './helpers/balanceManager'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 
 const schema = {
@@ -15,18 +20,12 @@ const schema = {
   properties: {
     amount: { type: 'number' },
     currencyCode: { type: 'string' }
-    // description: { type: 'string' }
   },
   required: ['amount', 'currencyCode']
 }
 
 const constraints = ajv.compile(schema)
 
-/**
- * Service to initiate a payout (withdrawal) for a user
- * @class CreatePayoutService
- * @extends {ServiceBase}
- */
 export default class CreatePayoutService extends ServiceBase {
   get constraints () {
     return constraints
@@ -46,19 +45,31 @@ export default class CreatePayoutService extends ServiceBase {
         sequelizeTransaction
       } = this.context
 
-      const decimalAmountConvertedIntoCents = +this.args.amount * 100
+      const requestedAmount = roundMoney(+this.args.amount)
+      const amountInCents = Math.round(requestedAmount * 100)
 
-      // Check daily redemption limit (5000 per day)
+      // ---- 1. Lock the user row to serialize concurrent requests ----
+      await UserModel.findOne({
+        where: { id: userId },
+        lock: sequelizeTransaction.LOCK.UPDATE,
+        transaction: sequelizeTransaction
+      })
+
+      // ---- 2. Check daily redemption limit ----
       const startOfDay = moment().startOf('day').toDate()
       const endOfDay = moment().endOf('day').toDate()
 
-      // Sum all completed redemptions for today
       const todayRedemptionTotal = await PaymentTransactionModel.sum('amount', {
         where: {
           actioneeId: userId,
           transactionType: TRANSACTION_TYPES.REDEMPTION,
           status: {
-            [Op.in]: [TRANSACTION_STATUS.COMPLETED, TRANSACTION_STATUS.PROCESSING, TRANSACTION_STATUS.PENDING, TRANSACTION_STATUS.CREATED]
+            [Op.in]: [
+              TRANSACTION_STATUS.CREATED,
+              TRANSACTION_STATUS.PENDING,
+              TRANSACTION_STATUS.PROCESSING,
+              TRANSACTION_STATUS.COMPLETED
+            ]
           },
           transactionDateTime: {
             [Op.between]: [startOfDay, endOfDay]
@@ -67,50 +78,44 @@ export default class CreatePayoutService extends ServiceBase {
         transaction: sequelizeTransaction
       }) || 0
 
-      const remainingDailyLimit = MAX_DAILY_REDEMPTION_AMOUNT - todayRedemptionTotal
+      const remainingDailyLimit = roundMoney(MAX_DAILY_REDEMPTION_AMOUNT - todayRedemptionTotal)
 
       if (remainingDailyLimit <= 0) {
         return this.addError('DailyRedemptionLimitExceededError',
           `Daily redemption limit of ${MAX_DAILY_REDEMPTION_AMOUNT} SC has been reached. Please try again tomorrow.`)
       }
 
-      if (+this.args.amount > remainingDailyLimit) {
+      if (requestedAmount > remainingDailyLimit) {
         return this.addError('DailyRedemptionLimitExceededError',
-          `Requested amount exceeds daily limit. You can redeem up to ${remainingDailyLimit.toFixed(2)} SC today. (Daily limit: ${MAX_DAILY_REDEMPTION_AMOUNT} SC)`)
+          `Requested amount exceeds daily limit. You can redeem up to ${remainingDailyLimit.toFixed(2)} SC today.`)
       }
 
-      // Fetch user details
+      // ---- 3. Fetch user ----
       const existingUser = await UserModel.findOne({
         where: { id: userId },
         transaction: sequelizeTransaction
       })
-
       if (!existingUser) {
         return this.addError('UserNotFoundError', 'User not found')
       }
 
-      // ========== BREEZECASH RECOMMENDED FLOW: Deduct balance BEFORE calling API ==========
-
-      // Step 1: Check redemption eligibility
+      // ---- 4. Check redemption eligibility ----
       const { result: redemptionData, successful: redemptionSuccess, errors: redemptionErrors } =
         await CalculateRedeemableBalanceService.execute({ userId }, this.context)
 
       if (!redemptionSuccess || !redemptionData.isEligible) {
-        const errorMsg = redemptionErrors && redemptionErrors.length > 0
+        const errorMsg = redemptionErrors?.length > 0
           ? redemptionErrors[0].message
           : 'Redemption eligibility criteria not met'
         return this.addError('NotEligibleForRedemption', errorMsg)
       }
 
-      // Validate requested amount is within redeemable balance
-      if (+this.args.amount > redemptionData.redeemableBalance) {
+      if (requestedAmount > redemptionData.redeemableBalance) {
         return this.addError('InsufficientRedeemableBalance',
-          `Insufficient redeemable balance. Available: ${redemptionData.redeemableBalance.toFixed(2)} SC, Requested: ${this.args.amount} SC`)
+          `Insufficient redeemable balance. Available: ${redemptionData.redeemableBalance.toFixed(2)} SC, Requested: ${requestedAmount} SC`)
       }
 
-      console.log(`🔍 REDEMPTION: User ${userId} requesting ${this.args.amount} SC. Redeemable: ${redemptionData.redeemableBalance} SC`)
-
-      // Step 2: Get SC wallet (no deduction yet - will happen at PROCESSING status)
+      // ---- 5. Get SC wallet (with lock) ----
       const scWallet = await WalletModel.findOne({
         where: { ownerId: userId },
         include: [{
@@ -118,6 +123,7 @@ export default class CreatePayoutService extends ServiceBase {
           as: 'currency',
           where: { code: 'SC' }
         }],
+        lock: sequelizeTransaction.LOCK.UPDATE,
         transaction: sequelizeTransaction
       })
 
@@ -125,11 +131,42 @@ export default class CreatePayoutService extends ServiceBase {
         return this.addError('WalletNotFoundError', 'SC wallet not found for this user')
       }
 
-      console.log(`🔍 REDEMPTION: Found wallet with balance: ${scWallet.amount} SC (deduction will occur at PROCESSING status)`)
+      if (scWallet.amount < requestedAmount) {
+        return this.addError('InsufficientBalance',
+          `Wallet balance (${scWallet.amount.toFixed(2)} SC) is less than requested amount (${requestedAmount} SC)`)
+      }
 
-      // Step 3: Prepare payout payload for Breezecash
+      // ---- 6. DEDUCT BALANCE IMMEDIATELY ----
+      const walletSources = await WalletSourceModel.findAll({
+        where: {
+          walletId: scWallet.id,
+          status: { [Op.in]: [WALLET_SOURCE_STATUS.ACTIVE, WALLET_SOURCE_STATUS.COMPLETED] }
+        },
+        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletSourceModel },
+        transaction: sequelizeTransaction
+      })
+
+      let deductionBreakdown = []
+      if (walletSources.length > 0) {
+        const result = await deductFromWalletSources({
+          amount: requestedAmount,
+          walletSources,
+          wallet: scWallet,
+          WalletSourceModel,
+          transaction: sequelizeTransaction,
+          redemptionData
+        })
+        deductionBreakdown = result.deductionBreakdown || []
+        await scWallet.reload({ transaction: sequelizeTransaction })
+      } else {
+        scWallet.amount = safeSub(scWallet.amount, requestedAmount)
+        await scWallet.save({ transaction: sequelizeTransaction })
+      }
+
+      // ---- 7. Call Breeze API to create payout page ----
+      // If this fails, the sequelizeTransaction rolls back and balance is restored
       const payload = {
-        amount: +decimalAmountConvertedIntoCents,
+        amount: amountInCents,
         fundingCurrency: 'USDC',
         customer: {
           referenceId: existingUser.userName,
@@ -141,7 +178,6 @@ export default class CreatePayoutService extends ServiceBase {
 
       const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payout_pages?livemode=${config.get('breezecash.breezecash_live_mode')}`
       const apiKey = config.get('breezecash.breezecash_api_key')
-
       const headers = {
         'Content-Type': 'application/json',
         Authorization: `Basic ${Buffer.from(apiKey + ':').toString('base64')}`
@@ -151,28 +187,28 @@ export default class CreatePayoutService extends ServiceBase {
       try {
         response = await axios.post(apiUrl, payload, { headers })
       } catch (breezeError) {
-        console.error('❌ REDEMPTION: Breezecash API call failed:', breezeError.response?.data || breezeError.message)
-        return this.addError('BreezeAPIError',
-          `Failed to create payout page with Breezecash. Please try again.`)
+        console.error('Breezecash API call failed:', breezeError.response?.data || breezeError.message)
+        // Throw to trigger sequelizeTransaction rollback — balance deduction is undone
+        throw new Error('Failed to create payout page with Breezecash. Please try again.')
       }
 
       const pageId = response?.data?.data?.id
-
       if (!pageId) {
-        console.error('❌ REDEMPTION: No pageId received from Breezecash')
-        return this.addError('BreezeAPIError', 'Invalid response from Breezecash. Balance deduction has been rolled back.')
+        console.error('No pageId received from Breezecash')
+        throw new Error('Invalid response from Breezecash.')
       }
 
+      // ---- 8. Get primary wallet for transaction record ----
       const primaryCurrencyWallet = await WalletModel.findOne({
         where: { ownerId: userId, primary: true },
         transaction: sequelizeTransaction
       })
 
-      // Create transaction record (balance will be deducted at PROCESSING status)
-      const scWalletTransactionObj = {
+      // ---- 9. Create transaction record (CREATED status, balance already deducted) ----
+      const createdTransaction = await PaymentTransactionModel.create({
         actioneeType: USER_TYPES.USER,
         actioneeId: userId,
-        amount: +this.args.amount,
+        amount: requestedAmount,
         currency: 'SC',
         sourceWalletId: scWallet.id,
         status: TRANSACTION_STATUS.CREATED,
@@ -185,74 +221,49 @@ export default class CreatePayoutService extends ServiceBase {
         paymentGatewayTxnId: pageId,
         moreDetails: {
           isRedemption: true,
-          sweepCoin: +this.args.amount,
-          balanceDeductedAtProcessing: false // Flag to track deduction status
+          sweepCoin: requestedAmount,
+          balanceDeducted: true,
+          deductionBreakdown,
+          deductionTimestamp: new Date().toISOString()
         },
-        primaryWalletId: primaryCurrencyWallet.id,
-        chargedAmount: +this.args.amount,
+        primaryWalletId: primaryCurrencyWallet?.id,
+        chargedAmount: requestedAmount,
         chargeCurrency: this.args.currencyCode,
         receivedCurrency: this.args.currencyCode,
-        receivedAmount: +this.args.amount
-      }
+        receivedAmount: requestedAmount
+      }, { transaction: sequelizeTransaction })
 
-      const createdTransaction = await PaymentTransactionModel.create(scWalletTransactionObj, { transaction: sequelizeTransaction })
+      // ---- 10. Emit wallet update so UI shows reduced balance ----
+      WalletEmitter.emitUserWalletBalance({
+        ...scWallet.toJSON()
+      }, userId)
 
-      console.log(`✅ REDEMPTION: Transaction ${createdTransaction.transactionId} created with pageId: ${pageId}`)
-      console.log(`💡 REDEMPTION: Balance will be deducted when status reaches PROCESSING`)
-
-      // Non-blocking publish to admin /transactions (iBankroll)
-      try {
-        const adminBackendUrl = config.get('admin_backend_app_url')
-        const basicAuthUsername = config.get('basic_auth.username')
-        const basicAuthPassword = config.get('basic_auth.password')
-        const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
-        const url = `${adminBackendUrl}/api/v1/ibankroll/transactions`
-
-        const payload = {
-          transaction_id: createdTransaction.transactionId,
-          message_id: uuidv4(),
-          user_id: String(userId),
-          type: 'withdrawal',
-          status: TRANSACTION_STATUS.CREATED,
-          amount: +this.args.amount,
-          currency: 'SC',
-          processed_amount: null,
-          processed_currency: null,
+      // ---- 11. Publish to iBankroll ----
+      await publishWithdrawalEvent({
+        transaction: createdTransaction,
+        userId,
+        status: TRANSACTION_STATUS.CREATED,
+        amount: requestedAmount,
+        currency: 'SC',
+        pageId,
+        metadata: {
+          balance_deducted_at_creation: true,
           payment_method: 'breezecash',
           payment_provider: 'breezepay',
-          transaction_unix_timestamp: Math.floor(Date.now() / 1000),
-          metadata: {
-            page_id: pageId,
-            balance_deduction_deferred: true,
-            deduction_at_status: 'PROCESSING'
-          },
-          chargedAmount: +this.args.amount,
+          chargedAmount: requestedAmount,
           chargeCurrency: this.args.currencyCode || 'USD'
         }
-
-        await axios.post(url, payload, {
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Basic ${basicAuthToken}`
-          },
-          timeout: 5000
-        })
-      } catch (e) {
-        console.error('Non-blocking iBankroll publish (withdrawal CREATED) failed:', e.message)
-      }
-
-      console.log(`✅ REDEMPTION INITIATED: User ${userId} - Amount: ${this.args.amount} SC - Current Balance: ${scWallet.amount} SC`)
+      })
 
       return {
         data: response.data,
         successful: true,
-        message: 'Redemption initiated successfully. Complete the process on the payout page.',
-        requestedAmount: +this.args.amount,
+        message: 'Redemption initiated. Balance has been deducted. Complete the process on the payout page.',
+        requestedAmount,
         currentBalance: scWallet.amount
       }
     } catch (error) {
-      console.error('❌ REDEMPTION ERROR:', error.response?.data || error.message)
-      console.error('Stack trace:', error.stack)
+      console.error('Redemption error:', error.response?.data || error.message)
       return this.addError('RedemptionError',
         `Failed to process redemption: ${error.message || 'Unknown error occurred'}`)
     }

@@ -27,8 +27,6 @@ export const verifyBreezeWebhookSignature = (data, receivedSignature) => {
       return false
     }
 
-    console.log('🔐 BREEZE WEBHOOK: Data to verify =====', JSON.stringify(data))
-
     // Convert data to canonical JSON string (only the data field, not type)
     const dataString = stringify(data)
 
@@ -45,9 +43,6 @@ export const verifyBreezeWebhookSignature = (data, receivedSignature) => {
 
     if (!signatureIsValid) {
       console.warn('⚠️ BREEZE WEBHOOK: Signature verification failed')
-      console.warn(`Expected: ${expectedSignature}`)
-      console.warn(`Received: ${receivedSignature}`)
-      console.warn(`Data string: ${dataString}`)
     } else {
       console.log('✅ BREEZE WEBHOOK: Signature verified successfully')
     }

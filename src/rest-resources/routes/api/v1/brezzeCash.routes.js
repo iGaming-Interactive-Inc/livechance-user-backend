@@ -35,11 +35,27 @@ breezeCashRoutes
   )
 
 breezeCashRoutes
+  .route('/cancel-payout').post(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    BreezeCashController.cancelPayout,
+    responseValidationMiddleware()
+  )
+
+breezeCashRoutes
+  .route('/get-payout-page').get(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    authenticationMiddleWare,
+    BreezeCashController.getPayoutPage,
+    responseValidationMiddleware()
+  )
+
+breezeCashRoutes
   .route('/callback').post(
     contextMiddleware(true),
     requestValidationMiddleware(),
-    // Note: No authentication middleware - webhooks come from Breeze servers
-    // Security is handled via signature verification in the service
     BreezeCashController.breezeCashCallBack,
     responseValidationMiddleware()
   )
