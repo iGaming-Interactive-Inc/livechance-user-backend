@@ -29,7 +29,8 @@ export default async () => {
   const healthCheck = {
     uptime: process.uptime(),
     message: 'OK',
-    timestamp: Date.now()
+    timestamp: Date.now(),
+    version: '1.0.1'
   }
 
   if (healthy) {
