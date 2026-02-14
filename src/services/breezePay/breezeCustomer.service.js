@@ -21,26 +21,25 @@ export default class CustomerRequest extends ServiceBase {
         return this.addError('UserNotFound', 'User not found')
       }
 
-      const address = {
-        line1: existingUser.addressLine1 || '123 Main Street',
-        city: existingUser.city || 'San Francisco',
-        state: existingUser.state || 'CA',
-        postalCode: existingUser.postalCode || '94105',
-        country: 'US'
-      }
-      if (existingUser.addressLine2) {
-        address.line2 = existingUser.addressLine2
-      }
-
       const payload = JSON.stringify({
         referenceId: existingUser.userName,
         email: existingUser.email,
-        firstName: existingUser.firstName || 'Test',
-        lastName: existingUser.lastName || 'User',
-        dateOfBirth: existingUser.dateOfBirth || '1990-01-01',
-        address,
-        phoneNumber: existingUser.phone || '+14155551234',
+        // firstName: existingUser.firstName,
+        // middleName: 'K',
+        // lastName: existingUser.lastName,
+        dateOfBirth: existingUser.dateOfBirth,
+        // address: existingUser.address,
+        // address: {
+        //   line1: '123 Main Street',
+        //   line2: 'Apt 4B',
+        //   city: 'San Francisco',
+        //   state: 'CA',
+        //   postalCode: '94105',
+        //   country: 'US'
+        // },
+        // phoneNumber: existingUser.phone,
         signupAt: new Date(existingUser.createdAt).getTime()
+        // supportedPaymentMethods: ['FIAT']
       })
 
       const apiUrl = `${config.get('breezecash.breezecash_api_url')}/customers?livemode=${config.get('breezecash.breezecash_live_mode')}`
