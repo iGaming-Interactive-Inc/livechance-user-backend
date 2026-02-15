@@ -77,14 +77,8 @@ export default class BreezeCashController {
       const withdrawalEvents = Object.values(WITHDRAWAL_EVENTS)
 
       if (depositEvents.includes(type)) {
-        const depositPayload = {
-          type,
-          status: data?.status,
-          pageId: data?.pageId,
-          amount: data?.amount,
-          ...req.body
-        }
-        const { result, successful, errors } = await DepositCallbackService.execute(depositPayload, req.context)
+        // Pass full body (same as withdrawal) — deposit service now handles signature + validation
+        const { result, successful, errors } = await DepositCallbackService.execute(req.body, req.context)
         return sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
       }
 
