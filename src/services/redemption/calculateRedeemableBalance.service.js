@@ -17,12 +17,30 @@ export default class CalculateRedeemableBalanceService extends ServiceBase {
         WalletSource: WalletSourceModel,
         Wallet: WalletModel,
         Currency: CurrencyModel,
-        PaymentTransaction: PaymentTransactionModel
+        PaymentTransaction: PaymentTransactionModel,
+        User: UserModel
       },
       sequelizeTransaction
     } = this.context
 
     const { userId } = this.args
+
+    const user = await UserModel.findOne({
+      where: { id: userId },
+      transaction: sequelizeTransaction
+    })
+
+    if (!user?.isWithdrawEnabled) {
+      return {
+        isEligible: false,
+        totalBalance: 0,
+        redeemableBalance: 0,
+        lockedBalance: 0,
+        minimumRequired: MINIMUM_REDEMPTION_AMOUNT,
+        message: 'Withdrawals are not enabled for this user',
+        breakdown: []
+      }
+    }
 
     // Get user's SC wallet
     const scWallet = await WalletModel.findOne({

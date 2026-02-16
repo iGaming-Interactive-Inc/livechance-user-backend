@@ -90,6 +90,11 @@ export default (sequelize, DataTypes) => {
       allowNull: true,
       defaultValue: true
     },
+    whitelisted: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true
+    },
     selfExclusion: {
       type: DataTypes.STRING,
       allowNull: true

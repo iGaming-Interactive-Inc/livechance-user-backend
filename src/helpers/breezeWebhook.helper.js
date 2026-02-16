@@ -70,9 +70,4 @@ export const logWebhookEvent = (payload) => {
   if (data.pendingStatus) {
     console.log(`Pending Sub-Status: ${data.pendingStatus}`)
   }
-
-  console.log(`Amount: ${data.amount} ${data.fundingCurrency}`)
-  console.log(`Client Reference: ${data.clientReferenceId}`)
-  console.log(`Customer Email: ${data.customer?.email}`)
-  console.log('============================================\n')
 }

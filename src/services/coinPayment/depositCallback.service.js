@@ -17,7 +17,6 @@ const schema = {
   properties: {
     txn_id: { type: 'string' },
     amount: { type: 'string' },
-    amounti: { type: 'string' },
     currency: { type: 'string' },
     address: { type: 'string' },
     ipn_mode: { type: 'string' },
@@ -29,7 +28,7 @@ const schema = {
     status: { type: 'string' },
     status_text: { type: 'string' }
   },
-  required: ['txn_id', 'merchant', 'address', 'status', 'currency', 'amount', 'amounti']
+  required: ['txn_id', 'merchant', 'address', 'status', 'currency', 'amount']
 }
 
 const constraints = ajv.compile(schema)
