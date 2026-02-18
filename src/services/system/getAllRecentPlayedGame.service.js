@@ -44,8 +44,7 @@ export default class GetRecentPlayedGameService extends ServiceBase {
           {
             model: CasinoGameModel,
             as: 'game'
-            // attributes: ['type'],
-
+            // attributes: ['type'],        
           }
         ],
         limit
@@ -67,24 +66,28 @@ export default class GetRecentPlayedGameService extends ServiceBase {
       })
 
       const combinedResults = [
-        ...recentPlayedCasinoGames.rows.map(record => ({
-          gameId: record.gameId,
-          gameName: record.game.gameName,
-          gameCode: record.game.gameCode,
-          image: record.game.image,
-          title: record.game.title,
-          status: record.game.status,
-          date: record.createdAt,
-          type: 'casino'
-        })),
-        ...recentPlayedCustomGames.rows.map(record => ({
-          gameId: record.gameId,
-          gameName: record.game.name,
-          status: record.game.status,
-          date: record.createdAt,
-          type: 'custom'
+        ...recentPlayedCasinoGames.rows
+          .filter(record => record.game)
+          .map(record => ({
+            gameId: record.gameId,
+            gameName: record.game.gameName,
+            gameCode: record.game.gameCode,
+            image: record.game.image,
+            title: record.game.title,
+            status: record.game.status,
+            date: record.createdAt,
+            type: 'casino'
+          })),
+        ...recentPlayedCustomGames.rows
+          .filter(record => record.game)
+          .map(record => ({
+            gameId: record.gameId,
+            gameName: record.game.name,
+            status: record.game.status,
+            date: record.createdAt,
+            type: 'custom'
 
-        }))
+          }))
       ]
 
       const sortedResults = combinedResults.sort((a, b) => new Date(b.date) - new Date(a.date))
