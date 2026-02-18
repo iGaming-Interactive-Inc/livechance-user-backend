@@ -7,7 +7,8 @@ import {
   WALLET_SOURCE_STATUS,
   TRANSACTION_STATUS,
   TRANSACTION_TYPES,
-  PAYMENT_METHODS
+  PAYMENT_METHODS,
+  PAYMENT_GATEWAY
 } from '../../libs/constants'
 import { getTotalRedeemable, calculateRedeemableBreakdown } from '../../helpers/walletSync.helper'
 import ajv from '../../libs/ajv'
@@ -42,7 +43,8 @@ export default class InitiateBreezepayRedemptionService extends ServiceBase {
         Wallet: WalletModel,
         Currency: CurrencyModel,
         PaymentTransaction: PaymentTransactionModel,
-        User: UserModel
+        User: UserModel,
+        SystemSettings: SystemSettingsModel
       },
       auth: {
         id: userId
@@ -113,6 +115,12 @@ export default class InitiateBreezepayRedemptionService extends ServiceBase {
         `Insufficient redeemable balance. Available: ${totalRedeemable} SC, Requested: ${amount} SC`)
     }
 
+    // Read payout release mode from system_settings
+    const systemSettings = await SystemSettingsModel.findOne({
+      transaction: sequelizeTransaction
+    })
+    const siteReleaseMode = systemSettings?.payoutReleaseMethod || 'MANUAL'
+
     // Create pending transaction
     const transactionId = `redeem_${userId}_${Date.now()}`
 
@@ -124,6 +132,7 @@ export default class InitiateBreezepayRedemptionService extends ServiceBase {
       status: TRANSACTION_STATUS.PENDING,
       transactionType: TRANSACTION_TYPES.WITHDRAW,
       paymentMethod: PAYMENT_METHODS.BREEZEPAY || 'breezepay',
+      paymentGateway: PAYMENT_GATEWAY.BREEZE_CASH,
       sourceWalletId: scWallet.id,
       moreDetails: {
         redeemableBreakdown: {
@@ -133,7 +142,9 @@ export default class InitiateBreezepayRedemptionService extends ServiceBase {
         },
         requestedAmount: amount,
         conversionRate: 1, // 1 SC = 1 USD
-        amountUSD: amount
+        amountUSD: amount,
+        balanceDeducted: false,
+        siteReleaseMode
       }
     }, { transaction: sequelizeTransaction })
 
@@ -147,7 +158,7 @@ export default class InitiateBreezepayRedemptionService extends ServiceBase {
           email: user.email
         },
         clientReferenceId: transactionId,
-        releaseMethod: 'AUTOMATIC',
+        releaseMethod: 'MANUAL',
         successReturnUrl: `${config.get('user_frontend_app_url')}/profile?redemption=success`,
         failureReturnUrl: `${config.get('user_frontend_app_url')}/profile?redemption=failed`
       }

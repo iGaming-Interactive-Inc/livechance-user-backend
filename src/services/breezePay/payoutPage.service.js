@@ -4,16 +4,13 @@ import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
 import {
   PAYMENT_GATEWAY, PAYMENT_METHODS, TRANSACTION_STATUS,
-  TRANSACTION_TYPES, USER_TYPES, MAX_DAILY_REDEMPTION_AMOUNT,
-  WALLET_SOURCE_STATUS
+  TRANSACTION_TYPES, USER_TYPES, MAX_DAILY_REDEMPTION_AMOUNT
 } from '../../libs/constants'
 import moment from 'moment'
 import { Op } from 'sequelize'
 import CalculateRedeemableBalanceService from '../redemption/calculateRedeemableBalance.service'
-import { deductFromWalletSources } from '../../helpers/walletSync.helper'
+import { roundMoney } from './helpers/balanceManager'
 import { publishWithdrawalEvent } from './helpers/iBankrollPublisher'
-import { roundMoney, safeSub } from './helpers/balanceManager'
-import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import CustomerRequest from './breezeCustomer.service'
 
 const schema = {
@@ -40,7 +37,7 @@ export default class CreatePayoutService extends ServiceBase {
           PaymentTransaction: PaymentTransactionModel,
           Wallet: WalletModel,
           Currency: CurrencyModel,
-          WalletSource: WalletSourceModel
+          SystemSettings: SystemSettingsModel
         },
         auth: { id: userId },
         sequelizeTransaction
@@ -116,7 +113,7 @@ export default class CreatePayoutService extends ServiceBase {
           `Insufficient redeemable balance. Available: ${redemptionData.redeemableBalance.toFixed(2)} SC, Requested: ${requestedAmount} SC`)
       }
 
-      // ---- 5. Get SC wallet (with lock) ----
+      // ---- 5. Get SC wallet (with lock) — validate balance but do NOT deduct ----
       const scWallet = await WalletModel.findOne({
         where: { ownerId: userId },
         include: [{
@@ -137,35 +134,13 @@ export default class CreatePayoutService extends ServiceBase {
           `Wallet balance (${scWallet.amount.toFixed(2)} SC) is less than requested amount (${requestedAmount} SC)`)
       }
 
-      // ---- 6. DEDUCT BALANCE IMMEDIATELY ----
-      const walletSources = await WalletSourceModel.findAll({
-        where: {
-          walletId: scWallet.id,
-          status: { [Op.in]: [WALLET_SOURCE_STATUS.ACTIVE, WALLET_SOURCE_STATUS.COMPLETED] }
-        },
-        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletSourceModel },
+      // ---- 6. Read payout release mode from system_settings ----
+      const systemSettings = await SystemSettingsModel.findOne({
         transaction: sequelizeTransaction
       })
+      const siteReleaseMode = systemSettings?.payoutReleaseMethod || 'MANUAL'
 
-      let deductionBreakdown = []
-      if (walletSources.length > 0) {
-        const result = await deductFromWalletSources({
-          amount: requestedAmount,
-          walletSources,
-          wallet: scWallet,
-          WalletSourceModel,
-          transaction: sequelizeTransaction,
-          redemptionData
-        })
-        deductionBreakdown = result.deductionBreakdown || []
-        await scWallet.reload({ transaction: sequelizeTransaction })
-      } else {
-        scWallet.amount = safeSub(scWallet.amount, requestedAmount)
-        await scWallet.save({ transaction: sequelizeTransaction })
-      }
-
-      // ---- 7. Call Breeze API to create payout page ----
-      // If this fails, the sequelizeTransaction rolls back and balance is restored
+      // ---- 7. Call Breeze API to create payout page (always MANUAL on Breeze side) ----
       const payload = {
         amount: amountInCents,
         fundingCurrency: 'USDC',
@@ -174,7 +149,7 @@ export default class CreatePayoutService extends ServiceBase {
           email: existingUser.email
         },
         clientReferenceId: `cus_${userId}_${Date.now()}`,
-        releaseMethod: 'AUTOMATIC'
+        releaseMethod: 'MANUAL'
       }
 
       const apiUrl = `${config.get('breezecash.breezecash_api_url')}/payout_pages?livemode=${config.get('breezecash.breezecash_live_mode')}`
@@ -195,7 +170,6 @@ export default class CreatePayoutService extends ServiceBase {
           response = await axios.post(apiUrl, payload, { headers })
         } else {
           console.error('Breezecash API call failed:', breezeError.response?.data || breezeError.message)
-          // Throw to trigger sequelizeTransaction rollback — balance deduction is undone
           throw new Error('Failed to create payout page with Breezecash. Please try again.')
         }
       }
@@ -212,7 +186,7 @@ export default class CreatePayoutService extends ServiceBase {
         transaction: sequelizeTransaction
       })
 
-      // ---- 9. Create transaction record (CREATED status, balance already deducted) ----
+      // ---- 9. Create transaction record (CREATED status, balance NOT deducted) ----
       const createdTransaction = await PaymentTransactionModel.create({
         actioneeType: USER_TYPES.USER,
         actioneeId: userId,
@@ -230,9 +204,8 @@ export default class CreatePayoutService extends ServiceBase {
         moreDetails: {
           isRedemption: true,
           sweepCoin: requestedAmount,
-          balanceDeducted: true,
-          deductionBreakdown,
-          deductionTimestamp: new Date().toISOString()
+          balanceDeducted: false,
+          siteReleaseMode
         },
         primaryWalletId: primaryCurrencyWallet?.id,
         chargedAmount: requestedAmount,
@@ -241,12 +214,7 @@ export default class CreatePayoutService extends ServiceBase {
         receivedAmount: requestedAmount
       }, { transaction: sequelizeTransaction })
 
-      // ---- 10. Emit wallet update so UI shows reduced balance ----
-      WalletEmitter.emitUserWalletBalance({
-        ...scWallet.toJSON()
-      }, userId)
-
-      // ---- 11. Publish to iBankroll ----
+      // ---- 10. Publish to iBankroll ----
       await publishWithdrawalEvent({
         transaction: createdTransaction,
         userId,
@@ -255,7 +223,8 @@ export default class CreatePayoutService extends ServiceBase {
         currency: 'SC',
         pageId,
         metadata: {
-          balance_deducted_at_creation: true,
+          balance_deducted_at_creation: false,
+          site_release_mode: siteReleaseMode,
           payment_method: 'breezecash',
           payment_provider: 'breezepay',
           chargedAmount: requestedAmount,
@@ -266,7 +235,7 @@ export default class CreatePayoutService extends ServiceBase {
       return {
         data: response.data,
         successful: true,
-        message: 'Redemption initiated. Balance has been deducted. Complete the process on the payout page.',
+        message: 'Redemption initiated. Complete the process on the payout page.',
         requestedAmount,
         currentBalance: scWallet.amount
       }

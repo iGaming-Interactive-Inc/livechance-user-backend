@@ -48,6 +48,14 @@ const config = convict({
     default: '',
     env: 'ADMIN_BACKEND_URL'
   },
+
+  internal_service_key: {
+    doc: 'Shared key for internal service-to-service auth',
+    format: String,
+    default: '',
+    env: 'INTERNAL_SERVICE_KEY'
+  },
+
   basic_auth: {
     username: {
       doc: 'Basic Auth User Name',

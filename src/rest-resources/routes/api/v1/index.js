@@ -20,6 +20,7 @@ import vegasSoftwareRoutes from './vegasSoftware.routes'
 import tequityOriginalsRoutes from './tequityOriginals.routes'
 import walletRoutes from './wallet.routes'
 import breezeCashRoutes from './brezzeCash.routes'
+import internalBreezeRoutes from './internalBreeze.routes'
 import sweepPackageRoutes from './sweepPackage.routes'
 import redemptionRoutes from './redemption.routes'
 import contentModerationRoutes from '../../../routes/contentModeration.routes'
@@ -47,6 +48,7 @@ v1Router.use('/user-host', userHostRoutes)
 v1Router.use('/vegas-software', vegasSoftwareRoutes)
 v1Router.use('/tequity-originals', tequityOriginalsRoutes)
 v1Router.use('/breeze', breezeCashRoutes)
+v1Router.use('/internal/breeze', internalBreezeRoutes)
 v1Router.use('/sweep-package', sweepPackageRoutes)
 v1Router.use('/redemption', redemptionRoutes)
 v1Router.use('/content-moderation', contentModerationRoutes)

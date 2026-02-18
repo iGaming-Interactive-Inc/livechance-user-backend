@@ -71,7 +71,7 @@ const constraints = ajv.compile(schema)
 // ---------------------------------------------------------------------------
 const VALID_TRANSITIONS = {
   [TRANSACTION_STATUS.CREATED]: new Set(['PENDING', 'PROCESSING', 'CANCELLED', 'EXPIRED']),
-  [TRANSACTION_STATUS.PENDING]: new Set(['PROCESSING', 'CANCELLED', 'EXPIRED', 'REJECTED']),
+  [TRANSACTION_STATUS.PENDING]: new Set(['PENDING', 'PROCESSING', 'CANCELLED', 'EXPIRED', 'REJECTED']),
   [TRANSACTION_STATUS.PROCESSING]: new Set(['PROCESSED', 'REFUNDED']),
   // PROCESSED maps to COMPLETED in our DB
   [TRANSACTION_STATUS.COMPLETED]: new Set(['REFUNDED']),
@@ -218,7 +218,10 @@ export default class WithdrawalCallbackService extends ServiceBase {
         pendingStatus,
         WalletSourceModel,
         serviceContext: this.context,
-        sendRedemptionEmail
+        sendRedemptionEmail,
+        breezeApiUrl: config.get('breezecash.breezecash_api_url'),
+        breezeApiKey: config.get('breezecash.breezecash_api_key'),
+        breezeLiveMode: config.get('breezecash.breezecash_live_mode')
       }
 
       const handlers = {

@@ -129,7 +129,9 @@ export default class CancelPayoutService extends ServiceBase {
 
       // ---- 5. Update transaction ----
       transaction.status = TRANSACTION_STATUS.CANCELLED
-      transaction.comments = 'Cancelled by user. Balance restored.'
+      transaction.comments = wasDeducted
+        ? 'Cancelled by user. Balance restored.'
+        : 'Cancelled by user.'
       await transaction.save({ transaction: sequelizeTransaction })
 
       // ---- 6. Emit wallet update ----

@@ -24,6 +24,11 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.STRING,
       allowNull: true
     },
+    payoutReleaseMethod: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      defaultValue: 'MANUAL'
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: false,
