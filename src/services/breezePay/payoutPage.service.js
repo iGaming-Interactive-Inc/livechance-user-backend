@@ -97,9 +97,9 @@ export default class CreatePayoutService extends ServiceBase {
         return this.addError('UserNotExistsErrorType', 'User not found')
       }
 
-      if (existingUser.isWithdrawEnabled) {
-        return this.addError('WithdrawIsNotEnableErrorType', 'withdraw is not enabled for this user')
-      }
+      // if (existingUser.isWithdrawEnabled) {
+      //   return this.addError('WithdrawIsNotEnableErrorType', 'withdraw is not enabled for this user')
+      // }
 
       // ---- 4. Check redemption eligibility ----
       const { result: redemptionData, successful: redemptionSuccess, errors: redemptionErrors } =
