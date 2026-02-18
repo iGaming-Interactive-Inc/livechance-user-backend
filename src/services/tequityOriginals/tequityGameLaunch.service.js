@@ -191,8 +191,7 @@ export default class TequityGameLaunchService extends ServiceBase {
       language: lang || 'en',
       depositUrl: `${config.get('userFrontendAppUrl')}/deposit`,
       refreshUrl: config.get('userFrontendAppUrl'),
-      lobbyUrl: config.get('userFrontendAppUrl'),
-      exitTarget: 'parent'
+      // lobbyUrl: config.get('userFrontendAppUrl')
     })
 
     responseObject.launchUrl = launchUrl
@@ -230,8 +229,8 @@ export default class TequityGameLaunchService extends ServiceBase {
       language,
       depositUrl,
       refreshUrl,
-      lobbyUrl,
-      exitTarget
+      // lobbyUrl,
+      // exitTarget
     } = params
 
     const baseUrl = config.get('tequityOriginals.gameLaunchBaseUrl')
@@ -246,8 +245,8 @@ export default class TequityGameLaunchService extends ServiceBase {
       language: language,
       depositUrl: depositUrl,
       refreshUrl: refreshUrl,
-      lobbyUrl: lobbyUrl,
-      exitTarget: exitTarget,
+      // lobbyUrl: lobbyUrl,
+      // exitTarget: exitTarget,
       theme: getTequityGameThemeBasedOnCurrency(currency)
     })
 

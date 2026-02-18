@@ -156,11 +156,11 @@ export default class TequityAuthenticateService extends ServiceBase {
           maxExposure: config.get('tequityOriginals.maxExposure'),
           defaultBet: 1.0
         },
-        settings: {
-          lobbyUrl: config.get('userFrontendAppUrl'),
-          depositUrl: `${config.get('userFrontendAppUrl')}/deposit`,
-          historyUrl: `${config.get('userFrontendAppUrl')}/history`
-        }
+        // settings: {
+          // lobbyUrl: config.get('userFrontendAppUrl'),
+          // depositUrl: `${config.get('userFrontendAppUrl')}/deposit`,
+          // historyUrl: `${config.get('userFrontendAppUrl')}/history`
+        // }
         // Italy regulation fields (italy.sessionId, italy.ticketid) can be added when needed
         // currencyRate can be added to override default conversion rates
       }
