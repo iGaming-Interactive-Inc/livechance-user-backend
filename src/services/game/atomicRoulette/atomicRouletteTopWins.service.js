@@ -32,7 +32,8 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
         User: UserModel,
         Game: GameModel
       },
-      sequelize
+      sequelize,
+      auth: { id: userId }
     } = this.context
 
     const { meetingId, limit, offset } = this.args
@@ -116,6 +117,42 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
 
       const rowsGc = rouletteBetsGc.rows.map(bet => bet?.toJSON()) || []
 
+      const myBetsSc = await AtomicRouletteBetModel.findAndCountAll({
+        where: {
+          meetingId,
+          userId,
+          currencyId: 1
+        },
+        attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
+        limit: parseInt(limit) || 10,
+        offset: parseInt(offset) || 0,
+        include: [
+          { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
+          { model: GameModel, attributes: ['id', 'name'], as: 'game' }
+        ],
+        order: [['createdAt', 'DESC']]
+      })
+
+      const myRowsSc = myBetsSc.rows.map(bet => bet?.toJSON()) || []
+
+      const myBetsGc = await AtomicRouletteBetModel.findAndCountAll({
+        where: {
+          meetingId,
+          userId,
+          currencyId: 2
+        },
+        attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
+        limit: parseInt(limit) || 10,
+        offset: parseInt(offset) || 0,
+        include: [
+          { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
+          { model: GameModel, attributes: ['id', 'name'], as: 'game' }
+        ],
+        order: [['createdAt', 'DESC']]
+      })
+
+      const myRowsGc = myBetsGc.rows.map(bet => bet?.toJSON()) || []
+
       // 3️⃣ Format aggregated results for response
       const totalsRows = aggregatedResults.map(row => {
         if (parseFloat(row.totalWinningAmount) > 0) {
@@ -140,11 +177,32 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
         }
       })
 
+      const totalsRowsSorted = totalsRows
+        .filter(Boolean)
+        .sort((a, b) => (b.user.totalWinningAmount || 0) - (a.user.totalWinningAmount || 0))
+
+      const totalsByCurrency = totalsRowsSorted.reduce((acc, item) => {
+        const currencyKey = String(item.user.currencyId)
+        if (!acc[currencyKey]) acc[currencyKey] = []
+        acc[currencyKey].push(item)
+        return acc
+      }, {})
+
       return {
-        totalsRows, // Complete aggregated data (all users, all currencies (GC, SC))
+        totalsRows: totalsRowsSorted, // Complete aggregated data (all users, all currencies (GC, SC))
         rows, // Paginated winning bet details for Sweep Coin
         rowsGc, // Paginated winning bet details for Gold Coin
         count: rouletteBets.count,
+        me: {
+          sc: { rows: myRowsSc, count: myBetsSc.count },
+          gc: { rows: myRowsGc, count: myBetsGc.count }
+        },
+        wins: {
+          sc: { rows, count: rouletteBets.count },
+          gc: { rows: rowsGc, count: rouletteBetsGc.count }
+        },
+        totals: totalsRowsSorted,
+        totalsByCurrency,
         // totalUsers: aggregatedResults.length,
         // paginatedBets: {
         //   limit: parseInt(limit) || 10,

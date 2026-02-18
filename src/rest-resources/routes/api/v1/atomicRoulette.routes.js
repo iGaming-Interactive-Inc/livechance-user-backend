@@ -292,6 +292,8 @@ const getTopWinsSchemas = {
       type: 'object',
       properties: {
         totalsRows: { type: 'array', items: { type: 'object' } },
+        totals: { type: 'array', items: { type: 'object' } },
+        totalsByCurrency: { type: 'object' },
         count: { type: 'number' },
         rows: {
           type: 'array',
@@ -339,6 +341,44 @@ const getTopWinsSchemas = {
                   id: { type: 'string' },
                   name: { type: 'string' }
                 }
+              }
+            }
+          }
+        },
+        me: {
+          type: 'object',
+          properties: {
+            sc: {
+              type: 'object',
+              properties: {
+                count: { type: 'number' },
+                rows: { type: 'array', items: { type: 'object' } }
+              }
+            },
+            gc: {
+              type: 'object',
+              properties: {
+                count: { type: 'number' },
+                rows: { type: 'array', items: { type: 'object' } }
+              }
+            }
+          }
+        },
+        wins: {
+          type: 'object',
+          properties: {
+            sc: {
+              type: 'object',
+              properties: {
+                count: { type: 'number' },
+                rows: { type: 'array', items: { type: 'object' } }
+              }
+            },
+            gc: {
+              type: 'object',
+              properties: {
+                count: { type: 'number' },
+                rows: { type: 'array', items: { type: 'object' } }
               }
             }
           }
