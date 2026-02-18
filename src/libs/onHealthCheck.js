@@ -30,7 +30,7 @@ export default async () => {
     uptime: process.uptime(),
     message: 'OK',
     timestamp: Date.now(),
-    version: '1.0.1'
+    version: '1.0.2'
   }
 
   if (healthy) {
