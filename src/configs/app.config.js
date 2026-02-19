@@ -516,6 +516,11 @@ const config = convict({
       format: String,
       default: '',
       env: 'SLACK_WEBHOOK_GAME_ACTIVITY_URL'
+    },
+    betterstack_slack_reporting_hook_url: {
+      format: String,
+      default: '',
+      env: 'SLACK_WEBHOOK_REPORTING_URL'
     }
   },
 
