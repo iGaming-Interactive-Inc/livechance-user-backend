@@ -5,7 +5,7 @@ import config from '../../configs/app.config'
  * Sends a notification to Slack using a selected Slack webhook
  *
  * @param {string} message - The message to send
- * @param {"purchase" | "activity" | "general"} type - Select which Slack webhook to use
+ * @param {"purchase" | "activity" | "general" | "reporting"} type - Select which Slack webhook to use
  */
 export default async function sendSlackNotification (message, type = 'general') {
   try {
@@ -13,7 +13,8 @@ export default async function sendSlackNotification (message, type = 'general') 
       general: config.get('betterstack.betterstack_slack_general_url'),
       live_log: config.get('betterstack.betterstack_slack_live_log_url'),
       purchase: config.get('betterstack.betterstack_slack_purchase_hook_url'),
-      activity: config.get('betterstack.betterstack_slack_game_activity_hook_url')
+      activity: config.get('betterstack.betterstack_slack_game_activity_hook_url'),
+      reporting: config.get('betterstack.betterstack_slack_reporting_hook_url')
     }
 
     const webhookUrl = WEBHOOKS[type]
