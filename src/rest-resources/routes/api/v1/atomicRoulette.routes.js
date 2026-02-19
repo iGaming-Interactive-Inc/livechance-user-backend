@@ -433,7 +433,7 @@ const getRouletteRoundDetailsSchema = {
   },
 }
 
-// place-bet
+// place-bet || atomic-roulette/place-bet
 atomicRouletteRoutes
   .route('/place-bet').post(
     contextMiddleware(true),
