@@ -134,6 +134,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
       })
 
       const myRowsSc = myBetsSc.rows.map(bet => bet?.toJSON()) || []
+      const myWinningRowsSc = myRowsSc.filter(bet => Number(bet?.winningAmount || 0) > 0)
 
       const myBetsGc = await AtomicRouletteBetModel.findAndCountAll({
         where: {
@@ -152,6 +153,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
       })
 
       const myRowsGc = myBetsGc.rows.map(bet => bet?.toJSON()) || []
+      const myWinningRowsGc = myRowsGc.filter(bet => Number(bet?.winningAmount || 0) > 0)
 
       // 3️⃣ Format aggregated results for response
       const totalsRows = aggregatedResults.map(row => {
@@ -194,8 +196,8 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
         rowsGc, // Paginated winning bet details for Gold Coin
         count: rouletteBets.count,
         me: {
-          sc: { rows: myRowsSc, count: myBetsSc.count },
-          gc: { rows: myRowsGc, count: myBetsGc.count }
+          sc: { rows: myWinningRowsSc, count: myWinningRowsSc.length },
+          gc: { rows: myWinningRowsGc, count: myWinningRowsGc.length }
         },
         wins: {
           sc: { rows, count: rouletteBets.count },
