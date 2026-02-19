@@ -1,5 +1,6 @@
 import _ from 'lodash'
 import { Op } from 'sequelize'
+import sequelize from 'sequelize'
 import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
 import { TRANSACTION_TYPES } from '../../libs/constants'
@@ -80,6 +81,20 @@ export default class TransactionList extends ServiceBase {
 
     const filterCategory = _.omitBy(whereCondition, _.isNil)
 
+    // Exclude abandoned withdrawal transactions at DB level
+    filterCategory[Op.and] = [
+      sequelize.literal(`NOT (
+        "transaction_type" = 'redemption' AND (
+          "status" = 'created'
+          OR (
+            "status" = 'pending'
+            AND COALESCE("more_details"->>'pendingSubStatus', '') NOT IN ('PENDING_INTERNAL_REVIEW', 'PENDING_MERCHANT_RELEASE')
+            AND COALESCE(("more_details"->>'balanceDeducted')::boolean, false) IS NOT TRUE
+          )
+        )
+      )`)
+    ]
+
     const transactions = await PaymentTransactionModel.findAndCountAll({
       where: filterCategory,
       limit,
@@ -87,24 +102,9 @@ export default class TransactionList extends ServiceBase {
       order: [['updatedAt', 'DESC']]
     })
 
-    const allRows = transactions.rows.map(transaction => transaction?.toJSON()) || []
-
-    // Filter out abandoned withdrawal transactions (CREATED and early PENDING)
-    const filteredRows = allRows.filter(t => {
-      if (t.transactionType !== TRANSACTION_TYPES.REDEMPTION) return true
-      if (t.status === 'created') return false
-      if (t.status === 'pending') {
-        const sub = t.moreDetails?.pendingSubStatus
-        return sub === 'PENDING_INTERNAL_REVIEW' ||
-               sub === 'PENDING_MERCHANT_RELEASE' ||
-               t.moreDetails?.balanceDeducted === true
-      }
-      return true
-    })
-
     return {
-      count: filteredRows.length,
-      rows: filteredRows
+      count: transactions.count,
+      rows: transactions.rows.map(transaction => transaction?.toJSON()) || []
     }
   }
 }
