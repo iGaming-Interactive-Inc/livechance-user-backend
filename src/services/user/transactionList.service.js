@@ -87,9 +87,24 @@ export default class TransactionList extends ServiceBase {
       order: [['updatedAt', 'DESC']]
     })
 
+    const allRows = transactions.rows.map(transaction => transaction?.toJSON()) || []
+
+    // Filter out abandoned withdrawal transactions (CREATED and early PENDING)
+    const filteredRows = allRows.filter(t => {
+      if (t.transactionType !== TRANSACTION_TYPES.REDEMPTION) return true
+      if (t.status === 'created') return false
+      if (t.status === 'pending') {
+        const sub = t.moreDetails?.pendingSubStatus
+        return sub === 'PENDING_INTERNAL_REVIEW' ||
+               sub === 'PENDING_MERCHANT_RELEASE' ||
+               t.moreDetails?.balanceDeducted === true
+      }
+      return true
+    })
+
     return {
-      count: transactions.count,
-      rows: transactions.rows.map(transaction => transaction?.toJSON()) || []
+      count: filteredRows.length,
+      rows: filteredRows
     }
   }
 }
