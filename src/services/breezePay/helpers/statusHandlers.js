@@ -123,6 +123,10 @@ export async function handlePending (ctx) {
     PENDING_INTERNAL_REVIEW: 'Waiting for internal checks to be completed'
   }
   transaction.comments = subStatusMessages[pendingStatus] || 'The withdrawal is pending'
+  transaction.moreDetails = {
+    ...transaction.moreDetails,
+    pendingSubStatus: pendingStatus
+  }
   await transaction.save({ transaction: sequelizeTransaction })
 
   await publishWithdrawalEvent({
@@ -225,6 +229,7 @@ async function handleMerchantRelease (ctx) {
   // ---- 2. Update transaction with deduction info ----
   const updatedMoreDetails = {
     ...transaction.moreDetails,
+    pendingSubStatus: 'PENDING_MERCHANT_RELEASE',
     balanceDeducted: true,
     balanceDeductedAtProcessing: true,
     deductionBreakdown,
