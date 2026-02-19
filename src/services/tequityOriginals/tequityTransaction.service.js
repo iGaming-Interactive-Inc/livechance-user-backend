@@ -399,8 +399,7 @@ export default class TequityTransactionService extends ServiceBase {
         // Publish to iBankroll (non-blocking, status: pending) ONLY after transaction is committed
         if (roundId && transactionRecord && sequelizeTransaction) {
           sequelizeTransaction.afterCommit(() => {
-            
-            this.publishToIBankroll(transactionRecord.transactionId, {
+            const pendingTransactionAmount = {
               amount: parseFloat(amount),
               payout: 0,
               balance_before,
@@ -419,7 +418,8 @@ export default class TequityTransactionService extends ServiceBase {
               currency: currency,
               timestamp: Math.floor(Date.now() / 1000),
               provider_type: (gameRecord && gameRecord?.providerTypeId && providerType.find(p => Number(p.id) === Number(gameRecord?.providerTypeId))?.name) || 'game-shows'
-            }).catch(err => console.error('iBankroll publish error:', err.message))
+            }
+            this.publishToIBankroll(transactionRecord.transactionId, pendingTransactionAmount).catch(err => console.error('iBankroll publish error:', err.message))
           })
         }
 
