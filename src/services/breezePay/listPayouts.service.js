@@ -2,6 +2,7 @@ import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
 import { PAYMENT_GATEWAY, TRANSACTION_TYPES } from '../../libs/constants'
 import { Op } from 'sequelize'
+import sequelize from 'sequelize'
 
 const schema = {
   type: 'object',
@@ -41,6 +42,20 @@ export default class ListPayoutsService extends ServiceBase {
         where.status = status
       }
 
+      // Exclude abandoned withdrawals unless a specific status is requested or includeAll
+      if (!status && !includeAll) {
+        where[Op.and] = [
+          sequelize.literal(`NOT (
+            "status" = 'created'
+            OR (
+              "status" = 'pending'
+              AND COALESCE("more_details"->>'pendingSubStatus', '') NOT IN ('PENDING_INTERNAL_REVIEW', 'PENDING_MERCHANT_RELEASE')
+              AND COALESCE(("more_details"->>'balanceDeducted')::boolean, false) IS NOT TRUE
+            )
+          )`)
+        ]
+      }
+
       const { count, rows } = await PaymentTransactionModel.findAndCountAll({
         where,
         include: [{
@@ -53,41 +68,27 @@ export default class ListPayoutsService extends ServiceBase {
         transaction: sequelizeTransaction
       })
 
-      const mappedRows = rows.map(row => ({
-        id: row.id,
-        transactionId: row.transactionId,
-        paymentGatewayTxnId: row.paymentGatewayTxnId,
-        amount: row.amount,
-        currency: row.currency,
-        status: row.status,
-        comments: row.comments,
-        moreDetails: row.moreDetails,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        user: row.User ? {
-          id: row.User.id,
-          userName: row.User.userName,
-          email: row.User.email,
-          firstName: row.User.firstName,
-          lastName: row.User.lastName
-        } : null
-      }))
-
-      // Filter out abandoned withdrawals unless a specific status is requested or includeAll
-      const filteredRows = (status || includeAll) ? mappedRows : mappedRows.filter(t => {
-        if (t.status === 'created') return false
-        if (t.status === 'pending') {
-          const sub = t.moreDetails?.pendingSubStatus
-          return sub === 'PENDING_INTERNAL_REVIEW' ||
-                 sub === 'PENDING_MERCHANT_RELEASE' ||
-                 t.moreDetails?.balanceDeducted === true
-        }
-        return true
-      })
-
       return {
-        count: (status || includeAll) ? count : filteredRows.length,
-        rows: filteredRows
+        count,
+        rows: rows.map(row => ({
+          id: row.id,
+          transactionId: row.transactionId,
+          paymentGatewayTxnId: row.paymentGatewayTxnId,
+          amount: row.amount,
+          currency: row.currency,
+          status: row.status,
+          comments: row.comments,
+          moreDetails: row.moreDetails,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+          user: row.User ? {
+            id: row.User.id,
+            userName: row.User.userName,
+            email: row.User.email,
+            firstName: row.User.firstName,
+            lastName: row.User.lastName
+          } : null
+        }))
       }
     } catch (error) {
       console.error('List payouts error:', error.message)
