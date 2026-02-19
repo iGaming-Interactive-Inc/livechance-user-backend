@@ -6,7 +6,7 @@ import { QueryTypes } from 'sequelize'
 const schema = {
   type: 'object',
   properties: {
-    limit: { type: 'string', default: '10' },
+    limit: { type: 'string', default: '13' },
     offset: { type: 'string', default: '0' },
     meetingId: { type: 'string' }
   },
@@ -88,7 +88,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           currencyId: 1
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
-        limit: parseInt(limit) || 10,
+        limit: parseInt(limit) || 13,
         offset: parseInt(offset) || 0,
         include: [
           { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
@@ -106,7 +106,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           currencyId: 2
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
-        limit: parseInt(limit) || 10,
+        limit: parseInt(limit) || 13,
         offset: parseInt(offset) || 0,
         include: [
           { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
@@ -124,7 +124,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           currencyId: 1
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
-        limit: parseInt(limit) || 10,
+        limit: parseInt(limit) || 13,
         offset: parseInt(offset) || 0,
         include: [
           { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
@@ -143,7 +143,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           currencyId: 2
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
-        limit: parseInt(limit) || 10,
+        limit: parseInt(limit) || 13,
         offset: parseInt(offset) || 0,
         include: [
           { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
@@ -207,7 +207,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
         totalsByCurrency,
         // totalUsers: aggregatedResults.length,
         // paginatedBets: {
-        //   limit: parseInt(limit) || 10,
+        //   limit: parseInt(limit) || 13,
         //   offset: parseInt(offset) || 0
         // }
       }
