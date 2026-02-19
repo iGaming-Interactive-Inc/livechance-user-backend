@@ -35,7 +35,7 @@ const schema = {
 const constraints = ajv.compile(schema)
 
 export default class VegasCreditCallbackService extends ServiceBase {
-  get constraints () {
+  get constraints() {
     return constraints
   }
 
@@ -44,7 +44,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
    * @param {string} transactionId - Transaction UUID
    * @param {object} metadata - Additional metadata
    */
-  async publishToIBankroll (transactionId, payload = {}) {
+  async publishToIBankroll(transactionId, payload = {}) {
     try {
       const adminBackendUrl = config.get('admin_backend_app_url')
       const basicAuthUsername = config.get('basic_auth.username')
@@ -68,7 +68,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
     }
   }
 
-  async run () {
+  async run() {
     console.log('---------======================== VegasCreditCallbackService ---- START =======================---------')
 
     const {
@@ -77,7 +77,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
         Wallet: WalletModel,
         Currency: CurrencyModel,
         CasinoGame: CasinoGameModel,
-        CasinoTransaction: CasinoTransactionModel
+        CasinoTransaction: CasinoTransactionModel,
+        GameProvider: GameProviderModel
       },
       sequelizeTransaction
     } = this.context
@@ -157,6 +158,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
       // Validate game exists
       const game = await CasinoGameModel.findOne({
         where: { gameCode: game_id.toString() },
+        include: [{ model: GameProviderModel, as: 'provider', attributes: ['id', 'name'] }],
         transaction: sequelizeTransaction
       })
 
@@ -251,8 +253,9 @@ export default class VegasCreditCallbackService extends ServiceBase {
           amount_type: amount_type,
           context: context
         };
+        const providerName = game?.provider?.name || game_provider || 'VegasSoftware'
         // Publish to iBankroll only after DB commit, using DB transaction UUID
-        sequelizeTransaction.afterCommit(() => {
+        const publishToIbankroll = () => {
           const iBankrollPayload = {
             amount,
             payout,
@@ -261,14 +264,24 @@ export default class VegasCreditCallbackService extends ServiceBase {
             status,
             edge: 100 - Number(game?.rtp),
             provider_response,
+            metadata: {
+              aggregator_field: 'VegasSoftware'
+            },
             round_closed: true,
             currency,
             game_type: 'vegas_software',
+            provider: providerName,
             provider_type: (game && game?.providerTypeId && providerType.find(p => Number(p.id) === Number(game?.providerTypeId))?.name) || 'game-shows'
           };
+          console.log('✌️iBankrollPayload for credit--->', iBankrollPayload)
           this.publishToIBankroll(transaction.transactionId.toString(), iBankrollPayload)
             .catch(err => console.error('iBankroll publish error (credit):', err.message));
-        });
+        }
+        if (sequelizeTransaction?.afterCommit) {
+          sequelizeTransaction.afterCommit(publishToIbankroll)
+        } else {
+          publishToIbankroll()
+        }
       }
 
       // Prepare response according to Vegas Software documentation
