@@ -147,7 +147,15 @@ export default class EndLiveStreamService extends ServiceBase {
       userDetails.isLiveStreamingActive = false
       await userDetails.save({ transaction })
       await liveStream.update(
-        { isLiveStreamActive: false, updatedAt: new Date(), endTime: new Date() },
+        {
+          isLiveStreamActive: false,
+          updatedAt: new Date(),
+          endTime: new Date(),
+          moreDetails: {
+            ...(liveStream.moreDetails || {}),
+            streamEndedBy: 'user'
+          }
+        },
         { transaction }
       )
       // 🎯 Stop content moderation for stream
