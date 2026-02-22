@@ -73,7 +73,7 @@ export default class CreateStreamerReferralCommissionService extends ServiceBase
       const referrer = await UserModel.findOne({
         where: { userName: currentReferrerCode },
         attributes: ['id', 'userName', 'referrerCode'],
-        include: [{ model: WalletModel, as: 'wallets', where: { currencyId: currencyId === 1 ? 3 : currencyId } }],
+        include: [{ model: WalletModel, as: 'wallets', where: { currencyId } }],
         transaction: sequelizeTransaction
       })
 
@@ -129,7 +129,7 @@ export default class CreateStreamerReferralCommissionService extends ServiceBase
             status: TRANSACTION_STATUS.PAID,
             transactionType: TRANSACTION_TYPES.STREAMER_REFERRAL_COMMISSION,
             targetWalletId: wallet.id,
-            currencyId: currencyId === 1 ? 3 : currencyId,
+            currencyId,
             paymentMethod: PAYMENT_METHODS.SYSTEM,
             isSuccess: true,
             moreDetails: {

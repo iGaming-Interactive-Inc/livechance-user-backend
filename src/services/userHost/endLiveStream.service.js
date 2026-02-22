@@ -77,16 +77,15 @@ export default class EndLiveStreamService extends ServiceBase {
     const blueChipComp = Math.round(blueChipTotal * STREAM_COMMISSIONS.TOTAL_PLAY * 100) / 100
 
     // 3️⃣ Handle wallet updates + PaymentTransaction creation
-    // Host compensation goes to USD wallet (currencyId: 3) instead of SC wallet
     await this.handleWalletCredit({
       userId,
       amount: liveCashComp,
-      currencyId: 3,
+      currencyId: 1,
       WalletModel,
       PaymentTransactionModel,
       sequelizeTransaction,
       meetingId,
-      description: `Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) - credited to USD wallet`
+      description: `Total LiveCash played ${liveCashTotal} and Host compensation (${STREAM_COMMISSIONS.TOTAL_PLAY * 100}%) from total play - LiveCash`
     })
 
     await this.handleWalletCredit({
