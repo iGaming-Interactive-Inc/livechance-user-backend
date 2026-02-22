@@ -1,14 +1,14 @@
-import ServiceBase from '../../libs/serviceBase'
-import ajv from '../../libs/ajv'
-import jwt from 'jsonwebtoken'
-import config from '../../configs/app.config'
-import { plus, minus } from 'number-precision'
-import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
-import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
 import axios from 'axios'
+import jwt from 'jsonwebtoken'
+import { minus, plus } from 'number-precision'
+import config from '../../configs/app.config'
+import ajv from '../../libs/ajv'
+import { providerType } from '../../libs/constants.js'
+import ServiceBase from '../../libs/serviceBase'
+import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
+import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getCurrencyViaTequityMapping, getTequityUserNativeId } from '../../utils/tequity.utils'
 import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
-import { providerType, TEQUITY_GAMES_RTP } from '../../libs/constants.js'
 
 /**
  * Tequity Originals Transaction Service
@@ -399,14 +399,13 @@ export default class TequityTransactionService extends ServiceBase {
         // Publish to iBankroll (non-blocking, status: pending) ONLY after transaction is committed
         if (roundId && transactionRecord && sequelizeTransaction) {
           sequelizeTransaction.afterCommit(() => {
-            
-            this.publishToIBankroll(transactionRecord.transactionId, {
+            const pendingTransactionAmount = {
               amount: parseFloat(amount),
               payout: 0,
               balance_before,
               balance_after: newBalance,
               status: 'pending',
-              edge: 100 - Number(TEQUITY_GAMES_RTP),
+              edge: 100 - Number(gameRecord?.rtp),
               provider_response: {
                 game: game || name,
                 round_id: roundId,
@@ -419,7 +418,8 @@ export default class TequityTransactionService extends ServiceBase {
               currency: currency,
               timestamp: Math.floor(Date.now() / 1000),
               provider_type: (gameRecord && gameRecord?.providerTypeId && providerType.find(p => Number(p.id) === Number(gameRecord?.providerTypeId))?.name) || 'game-shows'
-            }).catch(err => console.error('iBankroll publish error:', err.message))
+            }
+            this.publishToIBankroll(transactionRecord.transactionId, pendingTransactionAmount).catch(err => console.error('iBankroll publish error:', err.message))
           })
         }
 
@@ -500,7 +500,7 @@ export default class TequityTransactionService extends ServiceBase {
             balance_before,
             balance_after: newBalance,
             status: 'settled',
-            edge: 100 - Number(TEQUITY_GAMES_RTP),
+            edge: 100 - Number(gameRecord?.rtp),
             provider_response: {
               game: game || name,
               round_id: roundId,

@@ -6,7 +6,7 @@ import { QueryTypes } from 'sequelize'
 const schema = {
   type: 'object',
   properties: {
-    limit: { type: 'string', default: '10' },
+    limit: { type: 'string', default: '13' },
     offset: { type: 'string', default: '0' },
     meetingId: { type: 'string' }
   },
@@ -88,7 +88,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           currencyId: 1
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
-        limit: parseInt(limit) || 10,
+        limit: parseInt(limit) || 13,
         offset: parseInt(offset) || 0,
         include: [
           { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
@@ -106,7 +106,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           currencyId: 2
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
-        limit: parseInt(limit) || 10,
+        limit: parseInt(limit) || 13,
         offset: parseInt(offset) || 0,
         include: [
           { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
@@ -124,7 +124,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           currencyId: 1
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
-        limit: parseInt(limit) || 10,
+        limit: parseInt(limit) || 13,
         offset: parseInt(offset) || 0,
         include: [
           { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
@@ -134,6 +134,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
       })
 
       const myRowsSc = myBetsSc.rows.map(bet => bet?.toJSON()) || []
+      const myWinningRowsSc = myRowsSc.filter(bet => Number(bet?.winningAmount || 0) > 0)
 
       const myBetsGc = await AtomicRouletteBetModel.findAndCountAll({
         where: {
@@ -142,7 +143,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
           currencyId: 2
         },
         attributes: ['userId', 'winningAmount', 'currencyId', 'id', 'betAmount', 'betType', 'result', 'createdAt'],
-        limit: parseInt(limit) || 10,
+        limit: parseInt(limit) || 13,
         offset: parseInt(offset) || 0,
         include: [
           { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
@@ -152,6 +153,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
       })
 
       const myRowsGc = myBetsGc.rows.map(bet => bet?.toJSON()) || []
+      const myWinningRowsGc = myRowsGc.filter(bet => Number(bet?.winningAmount || 0) > 0)
 
       // 3️⃣ Format aggregated results for response
       const totalsRows = aggregatedResults.map(row => {
@@ -194,8 +196,8 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
         rowsGc, // Paginated winning bet details for Gold Coin
         count: rouletteBets.count,
         me: {
-          sc: { rows: myRowsSc, count: myBetsSc.count },
-          gc: { rows: myRowsGc, count: myBetsGc.count }
+          sc: { rows: myWinningRowsSc, count: myWinningRowsSc.length },
+          gc: { rows: myWinningRowsGc, count: myWinningRowsGc.length }
         },
         wins: {
           sc: { rows, count: rouletteBets.count },
@@ -205,7 +207,7 @@ export default class AtomicRouletteTopWinsService extends ServiceBase {
         totalsByCurrency,
         // totalUsers: aggregatedResults.length,
         // paginatedBets: {
-        //   limit: parseInt(limit) || 10,
+        //   limit: parseInt(limit) || 13,
         //   offset: parseInt(offset) || 0
         // }
       }

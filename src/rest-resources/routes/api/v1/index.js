@@ -24,6 +24,7 @@ import internalBreezeRoutes from './internalBreeze.routes'
 import sweepPackageRoutes from './sweepPackage.routes'
 import redemptionRoutes from './redemption.routes'
 import contentModerationRoutes from '../../../routes/contentModeration.routes'
+import reportingRoutes from './reporting.routes'
 
 const v1Router = express.Router()
 
@@ -52,5 +53,6 @@ v1Router.use('/internal/breeze', internalBreezeRoutes)
 v1Router.use('/sweep-package', sweepPackageRoutes)
 v1Router.use('/redemption', redemptionRoutes)
 v1Router.use('/content-moderation', contentModerationRoutes)
+v1Router.use('/reporting', reportingRoutes)
 
 export default v1Router

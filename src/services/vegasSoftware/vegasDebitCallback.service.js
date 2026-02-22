@@ -35,6 +35,29 @@ export default class VegasDebitCallbackService extends ServiceBase {
     return constraints
   }
 
+  async publishToIBankroll (transactionId, payload = {}) {
+    try {
+      const adminBackendUrl = config.get('admin_backend_app_url')
+      const basicAuthUsername = config.get('basic_auth.username')
+      const basicAuthPassword = config.get('basic_auth.password')
+      const basicAuthToken = Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')
+      const url = `${adminBackendUrl}/api/v1/ibankroll/casino-bet/transaction/${transactionId}`
+      await axios.post(url, payload, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Basic ${basicAuthToken}`
+        },
+        timeout: 5000
+      })
+      console.log('Successfully published Vegas transaction to iBankroll:', transactionId)
+    } catch (error) {
+      console.error('Failed to publish to iBankroll (non-critical):', {
+        transactionId,
+        error: error.message
+      })
+    }
+  }
+
   async run() {
     console.log('---------======================== VegasDebitCallbackService ---- START =======================---------')
 
@@ -44,7 +67,8 @@ export default class VegasDebitCallbackService extends ServiceBase {
         Wallet: WalletModel,
         Currency: CurrencyModel,
         CasinoGame: CasinoGameModel,
-        CasinoTransaction: CasinoTransactionModel
+        CasinoTransaction: CasinoTransactionModel,
+        GameProvider: GameProviderModel
       },
       sequelizeTransaction
     } = this.context
@@ -123,6 +147,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
       // Validate game exists
       const game = await CasinoGameModel.findOne({
         where: { gameCode: game_id.toString() },
+        include: [{ model: GameProviderModel, as: 'provider', attributes: ['id', 'name'] }],
         transaction: sequelizeTransaction
       })
 
@@ -292,7 +317,7 @@ export default class VegasDebitCallbackService extends ServiceBase {
       // Prepare iBankroll payload (debit = bet placed)
       const balance_before = Number(userWallet.amount) + Number(debitAmount);
       const balance_after = Number(newBalance);
-      const status = 'placed';
+      const status = 'pending'; // Final status will be updated after round is closed and result is known
       const amount = Number(debitAmount);
       const payout = 0;
       const provider_response = {
@@ -304,8 +329,18 @@ export default class VegasDebitCallbackService extends ServiceBase {
         context: context
       };
 
-      // Publish to iBankroll only after DB commit, using DB transaction UUID
-      sequelizeTransaction.afterCommit(() => {
+      let providerName = game?.provider?.name
+      if (!providerName && game?.providerId) {
+        const providerRecord = await GameProviderModel.findByPk(game.providerId, {
+          attributes: ['id', 'name'],
+          transaction: sequelizeTransaction
+        })
+        providerName = providerRecord?.name
+      }
+      if (!providerName) providerName = game_provider || 'VegasSoftware'
+      const providerTypeName = (game && game?.providerTypeId && providerType.find(p => Number(p.id) === Number(game?.providerTypeId))?.name) || 'game-shows'
+
+      const publishToIbankroll = () => {
         const iBankrollPayload = {
           amount,
           payout,
@@ -314,15 +349,26 @@ export default class VegasDebitCallbackService extends ServiceBase {
           status,
           edge: 100 - Number(game?.rtp),
           provider_response,
+          metadata: {
+            aggregator_field: 'VegasSoftware'
+          },
           round_closed: false,
           currency,
           game_type: 'vegas_software',
-          provider_type: (game && game?.providerTypeId && providerType.find(p => Number(p.id) === Number(game?.providerTypeId))?.name) || 'game-shows'
+          provider_type: providerTypeName,
+          provider: providerName
         };
-        console.log('✌️iBankrollPayload --->', iBankrollPayload)
+        console.log('✌️iBankrollPayload for debit--->', iBankrollPayload)
         this.publishToIBankroll(transaction.transactionId.toString(), iBankrollPayload)
           .catch(err => console.error('iBankroll publish error (debit):', err.message));
-      });
+      }
+
+      // Publish to iBankroll only after DB commit, using DB transaction UUID
+      if (sequelizeTransaction?.afterCommit) {
+        sequelizeTransaction.afterCommit(publishToIbankroll)
+      } else {
+        publishToIbankroll()
+      }
 
       return response
     } catch (error) {
