@@ -718,11 +718,3 @@ export const DailyRedemptionLimitExceededError = {
   description: 'User has exceeded the daily redemption limit',
   errorCode: 3084
 }
-
-export const MinimumAmountNotMetErrorType = {
-  name: 'MinimumAmountNotMet',
-  statusCode: StatusCodes.BAD_REQUEST,
-  isOperational: true,
-  description: 'Minimum withdrawal amount not met',
-  errorCode: 3085
-}
