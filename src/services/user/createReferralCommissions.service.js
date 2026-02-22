@@ -35,10 +35,11 @@ export default class CreateReferralCommissionService extends ServiceBase {
       where: {
         actioneeId: referredUserId,
         status: TRANSACTION_STATUS.PAID,
-        transactionType: TRANSACTION_TYPES.DEPOSIT
+        transactionType: TRANSACTION_TYPES.DEPOSIT,
+        receivedCurrency: 'SC'
       },
       attributes: [
-        [fn('SUM', col('amount')), 'totalAmount']
+        [fn('SUM', col('charged_amount')), 'totalAmount']
       ],
       raw: true,
       transaction: sequelizeTransaction
