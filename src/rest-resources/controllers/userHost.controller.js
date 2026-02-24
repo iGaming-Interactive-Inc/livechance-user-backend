@@ -17,6 +17,9 @@ import GetLikeCount from '../../services/userHost/isLikeCount.service'
 import GetBetDetails from '../../services/userHost/getBetDetails.service'
 import GetTotalLikeCount from '../../services/userHost/getTotalLikeCount.service'
 import UpdateLiveStreamDetailsService from '../../services/userHost/UpdateLiveStreamDetails.service'
+import SelectGameService from '../../services/userHost/selectGame.service'
+import DeselectGameService from '../../services/userHost/deselectGame.service'
+import GetStreamByUsernameService from '../../services/userHost/getStreamByUsername.service'
 
 export default class UserHostController {
   static async endLiveStream (req, res, next) {
@@ -175,6 +178,33 @@ export default class UserHostController {
   static async updateLiveStreamDetails (req, res, next) {
     try {
       const { result, successful, errors } = await UpdateLiveStreamDetailsService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async selectGame (req, res, next) {
+    try {
+      const { result, successful, errors } = await SelectGameService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async deselectGame (req, res, next) {
+    try {
+      const { result, successful, errors } = await DeselectGameService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async getStreamByUsername (req, res, next) {
+    try {
+      const { result, successful, errors } = await GetStreamByUsernameService.execute(req.params, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)

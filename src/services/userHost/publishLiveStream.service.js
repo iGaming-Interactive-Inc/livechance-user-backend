@@ -1,6 +1,5 @@
 import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
-import RestartAtomicRouletteService from '../game/atomicRoulette/restartAtomicRoulette.service'
 import EndLiveStreamService from './endLiveStream.service'
 import StartContentModerationService from '../contentModeration/startContentModeration.service'
 import ModerationAPIHelper from '../../helpers/moderationAPI.helper'
@@ -76,19 +75,8 @@ export default class PublishUserHostLiveStreamService extends ServiceBase {
 
       await userDetails.save({ transaction: sequelizeTransaction })
 
-      const restartRound = await RestartAtomicRouletteService.run(
-        {
-          userId,
-          isLiveStreamingActive: userDetails.isLiveStreamingActive,
-          meetingId: this.args.meetingId,
-          isCreatorMode: this.args?.isCreatorMode || false
-        },
-        this.context
-      )
-      console.log('Restart round result:', restartRound)
-      if (!restartRound) {
-        return this.addError('SomethingWentWrongErrorType', 'Unable to start game round')
-      }
+      // Game is NOT auto-started here — streamer selects a game after going live
+      // via the selectGame endpoint. activeGameId remains null until then.
 
       // 🎯 Start content moderation for stream
       try {
