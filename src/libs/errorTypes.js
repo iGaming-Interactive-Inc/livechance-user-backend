@@ -726,3 +726,27 @@ export const MinimumAmountNotMetErrorType = {
   description: 'Minimum withdrawal amount not met',
   errorCode: 3085
 }
+
+export const GameNotFoundErrorType = {
+  name: 'GameNotFoundErrorType',
+  statusCode: StatusCodes.NOT_FOUND,
+  isOperational: true,
+  description: 'Game not found or not available',
+  errorCode: 3086
+}
+
+export const HostLiveStreamingIsNotActiveErrorType = {
+  name: 'HostLiveStreamingIsNotActiveErrorType',
+  statusCode: StatusCodes.BAD_REQUEST,
+  isOperational: true,
+  description: 'Host live streaming is not active',
+  errorCode: 3087
+}
+
+export const ActiveLiveStreamNotFoundErrorType = {
+  name: 'ActiveLiveStreamNotFoundErrorType',
+  statusCode: StatusCodes.NOT_FOUND,
+  isOperational: true,
+  description: 'Active live stream not found',
+  errorCode: 3088
+}

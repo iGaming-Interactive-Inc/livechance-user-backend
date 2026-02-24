@@ -91,5 +91,11 @@
 	"LiveStreamNotFoundErrorType": "LiveStreamNotFoundErrorType",
 	"Live Stream not found for corresponding host": "Live Stream not found for corresponding host",
 	"RedemptionCallbackError": "RedemptionCallbackError",
-	"DailyRedemptionLimitExceededError": "DailyRedemptionLimitExceededError"
+	"DailyRedemptionLimitExceededError": "DailyRedemptionLimitExceededError",
+	"GameNotFoundErrorType": "GameNotFoundErrorType",
+	"Game not found or not available": "Game not found or not available",
+	"HostLiveStreamingIsNotActiveErrorType": "HostLiveStreamingIsNotActiveErrorType",
+	"Host live streaming is not active": "Host live streaming is not active",
+	"ActiveLiveStreamNotFoundErrorType": "ActiveLiveStreamNotFoundErrorType",
+	"Active live stream not found": "Active live stream not found"
 }
