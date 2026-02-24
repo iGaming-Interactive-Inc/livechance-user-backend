@@ -8,7 +8,7 @@ import crashGameRoutes from './crashGame.routes'
 import cryptoPayRoutes from './cryptoPay.routes'
 import demoRoutes from './demo.routes'
 import diceGameRoutes from './diceGame.routes'
-import hostRoutes from './host.routes'
+
 import userHostRoutes from './hostUser.routes'
 import kycVerificationRoutes from './kycVerification.routes'
 import rouletteGameRoutes from './rouletteGame.routes'
@@ -44,7 +44,7 @@ v1Router.use('/roulette-game', rouletteGameRoutes)
 v1Router.use('/st8', st8CasinoRoutes)
 v1Router.use('/kyc-verification', kycVerificationRoutes)
 v1Router.use('/crypto-pay', cryptoPayRoutes)
-v1Router.use('/host', hostRoutes)
+
 v1Router.use('/atomic-roulette', atomicRouletteRoutes)
 v1Router.use('/user-host', userHostRoutes)
 v1Router.use('/vegas-software', vegasSoftwareRoutes)

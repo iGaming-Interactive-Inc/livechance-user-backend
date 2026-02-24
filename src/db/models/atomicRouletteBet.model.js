@@ -143,7 +143,7 @@ export default (sequelize, DataTypes) => {
     AtomicRouletteBet.belongsTo(models.User, { as: 'user', foreignKey: 'userId' })
     AtomicRouletteBet.belongsTo(models.Currency, { as: 'currency', foreignKey: 'currencyId' })
     AtomicRouletteBet.belongsTo(models.Game, { as: 'game', foreignKey: 'gameId' })
-    AtomicRouletteBet.belongsTo(models.Host, { as: 'host', foreignKey: 'hostId' })
+
     AtomicRouletteBet.hasMany(models.Transaction, { as: 'transactions', foreignKey: 'betId', constraints: false, scope: { gameId: DEFAULT_GAME_ID.ATOMIC_ROULETTE } })
     AtomicRouletteBet.belongsTo(models.LiveStreamMetadata, { as: 'meeting', foreignKey: 'meetingId', targetKey: 'meetingId' })
   }
