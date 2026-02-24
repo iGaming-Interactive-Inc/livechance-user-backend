@@ -80,6 +80,12 @@ export default (sequelize, DataTypes) => {
       allowNull: true,
       comment: 'ZEGOCLOUD moderation task ID for this stream'
     },
+    activeGameId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+      field: 'active_game_id'
+    },
     moreDetails: {
       type: DataTypes.JSONB,
       allowNull: true,

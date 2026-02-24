@@ -292,4 +292,33 @@ userHostRoutes
     UserHostController.totalLikeCount,
     responseValidationMiddleware()
   )
+userHostRoutes
+  .route('/select-game')
+  .post(
+    contextMiddleware(true),
+    authenticationMiddleWare,
+    requestValidationMiddleware(),
+    UserHostController.selectGame,
+    responseValidationMiddleware()
+  )
+
+userHostRoutes
+  .route('/deselect-game')
+  .post(
+    contextMiddleware(true),
+    authenticationMiddleWare,
+    requestValidationMiddleware(),
+    UserHostController.deselectGame,
+    responseValidationMiddleware()
+  )
+
+userHostRoutes
+  .route('/stream-by-username/:username')
+  .get(
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    UserHostController.getStreamByUsername,
+    responseValidationMiddleware()
+  )
+
 export default userHostRoutes

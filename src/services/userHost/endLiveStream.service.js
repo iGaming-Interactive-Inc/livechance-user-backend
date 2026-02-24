@@ -150,6 +150,7 @@ export default class EndLiveStreamService extends ServiceBase {
       await liveStream.update(
         {
           isLiveStreamActive: false,
+          activeGameId: null,
           updatedAt: new Date(),
           endTime: new Date(),
           moreDetails: {

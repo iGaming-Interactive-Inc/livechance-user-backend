@@ -130,6 +130,26 @@ export default class AtomicRouletteEmitter {
     }
   }
 
+  static emitGameSelected (payload) {
+    try {
+      const room = '/MeetingId:' + payload.meetingId
+      socketEmitter.of(SOCKET_NAMESPACES.ATOMIC_ROULETTE).to(room).emit(SOCKET_EMITTERS.ATOMIC_ROULETTE_GAME_SELECTED, { data: payload })
+    } catch (error) {
+      Logger.info('Error In Emitter', { message: 'Error in Emitter while emitting Game Selected' })
+      Logger.info('Actual Error', { exception: error })
+    }
+  }
+
+  static emitGameDeselected (payload) {
+    try {
+      const room = '/MeetingId:' + payload.meetingId
+      socketEmitter.of(SOCKET_NAMESPACES.ATOMIC_ROULETTE).to(room).emit(SOCKET_EMITTERS.ATOMIC_ROULETTE_GAME_DESELECTED, { data: payload })
+    } catch (error) {
+      Logger.info('Error In Emitter', { message: 'Error in Emitter while emitting Game Deselected' })
+      Logger.info('Actual Error', { exception: error })
+    }
+  }
+
   static emitAtomicRouletteStreamEnded (payload) {
     try {
       const room = '/MeetingId:' + payload.meetingId
