@@ -32,8 +32,7 @@ export default class AtomicRouletteGetHighRollerBetsService extends ServiceBase 
       dbModels: {
         AtomicRouletteBet: AtomicRouletteBetModel,
         User: UserModel,
-        Game: GameModel,
-        Host: HostModel
+        Game: GameModel
       }
     } = this.context
 
@@ -60,10 +59,9 @@ export default class AtomicRouletteGetHighRollerBetsService extends ServiceBase 
       offset: this.args.offset,
       include: [
         { model: UserModel, as: 'user', attributes: ['userName'] },
-        { model: GameModel, attributes: ['id', 'name'], as: 'game' },
-        { model: HostModel, attributes: ['id', 'userName'], as: 'host' }
+        { model: GameModel, attributes: ['id', 'name'], as: 'game' }
       ],
-      group: ['AtomicRouletteBet.id', 'user.id', 'game.id', 'host.id']
+      group: ['AtomicRouletteBet.id', 'user.id', 'game.id']
     })
     if (rouletteBets.count.length > 0) {
       AtomicRouletteEmitter.emitAtomicRouletteTopBets(rouletteBets, meetingId)
