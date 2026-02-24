@@ -26,6 +26,7 @@ export default class GetStreamByUsernameService extends ServiceBase {
     const user = await UserModel.findOne({
       where: { userName: username },
       attributes: ['id', 'userName', 'profileImageUrl', 'isLiveStreamingActive'],
+      useMaster: true,
       include: [
         {
           model: LiveStreamModel,
