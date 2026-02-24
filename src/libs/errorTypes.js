@@ -558,7 +558,7 @@ export const HostNotFoundErrorType = {
   errorCode: 3067
 }
 
-export const userNotFoundErrorType = {
+export const UserNotFoundErrorType = {
   name: 'UserNotFoundErrorType',
   statusCode: StatusCodes.NOT_FOUND,
   isOperational: true,
