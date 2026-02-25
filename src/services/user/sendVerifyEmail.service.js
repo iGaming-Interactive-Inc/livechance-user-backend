@@ -85,7 +85,7 @@ export default class SendVerifyEmailService extends ServiceBase {
         return
       }
 
-      const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${user.id}/${token}`
+      const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${user.id}/${token}/${user.userName}`
       const emailData = {
         verifyEmailUrl,
         email: user.email,
