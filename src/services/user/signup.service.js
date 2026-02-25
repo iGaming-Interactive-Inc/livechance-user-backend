@@ -163,7 +163,7 @@ export default class SignupService extends ServiceBase {
         return this.addError('SomethingWentWrongErrorType', 'Email template not found.')
       }
 
-      const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${newUser.id}/${token}`
+      const verifyEmailUrl = `${config.get('userFrontendAppUrl')}/verify/${newUser.id}/${token}/${newUser.userName}`
       const emailData = {
         email: newUser.email,
         verifyEmailUrl,
