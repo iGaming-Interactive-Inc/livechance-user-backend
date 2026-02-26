@@ -401,7 +401,7 @@ export default class TequityTransactionService extends ServiceBase {
 
         // Publish to iBankroll (non-blocking, status: pending) ONLY after transaction is committed
         if (roundId && transactionRecord && sequelizeTransaction) {
-          sequelizeTransaction.afterCommit(() => {
+          sequelizeTransaction.afterCommit(async () => {
             const pendingTransactionAmount = {
               amount: parseFloat(amount),
               payout: 0,
