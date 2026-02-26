@@ -321,4 +321,13 @@ userHostRoutes
     responseValidationMiddleware()
   )
 
+userHostRoutes
+  .route('/stream-state/:meetingId')
+  .get(
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    UserHostController.getStreamState,
+    responseValidationMiddleware()
+  )
+
 export default userHostRoutes
