@@ -91,6 +91,24 @@ export default (sequelize, DataTypes) => {
       allowNull: true,
       field: 'more_details'
     },
+    activeCasinoGameCode: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      defaultValue: null,
+      field: 'active_casino_game_code'
+    },
+    activeCasinoProvider: {
+      type: DataTypes.ENUM('tequity', 'vegas'),
+      allowNull: true,
+      defaultValue: null,
+      field: 'active_casino_provider'
+    },
+    isScreenSharing: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: 'is_screen_sharing'
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: true

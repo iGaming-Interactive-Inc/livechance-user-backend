@@ -6,6 +6,8 @@ import ajv from '../../libs/ajv'
 import { providerType } from '../../libs/constants.js'
 import ServiceBase from '../../libs/serviceBase'
 import LiveWinsEmitter from '../../socket-resources/emitters/liveWinBet.emitter'
+import ProcessStreamerBetService from '../betBehind/processStreamerBet.service'
+import ProcessStreamerWinService from '../betBehind/processStreamerWin.service'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getCurrencyViaTequityMapping, getTequityUserNativeId } from '../../utils/tequity.utils'
 import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
@@ -115,7 +117,8 @@ export default class TequityTransactionService extends ServiceBase {
         Wallet: WalletModel,
         Currency: CurrencyModel,
         CasinoGame: CasinoGameModel,
-        CasinoTransaction: CasinoTransactionModel
+        CasinoTransaction: CasinoTransactionModel,
+        LiveStreamMetadata: LiveStreamModel
       },
       sequelizeTransaction,
       authToken
@@ -420,6 +423,23 @@ export default class TequityTransactionService extends ServiceBase {
               provider_type: (gameRecord && gameRecord?.providerTypeId && providerType.find(p => Number(p.id) === Number(gameRecord?.providerTypeId))?.name) || 'game-shows'
             }
             this.publishToIBankroll(transactionRecord.transactionId, pendingTransactionAmount).catch(err => console.error('iBankroll publish error:', err.message))
+
+            // Bet-Behind: if streamer is live with casino game, process viewer bets
+            if (roundId) {
+              const liveStream = await LiveStreamModel.findOne({
+                where: { userId: user.id, isLiveStreamActive: true, activeCasinoProvider: 'tequity' }
+              })
+              if (liveStream) {
+                ProcessStreamerBetService.execute({
+                  streamerId: user.id,
+                  meetingId: liveStream.meetingId,
+                  betAmount: transactionAmount,
+                  providerRoundId: roundId,
+                  provider: 'tequity',
+                  gameCode: game
+                }, this.context).catch(err => console.error('BetBehind bet processing error:', err))
+              }
+            }
           })
         }
 
@@ -517,6 +537,22 @@ export default class TequityTransactionService extends ServiceBase {
           sequelizeTransaction.afterCommit(() => {
             this.publishToIBankroll(createdTransaction.transactionId, iBankrollPayload)
               .catch(err => console.error('iBankroll publish error:', err.message))
+
+            // Bet-Behind: if streamer is live with casino game, resolve viewer bets
+            const liveStreamPromise = LiveStreamModel.findOne({
+              where: { userId: user.id, isLiveStreamActive: true, activeCasinoProvider: 'tequity' }
+            })
+            liveStreamPromise.then(liveStream => {
+              if (liveStream) {
+                ProcessStreamerWinService.execute({
+                  streamerId: user.id,
+                  meetingId: liveStream.meetingId,
+                  winAmount: transactionAmount,
+                  providerRoundId: roundId,
+                  provider: 'tequity'
+                }, this.context).catch(err => console.error('BetBehind win processing error:', err))
+              }
+            }).catch(err => console.error('BetBehind liveStream lookup error:', err))
           })
         }
       }
