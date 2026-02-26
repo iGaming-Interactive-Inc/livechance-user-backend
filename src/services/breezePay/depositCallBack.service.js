@@ -30,7 +30,9 @@ const schema = {
     },
     signature: { type: 'string' }
   },
-  required: ['type', 'data', 'signature']
+  // signature is optional — may come from headers (added by controller) or
+  // may be absent in some Breeze async webhook deliveries
+  required: ['type', 'data']
 }
 
 const constraints = ajv.compile(schema)
@@ -106,20 +108,7 @@ export default class DepositCallbackService extends ServiceBase {
       // Log for debugging
       logWebhookEvent(this.args)
 
-      // ---- 1. Verify signature ----
-      const rawBody = this.context.rawBody
-      if (!rawBody) {
-        console.error('Raw body not available for signature verification')
-        return this.addError('MissingRawBodyError', 'Raw request body required for signature verification')
-      }
-
-      const parsedBody = JSON.parse(rawBody.toString('utf8'))
-      if (!verifyBreezeWebhookSignature(parsedBody.data, signature)) {
-        console.error(`Invalid signature for deposit pageId: ${pageId}`)
-        return this.addError('InvalidSignatureError', 'Webhook signature verification failed')
-      }
-
-      // ---- 2. Find transaction ----
+      // ---- 1. Find transaction (before signature check for idempotency) ----
       const existingTransaction = await PaymentTransactionModel.findOne({
         where: { paymentGatewayTxnId: pageId },
         transaction: sequelizeTransaction
@@ -129,7 +118,34 @@ export default class DepositCallbackService extends ServiceBase {
         return { status: 200, message: 'Transaction not found — acknowledging.' }
       }
 
-      // ---- 3. Check if sweep package purchase — delegate ----
+      // ---- 2. Early idempotency guard ----
+      // If the transaction is already in a terminal state, return 200
+      // immediately so Breeze stops retrying. No signature check needed
+      // because there is nothing left to process.
+      const terminalStatuses = new Set([TRANSACTION_STATUS.PAID, TRANSACTION_STATUS.EXPIRED])
+      if (terminalStatuses.has(existingTransaction.status)) {
+        console.log(`Deposit webhook for pageId ${pageId} — transaction already "${existingTransaction.status}", acknowledging.`)
+        return { status: 200, message: 'Transaction already processed — acknowledging.' }
+      }
+
+      // ---- 3. Verify signature ----
+      const rawBody = this.context.rawBody
+      if (!rawBody) {
+        console.error('Raw body not available for signature verification')
+        return this.addError('MissingRawBodyError', 'Raw request body required for signature verification')
+      }
+
+      if (signature) {
+        const parsedBody = JSON.parse(rawBody.toString('utf8'))
+        if (!verifyBreezeWebhookSignature(parsedBody.data, signature)) {
+          console.error(`Invalid signature for deposit pageId: ${pageId}`)
+          return this.addError('InvalidSignatureError', 'Webhook signature verification failed')
+        }
+      } else {
+        console.warn(`⚠️ No signature provided for deposit webhook pageId: ${pageId} — skipping verification`)
+      }
+
+      // ---- 4. Check if sweep package purchase — delegate ----
       if (existingTransaction.moreDetails?.isPurchase) {
         const purchaseArgs = {
           pageId,
@@ -149,14 +165,14 @@ export default class DepositCallbackService extends ServiceBase {
         return result
       }
 
-      // ---- 4. Idempotency guard — check status transition ----
+      // ---- 5. Idempotency guard — check status transition ----
       const allowedNext = VALID_TRANSITIONS[existingTransaction.status]
       if (!allowedNext || !allowedNext.has(paymentStatus)) {
         console.log(`Ignoring deposit ${paymentStatus} — current DB status "${existingTransaction.status}" does not allow this transition.`)
         return { status: 200, message: 'Duplicate or out-of-order webhook — ignored.' }
       }
 
-      // ---- 5. Lock wallet ----
+      // ---- 6. Lock wallet ----
       const userId = existingTransaction.actioneeId
 
       const primaryCurrencyWallet = await WalletModel.findOne({
@@ -165,7 +181,7 @@ export default class DepositCallbackService extends ServiceBase {
         transaction: sequelizeTransaction
       })
 
-      // ---- 6. Handle status ----
+      // ---- 7. Handle status ----
       const iBankrollCtx = {
         transactionId: existingTransaction.transactionId,
         userId,

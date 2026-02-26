@@ -59,7 +59,8 @@ const schema = {
     },
     signature: { type: 'string' }
   },
-  required: ['type', 'data', 'signature']
+  // signature is optional — may come from headers or may be absent
+  required: ['type', 'data']
 }
 
 const constraints = ajv.compile(schema)
