@@ -14,7 +14,8 @@ export const SOCKET_NAMESPACES = {
   TRANSACTION: '/transaction',
   LIVE_WINS: '/live-wins',
   SYSTEM: '/system',
-  BONUS: '/bonus'
+  BONUS: '/bonus',
+  BET_BEHIND: '/bet-behind'
 }
 
 export const SOCKET_EMITTERS = {
@@ -37,7 +38,14 @@ export const SOCKET_EMITTERS = {
   ATOMIC_ROULETTE_GAME_DESELECTED: SOCKET_NAMESPACES.ATOMIC_ROULETTE + '/gameDeselected',
   LIVE_WINS_VIEW: SOCKET_NAMESPACES.LIVE_WINS + '/viewLiveWins',
   LEADERBOARD_VIEW: SOCKET_NAMESPACES.SYSTEM + '/leaderboardByGame',
-  BONUS_USER_BONUS_AMOUNT: SOCKET_NAMESPACES.BONUS + '/userBonusAmount'
+  BONUS_USER_BONUS_AMOUNT: SOCKET_NAMESPACES.BONUS + '/userBonusAmount',
+  BET_BEHIND_ROUND_STARTED: SOCKET_NAMESPACES.BET_BEHIND + '/roundStarted',
+  BET_BEHIND_ROUND_RESOLVED: SOCKET_NAMESPACES.BET_BEHIND + '/roundResolved',
+  BET_BEHIND_VIEWER_JOINED: SOCKET_NAMESPACES.BET_BEHIND + '/viewerJoined',
+  BET_BEHIND_VIEWER_LEFT: SOCKET_NAMESPACES.BET_BEHIND + '/viewerLeft',
+  BET_BEHIND_GAME_SELECTED: SOCKET_NAMESPACES.BET_BEHIND + '/gameSelected',
+  BET_BEHIND_GAME_DESELECTED: SOCKET_NAMESPACES.BET_BEHIND + '/gameDeselected',
+  BET_BEHIND_INSUFFICIENT_FUNDS: SOCKET_NAMESPACES.BET_BEHIND + '/insufficientFunds'
 }
 
 export const SOCKET_LISTENERS = {
@@ -50,7 +58,8 @@ export const SOCKET_ROOMS = {
   WALLET_USER: SOCKET_NAMESPACES.WALLET + '/user', // append id of the user like this /user:1 for one to one,
   HOST_WALLET_USER: SOCKET_NAMESPACES.HOST_WALLET + '/host',
   DEMO_USER: SOCKET_NAMESPACES.DEMO + '/demo', // append id of the demo like this /demo:1 for one to one
-  BONUS_USER: SOCKET_NAMESPACES.BONUS + '/user' // append id of the user like this /user:1 for one to one
+  BONUS_USER: SOCKET_NAMESPACES.BONUS + '/user', // append id of the user like this /user:1 for one to one
+  BET_BEHIND_USER: SOCKET_NAMESPACES.BET_BEHIND + '/user'
 }
 // SOCKET RELATED
 

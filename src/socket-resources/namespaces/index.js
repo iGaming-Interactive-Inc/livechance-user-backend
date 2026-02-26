@@ -12,6 +12,7 @@ import atomicRouletteNamespace from './atomicRoulette.namespace'
 import hostWalletNamespace from './hostWallet.namespace'
 import liveWinNamespace from './liveWin.namespace'
 import leaderboardByGameNamespace from './leaderboardByGame.namespace'
+import betBehindNamespace from './betBehind.namespace'
 
 export default function (io) {
   crashGameNamespace(io)
@@ -28,4 +29,5 @@ export default function (io) {
   hostWalletNamespace(io)
   liveWinNamespace(io)
   leaderboardByGameNamespace(io)
+  betBehindNamespace(io)
 }
