@@ -20,6 +20,7 @@ import UpdateLiveStreamDetailsService from '../../services/userHost/UpdateLiveSt
 import SelectGameService from '../../services/userHost/selectGame.service'
 import DeselectGameService from '../../services/userHost/deselectGame.service'
 import GetStreamByUsernameService from '../../services/userHost/getStreamByUsername.service'
+import GetStreamStateService from '../../services/userHost/getStreamState.service'
 
 export default class UserHostController {
   static async endLiveStream (req, res, next) {
@@ -205,6 +206,15 @@ export default class UserHostController {
   static async getStreamByUsername (req, res, next) {
     try {
       const { result, successful, errors } = await GetStreamByUsernameService.execute(req.params, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async getStreamState (req, res, next) {
+    try {
+      const { result, successful, errors } = await GetStreamStateService.execute(req.params, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)
