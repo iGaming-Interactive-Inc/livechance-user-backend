@@ -34,7 +34,7 @@ export default class GetStreamByUsernameService extends ServiceBase {
           where: { isLiveStreamActive: true },
           required: false,
           attributes: [
-            'id', 'meetingId', 'name', 'description', 'hostName',
+            'id', 'userId', 'meetingId', 'name', 'description', 'hostName',
             'streamImageUrl', 'ratingId', 'likeCount', 'activeGameId',
             'costToEnter', 'startTime', 'moreDetails'
           ],
@@ -64,6 +64,7 @@ export default class GetStreamByUsernameService extends ServiceBase {
       stream: liveStream
         ? {
             id: liveStream.id,
+            userId: liveStream.userId,
             meetingId: liveStream.meetingId,
             name: liveStream.name,
             description: liveStream.description,
