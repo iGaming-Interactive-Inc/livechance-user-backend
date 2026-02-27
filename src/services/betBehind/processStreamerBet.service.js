@@ -1,6 +1,7 @@
 import { minus } from 'number-precision'
 import ServiceBase from '../../libs/serviceBase'
 import Logger from '../../libs/logger'
+import { sequelize } from '../../db/models'
 import BetBehindEmitter from '../../socket-resources/emitters/betBehind.emitter'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 
@@ -12,6 +13,7 @@ import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
  * wallets at their chosen bet amounts.
  *
  * Called fire-and-forget from tequityTransaction.service.js afterCommit hook.
+ * Creates its own transaction since the parent transaction is already committed.
  *
  * @export
  * @class ProcessStreamerBetService
@@ -26,8 +28,7 @@ export default class ProcessStreamerBetService extends ServiceBase {
         BetBehindRound: BetBehindRoundModel,
         BetBehindBet: BetBehindBetModel,
         Wallet: WalletModel
-      },
-      sequelizeTransaction
+      }
     } = this.context
 
     const { streamerId, meetingId, betAmount, providerRoundId, provider, gameCode } = this.args
@@ -39,8 +40,7 @@ export default class ProcessStreamerBetService extends ServiceBase {
         meetingId,
         isLiveStreamActive: true,
         activeCasinoProvider: provider
-      },
-      transaction: sequelizeTransaction
+      }
     })
 
     if (!liveStream) {
@@ -54,8 +54,7 @@ export default class ProcessStreamerBetService extends ServiceBase {
         streamerId,
         providerRoundId,
         provider
-      },
-      transaction: sequelizeTransaction
+      }
     })
 
     if (existingRound) {
@@ -63,101 +62,89 @@ export default class ProcessStreamerBetService extends ServiceBase {
       return { skipped: true, roundId: existingRound.id }
     }
 
-    // Create the round record
-    const round = await BetBehindRoundModel.create({
-      streamerId,
-      meetingId,
-      provider,
-      gameCode,
-      providerRoundId,
-      streamerBetAmount: betAmount,
-      status: 'pending'
-    }, { transaction: sequelizeTransaction })
-
-    // Fetch all active bet-behind sessions for this streamer + meeting
-    const activeSessions = await BetBehindSessionModel.findAll({
-      where: {
+    // Run all wallet mutations inside a fresh transaction
+    const result = await sequelize.transaction(async (t) => {
+      // Create the round record
+      const round = await BetBehindRoundModel.create({
         streamerId,
         meetingId,
-        isActive: true
-      },
-      transaction: sequelizeTransaction
+        provider,
+        gameCode,
+        providerRoundId,
+        streamerBetAmount: betAmount,
+        status: 'pending'
+      }, { transaction: t })
+
+      // Fetch all active bet-behind sessions for this streamer + meeting
+      const activeSessions = await BetBehindSessionModel.findAll({
+        where: {
+          streamerId,
+          meetingId,
+          isActive: true
+        },
+        transaction: t
+      })
+
+      if (activeSessions.length === 0) {
+        Logger.info('BetBehind: No active viewers, round created with no bets', { roundId: round.id })
+        return { roundId: round.id, betCount: 0 }
+      }
+
+      let betCount = 0
+
+      for (const session of activeSessions) {
+        // Lock the viewer's wallet for atomic debit
+        const viewerWallet = await WalletModel.findOne({
+          where: { ownerId: session.userId, primary: true },
+          lock: t.LOCK.UPDATE,
+          transaction: t
+        })
+
+        if (!viewerWallet) {
+          Logger.info('BetBehind: Viewer wallet not found, skipping', { userId: session.userId })
+          continue
+        }
+
+        const viewerBetAmount = parseFloat(session.betAmount)
+
+        // Check sufficient balance
+        if (parseFloat(viewerWallet.amount) < viewerBetAmount) {
+          Logger.info('BetBehind: Insufficient funds for viewer', { userId: session.userId, balance: viewerWallet.amount, betAmount: viewerBetAmount })
+          BetBehindEmitter.emitInsufficientFunds(meetingId, session.userId)
+          continue
+        }
+
+        // Create bet record
+        await BetBehindBetModel.create({
+          roundId: round.id,
+          sessionId: session.id,
+          userId: session.userId,
+          betAmount: viewerBetAmount,
+          status: 'pending'
+        }, { transaction: t })
+
+        // Debit the viewer's wallet
+        const newBalance = minus(parseFloat(viewerWallet.amount), viewerBetAmount)
+        await viewerWallet.update({ amount: newBalance }, { transaction: t })
+
+        // Emit wallet balance update to the viewer
+        WalletEmitter.emitUserWalletBalance({ ...viewerWallet.toJSON(), amount: newBalance }, session.userId)
+
+        betCount++
+      }
+
+      return { roundId: round.id, betCount, gameCode, provider }
     })
 
-    if (activeSessions.length === 0) {
-      Logger.info('BetBehind: No active viewers, round created with no bets', { roundId: round.id })
-      BetBehindEmitter.emitRoundStarted(meetingId, {
-        roundId: round.id,
-        gameCode,
-        provider,
-        streamerBetAmount: betAmount,
-        viewerCount: 0
-      })
-      return { roundId: round.id, betCount: 0 }
-    }
-
-    let betCount = 0
-
-    for (const session of activeSessions) {
-      // Lock the viewer's wallet for atomic debit
-      const viewerWallet = await WalletModel.findOne({
-        where: { ownerId: session.userId, primary: true },
-        lock: { level: sequelizeTransaction.LOCK.UPDATE, of: WalletModel },
-        transaction: sequelizeTransaction
-      })
-
-      if (!viewerWallet) {
-        Logger.info('BetBehind: Viewer wallet not found, skipping', { userId: session.userId })
-        continue
-      }
-
-      const viewerBetAmount = parseFloat(session.betAmount)
-
-      // Check sufficient balance
-      if (parseFloat(viewerWallet.amount) < viewerBetAmount) {
-        Logger.info('BetBehind: Insufficient funds for viewer', { userId: session.userId, balance: viewerWallet.amount, betAmount: viewerBetAmount })
-        BetBehindEmitter.emitInsufficientFunds(meetingId, session.userId)
-        continue
-      }
-
-      // Create bet record FIRST so we have a record before touching the wallet.
-      // If the debit fails below, the whole transaction rolls back (including this row).
-      const bet = await BetBehindBetModel.create({
-        roundId: round.id,
-        sessionId: session.id,
-        userId: session.userId,
-        betAmount: viewerBetAmount,
-        status: 'pending'
-      }, { transaction: sequelizeTransaction })
-
-      // Debit the viewer's wallet
-      const newBalance = minus(parseFloat(viewerWallet.amount), viewerBetAmount)
-      await viewerWallet.update({ amount: newBalance }, { transaction: sequelizeTransaction })
-
-      // Update wallet sources for wagering tracking
-      const UpdateWalletSourceBalancesService = (await import('../wagering/updateWalletSourceBalances.service.js')).default
-      await UpdateWalletSourceBalancesService.execute({
-        userId: session.userId,
-        userWalletId: viewerWallet.id,
-        changeAmount: viewerBetAmount,
-        changeType: 'bet'
-      }, this.context)
-
-      // Emit wallet balance update to the viewer
-      WalletEmitter.emitUserWalletBalance(viewerWallet?.toJSON(), session.userId)
-
-      betCount++
-    }
-
-    // Broadcast round started to all viewers in the stream
+    // Broadcast round started to all viewers in the stream (after commit)
     BetBehindEmitter.emitRoundStarted(meetingId, {
-      roundId: round.id,
+      roundId: result.roundId,
       gameCode,
       provider,
       streamerBetAmount: betAmount,
-      viewerCount: betCount
+      viewerCount: result.betCount
     })
 
-    return { roundId: round.id, betCount }
+    return result
   }
 }
