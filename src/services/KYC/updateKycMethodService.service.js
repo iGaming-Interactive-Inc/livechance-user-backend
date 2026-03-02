@@ -42,7 +42,7 @@ export default class UpdateKycMethodService extends ServiceBase {
     const webhookSecret = config.get('kyc_verification.sumsub_webhook_secret')
     const receivedDigest = headers?.['x-payload-digest']
     const digestAlgorithm = headers?.['x-payload-digest-alg'] || 'HMAC_SHA256_HEX'
-    const isProduction = process.env.NODE_ENV === 'production'
+    const isProduction = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging'
 
     // In production, webhook secret is mandatory
     if (isProduction && !webhookSecret) {

@@ -246,6 +246,27 @@ export default (sequelize, DataTypes) => {
         ]
       },
       {
+        name: 'index_users_on_email',
+        unique: true,
+        fields: [
+          { name: 'email' }
+        ]
+      },
+      {
+        name: 'index_users_on_user_name',
+        unique: true,
+        fields: [
+          { name: 'user_name' }
+        ]
+      },
+      {
+        name: 'index_users_on_user_unique_id',
+        unique: true,
+        fields: [
+          { name: 'user_unique_id' }
+        ]
+      },
+      {
         name: 'users_pkey',
         unique: true,
         fields: [

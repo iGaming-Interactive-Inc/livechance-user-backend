@@ -167,9 +167,6 @@ export default class DiceGamePlaceBetService extends ServiceBase {
       if (profit > +maxBetProfit.amount) {
         winningAmount = plus(betAmount, maxBetProfit.amount)
       }
-      console.log('Winning Amount:', winningAmount)
-      console.log('currencyId====', currencyId)
-      console.log('currencyId === 1 && winningAmount >= 20:', currencyId === 1, winningAmount >= 20)
       if (+currencyId === 1 && winningAmount >= 20) {
         await sendSlackNotification(`${user.userName} won the amount LC${winningAmount} in the Dice`, 'activity')
       }
@@ -291,14 +288,14 @@ export default class DiceGamePlaceBetService extends ServiceBase {
           xpPayload.totalXpEarned = betAmount / 100000
         }
 
-        console.log('📊 Sending XP job payload:', xpPayload)
-
-        await axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
-          timeout: 5000 // prevent hanging
+        // Fire-and-forget: don't await XP call to avoid blocking the transaction
+        axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
+          timeout: 5000
+        }).catch(xpError => {
+          console.error('Failed to enqueue XP calculation job:', xpError.message)
         })
       } catch (xpError) {
-        console.error('❌ Failed to enqueue XP calculation job:', xpError.message)
-        // Do not rethrow — XP queue failure should never block bet placement
+        console.error('Failed to enqueue XP calculation job:', xpError.message)
       }
 
       // End of XP calculation job code

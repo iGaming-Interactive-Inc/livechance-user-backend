@@ -57,7 +57,22 @@ export default (sequelize, DataTypes) => {
     underscored: true,
     tableName: 'login_logs',
     schema: 'public',
-    timestamps: true
+    timestamps: true,
+    indexes: [
+      {
+        name: 'login_logs_pkey',
+        unique: true,
+        fields: [
+          { name: 'id' }
+        ]
+      },
+      {
+        name: 'index_login_logs_on_user_id',
+        fields: [
+          { name: 'user_id' }
+        ]
+      }
+    ]
   })
 
   LoginLog.associate = models => {

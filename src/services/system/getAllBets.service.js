@@ -80,97 +80,62 @@ export default class GetAllBetsService extends ServiceBase {
 
     // ---------------------------------------------------------------------
     // Fetch winning bets from each game model and include user info
+    // Run all 6 queries in parallel instead of sequentially
     // ---------------------------------------------------------------------
-    baseDbQuery.group = ['BlackJackGameBet.id', 'user.id', 'game.id']
-    const blackJackBets = await BlackJackGameBetModel.findAll({
-      ...baseDbQuery,
-      include: [...baseDbQuery.include, { model: UserModel, as: 'user', attributes: ['userName'] }]
-    })
-
-    baseDbQuery.group = ['DiceGameBet.id', 'user.id', 'game.id']
-    const diceGameBets = await DiceGameBetModel.findAll({
-      ...baseDbQuery,
-      include: [...baseDbQuery.include, { model: UserModel, as: 'user', attributes: ['userName'] }]
-    })
-
-    baseDbQuery.group = ['RouletteGameBet.id', 'user.id', 'game.id']
-    const rouletteGameBets = await RouletteGameBetModel.findAll({
-      ...baseDbQuery,
-      include: [...baseDbQuery.include, { model: UserModel, as: 'user', attributes: ['userName'] }]
-    })
-
-    baseDbQuery.group = ['CrashGameBet.id', 'user.id', 'game.id']
-    const crashGameBets = await CrashGameBetModel.findAll({
-      ...baseDbQuery,
-      include: [...baseDbQuery.include, { model: UserModel, as: 'user', attributes: ['userName'] }]
-    })
-
-    // ---------------------------------------------------------------------
-    // Atomic Roulette bets (slightly different attributes in original)
-    // ---------------------------------------------------------------------
-    const atomicDbQuery = {
-      where: {
-        result: BET_RESULT.WON,
-        betType: { [Op.ne]: ATOMIC_ROULETTE_BET_TYPES.HOST_BET_CREATOR_MODE }
-      },
-      attributes: ['id', 'userId', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId'],
-      limit,
-      offset,
-      order: [['createdAt', 'DESC']],
-      include: [
-        { model: UserModel, as: 'user', attributes: ['userName'] },
-        { model: GameModel, attributes: ['id', 'name'], as: 'game' }
-      ]
-    }
-
-    const atomicRouletteRows = await AtomicRouletteBetModel.findAll({ ...atomicDbQuery })
-    const atomicRouletteBets = atomicRouletteRows.map((bet) => ({ ...bet.get(), userId: bet.userId }))
-
-    // ---------------------------------------------------------------------
-    // CASINO TRANSACTIONS: fetch all transactions (we will group & filter)
-    // ---------------------------------------------------------------------
-    // Note: We fetch ALL casino transactions (no DB-side group) because
-    // grouping by round to compute winningAmount is easier in JS and we
-    // will filter to only winning rounds afterwards (Option A).
-    // ---------------------------------------------------------------------
-    const casinoTxRows = await CasinoTransactionModel.findAll({
-      // no where clause: Get all users' casino transactions (GetAllBetsService is global)
-      // If you want to restrict to a date range or other filters add them here.
-      attributes: [
-        'id',
-        'actioneeId',
-        'actioneeType',
-        'gameId',
-        'extraData',
-        'eventId',
-        'transactionType',
-        'transactionId',
-        'actionType',
-        'time',
-        'amount',
-        'currencyId',
-        'roundId',
-        'roundClosed',
-        'providerExtraData',
-        'bonus',
-        'createdAt'
-      ],
-      include: [
-        // include the user that the transaction belongs to
-        { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
-
-        // CasinoGame model: there is no `name` field, so alias `title` -> `name`
-        {
-          model: CasinoGameModel,
-          as: 'game',
-          attributes: [
-            'id',
-            ['title', 'name'] // alias so frontend sees `.game.name`
-          ]
-        }
-      ],
-      order: [['createdAt', 'DESC']]
-    })
+    const [blackJackBets, diceGameBets, rouletteGameBets, crashGameBets, atomicRouletteRows, casinoTxRows] = await Promise.all([
+      // BlackJack
+      BlackJackGameBetModel.findAll({
+        ...baseDbQuery,
+        group: ['BlackJackGameBet.id', 'user.id', 'game.id'],
+        include: [...baseDbQuery.include, { model: UserModel, as: 'user', attributes: ['userName'] }]
+      }),
+      // Dice
+      DiceGameBetModel.findAll({
+        ...baseDbQuery,
+        group: ['DiceGameBet.id', 'user.id', 'game.id'],
+        include: [...baseDbQuery.include, { model: UserModel, as: 'user', attributes: ['userName'] }]
+      }),
+      // Roulette
+      RouletteGameBetModel.findAll({
+        ...baseDbQuery,
+        group: ['RouletteGameBet.id', 'user.id', 'game.id'],
+        include: [...baseDbQuery.include, { model: UserModel, as: 'user', attributes: ['userName'] }]
+      }),
+      // Crash
+      CrashGameBetModel.findAll({
+        ...baseDbQuery,
+        group: ['CrashGameBet.id', 'user.id', 'game.id'],
+        include: [...baseDbQuery.include, { model: UserModel, as: 'user', attributes: ['userName'] }]
+      }),
+      // Atomic Roulette
+      AtomicRouletteBetModel.findAll({
+        where: {
+          result: BET_RESULT.WON,
+          betType: { [Op.ne]: ATOMIC_ROULETTE_BET_TYPES.HOST_BET_CREATOR_MODE }
+        },
+        attributes: ['id', 'userId', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId'],
+        limit,
+        offset,
+        order: [['createdAt', 'DESC']],
+        include: [
+          { model: UserModel, as: 'user', attributes: ['userName'] },
+          { model: GameModel, attributes: ['id', 'name'], as: 'game' }
+        ]
+      }),
+      // Casino Transactions - add LIMIT to prevent loading entire table
+      CasinoTransactionModel.findAll({
+        attributes: [
+          'id', 'actioneeId', 'actioneeType', 'gameId',
+          'transactionType', 'amount', 'currencyId', 'roundId', 'createdAt'
+        ],
+        include: [
+          { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
+          { model: CasinoGameModel, as: 'game', attributes: ['id', ['title', 'name']] }
+        ],
+        order: [['createdAt', 'DESC']],
+        limit: limit * 10 // Fetch enough rows for grouping, not the entire table
+      })
+    ])
 
     // ---------------------------------------------------------------------
     // Group casino transactions by (actioneeId + roundId).
@@ -241,7 +206,7 @@ export default class GetAllBetsService extends ServiceBase {
       ...diceGameBets,
       ...rouletteGameBets,
       ...crashGameBets,
-      ...atomicRouletteBets,
+      ...atomicRouletteRows,
       ...casinoResults
     ]
 

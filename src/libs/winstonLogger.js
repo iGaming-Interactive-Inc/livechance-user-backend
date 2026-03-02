@@ -1,39 +1,56 @@
 import fs from 'fs'
 import path from 'path'
-import * as util from 'util'
 import winston from 'winston'
 import config from '../configs/app.config'
 
 const { combine, timestamp, label, printf, colorize } = winston.format
 
-const logDir = 'logs'
+const isProduction = config.get('env') === 'production' || process.env.NODE_ENV === 'staging'
 
-// Create the log directory if it does not exist
-if (!fs.existsSync(logDir)) {
-  fs.mkdirSync(logDir)
+/**
+ * Bounded JSON serializer - avoids util.inspect() which can take 10-50ms
+ * on large Sequelize model instances due to circular reference traversal.
+ */
+function safeStringify (obj, maxLen = 2000) {
+  if (obj === null || obj === undefined) return String(obj)
+  if (typeof obj !== 'object') return String(obj)
+  try {
+    const str = JSON.stringify(obj)
+    return str.length > maxLen ? str.slice(0, maxLen) + '...(truncated)' : str
+  } catch {
+    return '[Circular or non-serializable]'
+  }
 }
 
-const transports = [
-  new winston.transports.File({ filename: path.join(logDir, 'error.log'), level: 'error', handleExceptions: true }),
-  new winston.transports.File({ filename: path.join(logDir, 'combined.log'), handleExceptions: true })
-]
+const transports = []
 
-// if (config.get('env') !== 'production') {
+// File transports only in non-production (synchronous disk I/O blocks event loop)
+if (!isProduction) {
+  const logDir = 'logs'
+  if (!fs.existsSync(logDir)) {
+    fs.mkdirSync(logDir)
+  }
+  transports.push(
+    new winston.transports.File({ filename: path.join(logDir, 'error.log'), level: 'error', handleExceptions: true }),
+    new winston.transports.File({ filename: path.join(logDir, 'combined.log'), handleExceptions: true })
+  )
+}
+
+// Console transport always (in production, container log drivers handle routing)
 transports.push(new winston.transports.Console({
   handleExceptions: true
 }))
-// }
 
 const customFormat = printf((info) => {
   let msg = `Process: ${process.pid} ${info.timestamp} [${info.label}] ${info.level}: `
   info = typeof info.message === 'object' ? info.message : info
 
   msg += info.logTitle ? `${info.logTitle} Message: ${info.message || 'No Message'} ` : info.message || 'No Message '
-  msg += info.class ? `class: ${typeof info.class === 'object' ? util.inspect(info.class) : info.class} ` : ''
-  msg += info.context ? `context: ${typeof info.context === 'object' ? util.inspect(info.context) : info.context} ` : ''
-  msg += info.metadata ? `metadata: ${typeof info.metadata === 'object' ? util.inspect(info.metadata) : info.metadata} ` : ''
-  msg += info.exceptionBacktrace ? `exceptionBacktrace: ${typeof info.exceptionBacktrace === 'object' ? util.inspect(info.exceptionBacktrace) : info.exceptionBacktrace} ` : ''
-  msg += info.fault ? `fault: ${typeof info.fault === 'object' ? util.inspect(info.fault) : info.fault} ` : ''
+  msg += info.class ? `class: ${safeStringify(info.class)} ` : ''
+  msg += info.context ? `context: ${safeStringify(info.context)} ` : ''
+  msg += info.metadata ? `metadata: ${safeStringify(info.metadata)} ` : ''
+  msg += info.exceptionBacktrace ? `exceptionBacktrace: ${safeStringify(info.exceptionBacktrace)} ` : ''
+  msg += info.fault ? `fault: ${safeStringify(info.fault)} ` : ''
   return msg
 })
 

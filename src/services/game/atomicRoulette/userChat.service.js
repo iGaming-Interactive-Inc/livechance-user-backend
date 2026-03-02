@@ -2,6 +2,7 @@ import ajv from '../../../libs/ajv'
 import { MAX_CHAT_CHARACTERS, USER_TYPES } from '../../../libs/constants'
 import ServiceBase from '../../../libs/serviceBase'
 import LiveChatsEmitter from '../../../socket-resources/emitters/chat.emitters'
+import { getCachedData, setData } from '../../../helpers/redis.helpers'
 
 // Helper: mask a word (e.g., sex -> s**)
 function maskWord(w) {
@@ -51,9 +52,16 @@ export default class UserChatService extends ServiceBase {
     })
     if (!liveStreamExist) return this.addError('LiveStreamNotFoundErrorType')
 
-    // Moderation: fetch restricted words (cache in production)
-    const restrictedWords = await RestrictedWord.findAll({ attributes: ['word'] })
-    const wordList = restrictedWords.map(w => w.word.toLowerCase())
+    // Moderation: fetch restricted words with Redis caching
+    const cachedWords = await getCachedData('system:restrictedWords')
+    let wordList
+    if (cachedWords) {
+      wordList = JSON.parse(cachedWords)
+    } else {
+      const restrictedWords = await RestrictedWord.findAll({ attributes: ['word'] })
+      wordList = restrictedWords.map(w => w.word.toLowerCase())
+      await setData('system:restrictedWords', JSON.stringify(wordList), 300) // Cache for 5 minutes
+    }
 
     // Moderation logic
     let maskedMessage = message

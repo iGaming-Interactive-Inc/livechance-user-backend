@@ -553,7 +553,7 @@ atomicRouletteRoutes
 
 atomicRouletteRoutes
   .route('/check-fairness').post(
-    contextMiddleware(true),
+    contextMiddleware(false),
     authenticationMiddleWare,
     requestValidationMiddleware(postCheckFairnessSchemas),
     AtomicRouletteController.checkFairness,

@@ -1,4 +1,8 @@
 import ServiceBase from '../../libs/serviceBase'
+import { getCachedData, setData } from '../../helpers/redis.helpers'
+
+const CACHE_KEY = 'system:allCms'
+const CACHE_TTL = 600 // 10 minutes
 
 /**
  * Provides service to show all cms details
@@ -13,13 +17,21 @@ export default class GetAllCmsService extends ServiceBase {
     } = this.context
 
     try {
+      // Check cache first
+      const cached = await getCachedData(CACHE_KEY)
+      if (cached) {
+        return JSON.parse(cached)
+      }
+
       const allCms = await CmsModel.findAll({
         where: { active: true }
       })
 
-      return {
+      const result = {
         cms: allCms.map(cms => cms?.toJSON()) || []
       }
+      await setData(CACHE_KEY, JSON.stringify(result), CACHE_TTL)
+      return result
     } catch (error) {
       return this.addError('RecordNotFoundErrorType', 'Record Not Found')
     }

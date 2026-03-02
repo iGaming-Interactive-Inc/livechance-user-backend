@@ -346,7 +346,7 @@ systemRoutes
   .route('/host/list')
 
   .get(
-    contextMiddleware(true),
+    contextMiddleware(false),
     requestValidationMiddleware(getListOfHostSchema),
     SystemController.getListOfHost,
     responseValidationMiddleware()
@@ -362,7 +362,7 @@ systemRoutes.route('/announcement')
 
 systemRoutes.route('/wins')
   .get(
-    contextMiddleware(true),
+    contextMiddleware(false),
     requestValidationMiddleware(),
     SystemController.getWinners,
     responseValidationMiddleware()

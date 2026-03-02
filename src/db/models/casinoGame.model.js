@@ -118,6 +118,30 @@ export default (sequelize, DataTypes) => {
         fields: [
           { name: 'game_code' }
         ]
+      },
+      {
+        name: 'index_casino_game_on_provider_id',
+        fields: [
+          { name: 'provider_id' }
+        ]
+      },
+      {
+        name: 'index_casino_game_on_game_category_id',
+        fields: [
+          { name: 'game_category_id' }
+        ]
+      },
+      {
+        name: 'index_casino_game_on_game_aggregator_id',
+        fields: [
+          { name: 'game_aggregator_id' }
+        ]
+      },
+      {
+        name: 'index_casino_game_on_status',
+        fields: [
+          { name: 'status' }
+        ]
       }
     ]
   })

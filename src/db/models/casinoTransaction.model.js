@@ -89,6 +89,37 @@ export default (sequelize, DataTypes) => {
         fields: [
           { name: 'transaction_id' }
         ]
+      },
+      {
+        name: 'index_casino_transactions_on_actionee_id',
+        fields: [
+          { name: 'actionee_id' }
+        ]
+      },
+      {
+        name: 'index_casino_transactions_on_actionee_id_and_transaction_type',
+        fields: [
+          { name: 'actionee_id' },
+          { name: 'transaction_type' }
+        ]
+      },
+      {
+        name: 'index_casino_transactions_on_currency_id',
+        fields: [
+          { name: 'currency_id' }
+        ]
+      },
+      {
+        name: 'index_casino_transactions_on_game_id',
+        fields: [
+          { name: 'game_id' }
+        ]
+      },
+      {
+        name: 'index_casino_transactions_on_round_id',
+        fields: [
+          { name: 'round_id' }
+        ]
       }
     ]
   })

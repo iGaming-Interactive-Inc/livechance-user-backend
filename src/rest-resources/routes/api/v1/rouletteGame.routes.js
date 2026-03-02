@@ -159,7 +159,7 @@ rouletteGameRoutes
 // check-provable fair route
 rouletteGameRoutes
   .route('/check-fairness').post(
-    contextMiddleware(true),
+    contextMiddleware(false),
     authenticationMiddleWare,
     requestValidationMiddleware(),
     RouletteGameController.checkFairness,
