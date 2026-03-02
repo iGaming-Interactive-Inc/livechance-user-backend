@@ -15,12 +15,9 @@ import { formatTequityError, TequityServerUnauthorizedErrorType } from '../../li
 export default function tequityOriginalsHmacValidationMiddleware () {
   return async (req, res, next) => {
     try {
-      console.log('Validating Tequity Originals HMAC signature')
-
       // Check if X-Server-Authorization header is present
       const authHeader = req.headers['x-server-authorization']
       if (!authHeader) {
-        console.error('Missing X-Server-Authorization header')
         return res.status(401).json(
           formatTequityError(
             TequityServerUnauthorizedErrorType,
@@ -32,7 +29,6 @@ export default function tequityOriginalsHmacValidationMiddleware () {
       // Extract HMAC from header
       const receivedHmac = extractHmacFromHeader(authHeader)
       if (!receivedHmac) {
-        console.error('Invalid X-Server-Authorization header format')
         return res.status(401).json(
           formatTequityError(
             TequityServerUnauthorizedErrorType,
@@ -45,10 +41,6 @@ export default function tequityOriginalsHmacValidationMiddleware () {
       const isValidHmac = validateTequityRequest(req)
 
       if (!isValidHmac) {
-        console.error('HMAC validation failed')
-        console.error('Request path:', req.path)
-        console.error('Request method:', req.method)
-
         return res.status(401).json(
           formatTequityError(
             TequityServerUnauthorizedErrorType,
@@ -57,11 +49,8 @@ export default function tequityOriginalsHmacValidationMiddleware () {
         )
       }
 
-      console.log('HMAC validation successful')
       next()
     } catch (error) {
-      console.error('Error in Tequity Originals HMAC validation middleware:', error)
-
       return res.status(500).json(
         formatTequityError(
           TequityServerUnauthorizedErrorType,
@@ -85,7 +74,6 @@ export function optionalTequityHmacValidationMiddleware () {
 
       // If no auth header, skip validation
       if (!authHeader) {
-        console.log('No X-Server-Authorization header provided (optional validation)')
         return next()
       }
 
@@ -93,7 +81,6 @@ export function optionalTequityHmacValidationMiddleware () {
       const isValidHmac = validateTequityRequest(req)
 
       if (!isValidHmac) {
-        console.error('Optional HMAC validation failed')
         return res.status(401).json(
           formatTequityError(
             TequityServerUnauthorizedErrorType,
@@ -102,11 +89,8 @@ export function optionalTequityHmacValidationMiddleware () {
         )
       }
 
-      console.log('Optional HMAC validation successful')
       next()
     } catch (error) {
-      console.error('Error in optional Tequity HMAC validation middleware:', error)
-
       return res.status(500).json(
         formatTequityError(
           TequityServerUnauthorizedErrorType,

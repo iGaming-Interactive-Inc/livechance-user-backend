@@ -23,9 +23,7 @@ export default function errorHandlerMiddleware (err, req, res, next) {
   if (!(err instanceof Array)) {
     err = [err]
   }
-  console.log(err, '======--------------------------------===========')
   const localizedInternalServerErrorType = getLocalizedError(InternalServerErrorType, res.__)
-  console.log('insideErrorHandlerUserEnd--')
   const errorCodes = Object.values(Errors).map(error => error.errorCode)
   if (err instanceof Array && !_.isEmpty(err)) {
     err.forEach(error => {
@@ -74,7 +72,6 @@ export default function errorHandlerMiddleware (err, req, res, next) {
         }]
       })
     if (errorCodes.includes(localizedInternalServerErrorType.errorCode)) {
-      console.log('insideErrorcode--')
       createIncident()
     }
   }

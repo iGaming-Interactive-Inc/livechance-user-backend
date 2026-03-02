@@ -13,7 +13,6 @@ export default async function geoBlockMiddleware (req, res, next) {
         }
       }
     )
-    console.log(response, 'response from Radar API')
     const countryCode = response.data.address.countryCode
     const isProxy = response.data.proxy
     const allowedCountries = ['US', 'IN']
@@ -24,7 +23,6 @@ export default async function geoBlockMiddleware (req, res, next) {
 
     next() // User is from US and not spoofing
   } catch (err) {
-    console.log(err, 'Error in Radar IP check')
     console.error('Radar IP check failed:', err.message)
     return res.status(500).json({
       message: 'Location verification failed'
