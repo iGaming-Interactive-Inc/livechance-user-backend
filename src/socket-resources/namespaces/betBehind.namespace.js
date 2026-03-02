@@ -1,4 +1,4 @@
-import { SOCKET_NAMESPACES, SOCKET_ROOMS } from '../../libs/constants'
+import { SOCKET_NAMESPACES, SOCKET_EMITTERS, SOCKET_ROOMS } from '../../libs/constants'
 import authenticationSocketNamespaceMiddleWare from '../middlewares/authenticationSocketNamespace.middleware'
 
 /**
@@ -22,5 +22,15 @@ export default function (io) {
     }
     // Personal room for targeted events (insufficient funds, wallet updates)
     socket.join(SOCKET_ROOMS.BET_BEHIND_USER + ':' + socket.auth.id)
+
+    // Relay screen share state from streamer to all viewers in the room
+    socket.on(SOCKET_EMITTERS.BET_BEHIND_SCREEN_SHARE_UPDATE, (payload) => {
+      if (meetingId) {
+        const room = '/MeetingId:' + meetingId
+        socket.to(room).emit(SOCKET_EMITTERS.BET_BEHIND_SCREEN_SHARE_UPDATE, {
+          data: { isActive: !!payload?.data?.isActive }
+        })
+      }
+    })
   })
 }
