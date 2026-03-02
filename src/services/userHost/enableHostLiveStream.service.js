@@ -6,10 +6,8 @@ const schema = {
   properties: {
     isLiveStreamingActive: { type: 'boolean' }
   },
-  additionalProperties: false,
-  anyOf: [
-    { required: ['isLiveStreamingActive'] }
-  ]
+  required: ['isLiveStreamingActive'],
+  additionalProperties: false
 }
 
 const constraints = ajv.compile(schema)

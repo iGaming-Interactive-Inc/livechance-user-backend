@@ -35,6 +35,14 @@ export default (sequelize, DataTypes) => {
         fields: [
           { name: 'user_id' }
         ]
+      },
+      {
+        name: 'index_favourite_games_on_user_id_and_game_id',
+        unique: true,
+        fields: [
+          { name: 'user_id' },
+          { name: 'game_id' }
+        ]
       }
     ]
   })

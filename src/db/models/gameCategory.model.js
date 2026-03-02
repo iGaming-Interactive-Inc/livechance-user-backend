@@ -37,7 +37,28 @@ export default (sequelize, DataTypes) => {
     underscored: true,
     tableName: 'game_category',
     schema: 'public',
-    timestamps: true
+    timestamps: true,
+    indexes: [
+      {
+        name: 'game_category_pkey',
+        unique: true,
+        fields: [
+          { name: 'id' }
+        ]
+      },
+      {
+        name: 'index_game_category_on_status',
+        fields: [
+          { name: 'status' }
+        ]
+      },
+      {
+        name: 'index_game_category_on_sort_order',
+        fields: [
+          { name: 'sort_order' }
+        ]
+      }
+    ]
   })
 
   GameCategory.associate = models => {

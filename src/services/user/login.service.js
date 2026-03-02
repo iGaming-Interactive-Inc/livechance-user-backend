@@ -138,10 +138,16 @@ export default class LoginService extends ServiceBase {
     const cacheTokenKey = getUserTokenCacheKey(user.id)
     setData(cacheTokenKey, accessToken, config.get('jwt.loginTokenExpiry'))
 
-    // get server seed hash
-    const { serverSeedHash: rouletteGameServerSeedHash } = await generateServerSeedHash(user.id, DEFAULT_GAME_ID.ROULETTE)
-    const { serverSeedHash: blackJackGameServerSeedHash } = await generateServerSeedHash(user.id, DEFAULT_GAME_ID.BLACKJACK)
-    const { serverSeedHash: diceGameServerSeedHash } = await generateServerSeedHash(user.id, DEFAULT_GAME_ID.DICE)
+    // get server seed hash - run all 3 in parallel instead of sequentially
+    const [
+      { serverSeedHash: rouletteGameServerSeedHash },
+      { serverSeedHash: blackJackGameServerSeedHash },
+      { serverSeedHash: diceGameServerSeedHash }
+    ] = await Promise.all([
+      generateServerSeedHash(user.id, DEFAULT_GAME_ID.ROULETTE),
+      generateServerSeedHash(user.id, DEFAULT_GAME_ID.BLACKJACK),
+      generateServerSeedHash(user.id, DEFAULT_GAME_ID.DICE)
+    ])
 
     const APP_ID = config.get('zegocloud.appId')
     const ZEGO_SECRET_KEY = config.get('zegocloud.secretKey')

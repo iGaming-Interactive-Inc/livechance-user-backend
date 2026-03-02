@@ -35,12 +35,15 @@ export default async function authenticationMiddleWare (req, res, next) {
       return next(InvalidTokenErrorType)
     }
 
-    let jwtDecoded = {}
-
-    jwtDecoded = jwt.verify(jwtToken, config.get('jwt.loginTokenSecret'))
+    // Use async jwt.verify to yield event loop during HMAC computation
+    const jwtDecoded = await new Promise((resolve, reject) => {
+      jwt.verify(jwtToken, config.get('jwt.loginTokenSecret'), (err, decoded) => {
+        if (err) return reject(err)
+        resolve(decoded)
+      })
+    })
 
     req.context.auth = jwtDecoded || {}
-    console.log('jwtDecoded', jwtDecoded)
     const cachedToken = await getCachedData(getUserTokenCacheKey(jwtDecoded.id))
     if (!cachedToken || cachedToken !== jwtToken) {
       next(InvalidTokenErrorType)

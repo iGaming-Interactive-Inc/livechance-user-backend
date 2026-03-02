@@ -877,7 +877,7 @@ userRoutes
 userRoutes
   .route('/zego-token')
   .get(
-    contextMiddleware(true),
+    contextMiddleware(false),
     requestValidationMiddleware(),
     authenticationMiddleWare,
     UserController.getZegoToken,
@@ -937,7 +937,7 @@ userRoutes
 userRoutes
   .route('/player-bet-details')
   .get(
-    contextMiddleware(true),
+    contextMiddleware(false),
     authenticationMiddleWare,
     requestValidationMiddleware(),
     UserController.playerBetDetails,

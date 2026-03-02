@@ -2,6 +2,7 @@ import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
 import { TRANSACTION_TYPES, USER_TYPES } from '../../libs/constants'
 import { dateOptionsFilter } from '../../utils/common.utils'
+import { getCachedData, setData } from '../../helpers/redis.helpers'
 import { Op } from 'sequelize'
 
 const schema = {
@@ -53,22 +54,34 @@ export default class GetWinnersService extends ServiceBase {
     transactionQuery = dateOptionsFilter(transactionQuery, dateOptions)
 
     try {
-      // STEP 1 — Fetch casino winners
-      const casinoWinners = await CasinoTransactionModel.findAndCountAll({
-        where: casinoQuery,
-        limit,
-        include: [
-          {
-            model: UserModel,
-            as: 'user',
-            required: true,
-            attributes: ['firstName', 'lastName', 'userName']
-          }
-        ],
-        attributes: ['amount', 'gameId', 'createdAt', 'currencyId'],
-        offset: (page - 1) * limit,
-        order: [['createdAt', 'DESC']]
-      })
+      // Run casino winners and regular transactions in parallel
+      const [casinoWinners, transactions] = await Promise.all([
+        CasinoTransactionModel.findAndCountAll({
+          where: casinoQuery,
+          limit,
+          include: [
+            {
+              model: UserModel,
+              as: 'user',
+              required: true,
+              attributes: ['firstName', 'lastName', 'userName']
+            }
+          ],
+          attributes: ['amount', 'gameId', 'createdAt', 'currencyId'],
+          offset: (page - 1) * limit,
+          order: [['createdAt', 'DESC']]
+        }),
+        TransactionModel.findAndCountAll({
+          where: {
+            ...transactionQuery,
+            actioneeType: USER_TYPES.USER
+          },
+          limit,
+          attributes: ['id', 'amount', 'status', 'transactionType', 'gameId', 'createdAt', 'currencyId'],
+          offset: (page - 1) * limit,
+          order: [['createdAt', 'DESC']]
+        })
+      ])
 
       // STEP 2 — Collect all gameIds from winners
       const gameIds = [
@@ -79,11 +92,19 @@ export default class GetWinnersService extends ServiceBase {
       let gamesMap = {}
       let gameImages = []
       if (gameIds.length) {
-        gameImages = await GameImageModel.findAll({
-          attributes: {
-            exclude: ['gameId', 'enabled', 'createAt', 'updatedAt']
-          }
-        })
+        // Cache game images to avoid fetching ALL images on every request
+        let cachedGameImages = await getCachedData('system:gameImages')
+        if (cachedGameImages) {
+          gameImages = JSON.parse(cachedGameImages)
+        } else {
+          gameImages = await GameImageModel.findAll({
+            attributes: {
+              exclude: ['gameId', 'enabled', 'createAt', 'updatedAt']
+            },
+            raw: true
+          })
+          await setData('system:gameImages', JSON.stringify(gameImages), 600)
+        }
 
         const games = await CasinoGameModel.findAll({
           where: { id: { [Op.in]: gameIds } },
@@ -117,18 +138,6 @@ export default class GetWinnersService extends ServiceBase {
           ...winner.toJSON(),
           game
         }
-      })
-
-      // Regular transactions (unchanged)
-      const transactions = await TransactionModel.findAndCountAll({
-        where: {
-          ...transactionQuery,
-          actioneeType: USER_TYPES.USER
-        },
-        limit,
-        attributes: ['id', 'amount', 'status', 'transactionType', 'gameId', 'createdAt', 'currencyId'],
-        offset: (page - 1) * limit,
-        order: [['createdAt', 'DESC']]
       })
 
       return {

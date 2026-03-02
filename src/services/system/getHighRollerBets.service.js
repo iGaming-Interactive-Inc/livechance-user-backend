@@ -1,7 +1,8 @@
+import { Op } from 'sequelize'
 import ajv from '../../libs/ajv'
 import { Sequelize } from 'sequelize'
 import ServiceBase from '../../libs/serviceBase'
-import { BET_RESULT, TOP_BET_TYPE } from '../../libs/constants'
+import { ATOMIC_ROULETTE_BET_TYPES, BET_RESULT, TOP_BET_TYPE } from '../../libs/constants'
 
 const schema = {
   type: 'object',
@@ -46,6 +47,7 @@ export default class GetHighRollerBetsService extends ServiceBase {
         CrashGameBet: CrashGameBetModel,
         RouletteGameBet: RouletteGameBetModel,
         BlackJackGameBet: BlackJackGameBetModel,
+        AtomicRouletteBet: AtomicRouletteBetModel,
         CasinoTransaction: CasinoTransactionModel,
         CasinoGame: CasinoGameModel
       }
@@ -94,42 +96,44 @@ export default class GetHighRollerBetsService extends ServiceBase {
       ]
     }
 
-    baseDbQuery.group = ['BlackJackGameBet.id', 'user.id', 'game.id']
-    const blackjack = await BlackJackGameBetModel.findAll(baseDbQuery)
-
-    baseDbQuery.group = ['DiceGameBet.id', 'user.id', 'game.id']
-    const dice = await DiceGameBetModel.findAll(baseDbQuery)
-
-    baseDbQuery.group = ['RouletteGameBet.id', 'user.id', 'game.id']
-    const roulette = await RouletteGameBetModel.findAll(baseDbQuery)
-
-    baseDbQuery.group = ['CrashGameBet.id', 'user.id', 'game.id']
-    const crash = await CrashGameBetModel.findAll(baseDbQuery)
-
-    // ---------------------------------
-    // FETCH ALL CASINO TRANSACTIONS
-    // Group them to compute bet & win
-    // ---------------------------------
-    const casinoTxRows = await CasinoTransactionModel.findAll({
-      attributes: [
-        'id',
-        'actioneeId',
-        'transactionType',
-        'amount',
-        'roundId',
-        'currencyId',
-        'createdAt',
-        'gameId'
-      ],
-      include: [
-        { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
-        {
-          model: CasinoGameModel,
-          as: 'game',
-          attributes: ['id', ['title', 'name']]
-        }
-      ]
-    })
+    // Run all 5 queries in parallel instead of sequentially
+    const [blackjack, dice, roulette, crash, atomicRouletteRows, casinoTxRows] = await Promise.all([
+      BlackJackGameBetModel.findAll({ ...baseDbQuery, group: ['BlackJackGameBet.id', 'user.id', 'game.id'] }),
+      DiceGameBetModel.findAll({ ...baseDbQuery, group: ['DiceGameBet.id', 'user.id', 'game.id'] }),
+      RouletteGameBetModel.findAll({ ...baseDbQuery, group: ['RouletteGameBet.id', 'user.id', 'game.id'] }),
+      CrashGameBetModel.findAll({ ...baseDbQuery, group: ['CrashGameBet.id', 'user.id', 'game.id'] }),
+      // Atomic Roulette
+      AtomicRouletteBetModel.findAll({
+        where: {
+          result: BET_RESULT.WON,
+          betType: { [Op.ne]: ATOMIC_ROULETTE_BET_TYPES.HOST_BET_CREATOR_MODE }
+        },
+        attributes: [
+          'id', 'userId', 'createdAt', 'betAmount', 'winningAmount', 'result', 'currencyId',
+          [Sequelize.literal('(COALESCE("winning_amount", 0) - COALESCE("bet_amount", 0))'), 'profit']
+        ],
+        limit,
+        offset,
+        order: [orderBy],
+        include: [
+          { model: UserModel, as: 'user', attributes: ['userName'] },
+          { model: GameModel, attributes: ['id', 'name'], as: 'game' }
+        ]
+      }),
+      // Casino Transactions - add LIMIT to prevent loading entire table
+      CasinoTransactionModel.findAll({
+        attributes: [
+          'id', 'actioneeId', 'transactionType', 'amount',
+          'roundId', 'currencyId', 'createdAt', 'gameId'
+        ],
+        include: [
+          { model: UserModel, as: 'user', attributes: ['id', 'userName'] },
+          { model: CasinoGameModel, as: 'game', attributes: ['id', ['title', 'name']] }
+        ],
+        order: [['createdAt', 'DESC']],
+        limit: limit * 20 // Fetch enough for grouping, not the entire table
+      })
+    ])
 
     // Group rows
     const roundMap = Object.create(null)
@@ -183,6 +187,7 @@ export default class GetHighRollerBetsService extends ServiceBase {
       ...dice.map(b => b.toJSON()),
       ...roulette.map(b => b.toJSON()),
       ...crash.map(b => b.toJSON()),
+      ...atomicRouletteRows.map(b => b.toJSON()),
       ...casinoFinal
     ]
 

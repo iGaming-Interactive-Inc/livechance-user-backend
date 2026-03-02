@@ -218,7 +218,7 @@ diceGameRoutes
 
 diceGameRoutes
   .route('/check-fairness').post(
-    contextMiddleware(true),
+    contextMiddleware(false),
     requestValidationMiddleware(),
     authenticationMiddleWare,
     DiceGameController.checkFairness,

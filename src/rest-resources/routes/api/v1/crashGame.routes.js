@@ -418,7 +418,7 @@ crashGameRoutes
 crashGameRoutes
   .route('/check-fairness')
   .post(
-    contextMiddleware(true),
+    contextMiddleware(false),
     authenticationMiddleWare,
     requestValidationMiddleware(),
     CrashGameController.checkFairness,

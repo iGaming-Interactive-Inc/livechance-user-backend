@@ -26,10 +26,10 @@ const commonSetting = {
   },
   pool: {
     max: 50,
-    min: 0,
-    idle: 5000,
-    evict: 5000,
-    acquire: 200000
+    min: 5,
+    idle: 10000,
+    evict: 10000,
+    acquire: 30000
   },
   migrationStorage: 'sequelize',
   migrationStorageTableName: 'sequelize_migration_meta',

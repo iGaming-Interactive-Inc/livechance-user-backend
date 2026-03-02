@@ -121,26 +121,51 @@ export default (sequelize, DataTypes) => {
     timestamps: true,
     indexes: [
       {
-        name: 'index_transactions_on_actionee_type_and_actionee_id',
+        name: 'index_payment_transactions_on_actionee_type_and_actionee_id',
         fields: [
           { name: 'actionee_type' },
           { name: 'actionee_id' }
         ]
       },
       {
-        name: 'index_transactions_on_source_wallet_id',
+        name: 'index_payment_transactions_on_source_wallet_id',
         fields: [
           { name: 'source_wallet_id' }
         ]
       },
       {
-        name: 'index_transactions_on_target_wallet_id',
+        name: 'index_payment_transactions_on_target_wallet_id',
         fields: [
           { name: 'target_wallet_id' }
         ]
       },
       {
-        name: 'transactions_pkey',
+        name: 'index_payment_transactions_on_transaction_type',
+        fields: [
+          { name: 'transaction_type' }
+        ]
+      },
+      {
+        name: 'index_payment_transactions_on_status',
+        fields: [
+          { name: 'status' }
+        ]
+      },
+      {
+        name: 'index_payment_transactions_on_payment_gateway',
+        fields: [
+          { name: 'payment_gateway' }
+        ]
+      },
+      {
+        name: 'index_payment_transactions_on_actionee_id_and_transaction_type',
+        fields: [
+          { name: 'actionee_id' },
+          { name: 'transaction_type' }
+        ]
+      },
+      {
+        name: 'payment_transactions_pkey',
         unique: true,
         fields: [
           { name: 'id' }

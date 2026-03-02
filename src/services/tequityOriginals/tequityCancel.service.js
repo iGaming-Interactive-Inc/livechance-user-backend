@@ -261,14 +261,14 @@ export default class TequityCancelService extends ServiceBase {
           xpPayload.totalXpEarned = -refundAmount / 100000
         }
 
-        console.log('📊 Sending XP reversal payload:', xpPayload)
-
-        await axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
-          timeout: 5000 // prevent hanging
+        // Fire-and-forget: don't await XP call to avoid blocking the transaction
+        axios.post(`${config.get('game_engine_url')}/api/v1/xp/calculate`, xpPayload, {
+          timeout: 5000
+        }).catch(xpError => {
+          console.error('Failed to reverse XP for cancelled transaction:', xpError.message)
         })
       } catch (xpError) {
-        console.error('❌ Failed to reverse XP for cancelled transaction:', xpError.message)
-        // Do not rethrow — XP reversal failure should never block cancellation
+        console.error('Failed to reverse XP for cancelled transaction:', xpError.message)
       }
 
       // End of XP reversal code

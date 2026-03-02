@@ -24,122 +24,90 @@ export default class GetUserAllRewardsService extends ServiceBase {
     } = this.context
 
     try {
-      const totalPendingRewards = (await UserBonusModel.sum('bonus_amount', {
-        where: {
-          userId,
-          status: BONUS_STATUS.READY_TO_CLAIM
-        },
-        transaction: sequelizeTransaction
-      })) || 0
+      // Run all independent queries in parallel instead of 12 sequential queries
+      const [
+        totalPendingRewards,
+        totalCashback,
+        otherBonuses,
+        depositBonus,
+        registrationBonus,
+        totalCasinoBet,
+        totalCustomBet,
+        totalSportBookBet,
+        totalCasinoWin,
+        totalCustomWin,
+        totalSportBookWin,
+        totalCasinoBetCount,
+        totalCustomBetCount,
+        totalSportsBetCount
+      ] = await Promise.all([
+        UserBonusModel.sum('bonus_amount', {
+          where: { userId, status: BONUS_STATUS.READY_TO_CLAIM },
+          transaction: sequelizeTransaction
+        }).then(v => v || 0),
 
-      const totalCashback = (await UserBonusModel.sum('bonus_amount', {
-        where: {
-          userId,
-          status: BONUS_STATUS.CLAIMED,
-          bonusType: BONUS_TYPES.CASHBACK
-        },
-        transaction: sequelizeTransaction
-      })) || 0
+        UserBonusModel.sum('bonus_amount', {
+          where: { userId, status: BONUS_STATUS.CLAIMED, bonusType: BONUS_TYPES.CASHBACK },
+          transaction: sequelizeTransaction
+        }).then(v => v || 0),
 
-      const otherBonuses = (await UserBonusModel.sum('bonus_amount', {
-        where: {
-          userId,
-          status: BONUS_STATUS.CLAIMED,
-          bonusType: BONUS_TYPES.OTHER
-        },
-        transaction: sequelizeTransaction
-      })) || 0
+        UserBonusModel.sum('bonus_amount', {
+          where: { userId, status: BONUS_STATUS.CLAIMED, bonusType: BONUS_TYPES.OTHER },
+          transaction: sequelizeTransaction
+        }).then(v => v || 0),
 
-      const depositBonus = (await UserBonusModel.sum('bonus_amount', {
-        where: {
-          userId,
-          status: BONUS_STATUS.CLAIMED,
-          bonusType: BONUS_TYPES.DEPOSIT
-        },
-        transaction: sequelizeTransaction
-      })) || 0
+        UserBonusModel.sum('bonus_amount', {
+          where: { userId, status: BONUS_STATUS.CLAIMED, bonusType: BONUS_TYPES.DEPOSIT },
+          transaction: sequelizeTransaction
+        }).then(v => v || 0),
 
-      const registrationBonus = (await UserBonusModel.sum('bonus_amount', {
-        where: {
-          userId,
-          status: BONUS_STATUS.CLAIMED,
-          bonusType: BONUS_TYPES.REGISTRATION
-        },
-        transaction: sequelizeTransaction
-      })) || 0
+        UserBonusModel.sum('bonus_amount', {
+          where: { userId, status: BONUS_STATUS.CLAIMED, bonusType: BONUS_TYPES.REGISTRATION },
+          transaction: sequelizeTransaction
+        }).then(v => v || 0),
+
+        CasinoTransactionModel.sum('amount', {
+          where: { transactionType: 'debit', actioneeId: userId }
+        }).then(v => v || 0),
+
+        TransactionModel.sum('amount', {
+          where: { transactionType: TRANSACTION_TYPES.BET, actioneeId: userId }
+        }).then(v => v || 0),
+
+        SportBettingTransactionModel.sum('amount', {
+          where: { actionType: TRANSACTION_TYPES.BET, actioneeId: userId },
+          transaction: sequelizeTransaction
+        }).then(v => v || 0),
+
+        CasinoTransactionModel.sum('amount', {
+          where: { transactionType: 'credit', actioneeId: userId }
+        }).then(v => v || 0),
+
+        TransactionModel.sum('amount', {
+          where: { transactionType: TRANSACTION_TYPES.WIN, actioneeId: userId }
+        }).then(v => v || 0),
+
+        SportBettingTransactionModel.sum('amount', {
+          where: { actionType: TRANSACTION_TYPES.WIN, actioneeId: userId },
+          transaction: sequelizeTransaction
+        }).then(v => v || 0),
+
+        CasinoTransactionModel.count({
+          where: { transactionType: 'debit', actioneeId: userId }
+        }),
+
+        TransactionModel.count({
+          where: { transactionType: TRANSACTION_TYPES.BET, actioneeId: userId }
+        }),
+
+        SportBettingTransactionModel.count({
+          where: { actionType: TRANSACTION_TYPES.BET, actioneeId: userId }
+        })
+      ])
 
       const totalRewarded = plus(registrationBonus, depositBonus, totalCashback, otherBonuses)
-
-      const totalCasinoBet = await CasinoTransactionModel.sum('amount', {
-        where: {
-          transactionType: 'debit',
-          actioneeId: userId
-        }
-      }) || 0
-
-      const totalCustomBet = await TransactionModel.sum('amount', {
-        where: {
-          transactionType: TRANSACTION_TYPES.BET,
-          actioneeId: userId
-
-        }
-      }) || 0
-
-      const totalSportBookBet = await SportBettingTransactionModel.sum('amount', {
-        where: {
-          actionType: TRANSACTION_TYPES.BET,
-          actioneeId: userId
-        },
-        transaction: sequelizeTransaction
-      }) || 0
-
       const totalWagered = plus(totalCasinoBet, totalCustomBet, totalSportBookBet)
-
-      const totalCasinoWin = await CasinoTransactionModel.sum('amount', {
-        where: {
-          transactionType: 'credit',
-          actioneeId: userId
-        }
-      }) || 0
-
-      const totalCustomWin = await TransactionModel.sum('amount', {
-        where: {
-          transactionType: TRANSACTION_TYPES.WIN,
-          actioneeId: userId
-        }
-      }) || 0
-
-      const totalSportBookWin = await SportBettingTransactionModel.sum('amount', {
-        where: {
-          actionType: TRANSACTION_TYPES.WIN,
-          actioneeId: userId
-        },
-        transaction: sequelizeTransaction
-      }) || 0
-
       const totalWins = plus(totalCasinoWin, totalCustomWin, totalSportBookWin)
-
-      const totalCasinoBetCount = await CasinoTransactionModel.count({
-        where: {
-          transactionType: 'debit',
-          actioneeId: userId
-        }
-      })
-
-      const totalCustomBetCount = await TransactionModel.count({
-        where: {
-          transactionType: TRANSACTION_TYPES.BET,
-          actioneeId: userId
-        }
-      })
-
-      const totalSportsBetCount = await SportBettingTransactionModel.count({
-        where: {
-          actionType: TRANSACTION_TYPES.BET,
-          actioneeId: userId
-        }
-      })
-
       const totalBets = plus(totalSportsBetCount, totalCustomBetCount, totalCasinoBetCount)
 
       return {
