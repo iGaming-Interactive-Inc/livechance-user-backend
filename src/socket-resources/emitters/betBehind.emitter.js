@@ -88,14 +88,4 @@ export default class BetBehindEmitter {
       Logger.info('Actual Error', { exception: error })
     }
   }
-
-  static emitScreenShareUpdate (meetingId, data) {
-    try {
-      const room = '/MeetingId:' + meetingId
-      socketEmitter.of(SOCKET_NAMESPACES.BET_BEHIND).to(room).emit(SOCKET_EMITTERS.BET_BEHIND_SCREEN_SHARE_UPDATE, { data })
-    } catch (error) {
-      Logger.info('Error In BetBehindEmitter', { message: 'Error emitting screenShareUpdate' })
-      Logger.info('Actual Error', { exception: error })
-    }
-  }
 }
