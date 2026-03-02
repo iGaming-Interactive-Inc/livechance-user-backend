@@ -13,11 +13,8 @@ import { parse } from 'lossless-json'
 export default function vegasSoftwareHashValidationMiddleware (hashType) {
   return async (req, res, next) => {
     try {
-      console.log(`Validating Vegas Software hash for ${hashType} request`)
-
       // Check if hash_key is present in request body
       if (!req.body || !req.body.hash_key) {
-        console.error('Missing hash_key in request')
         return res.status(400).json({
           error: true,
           code: 5011,
@@ -26,8 +23,6 @@ export default function vegasSoftwareHashValidationMiddleware (hashType) {
         })
       }
 
-      // const body = parse(req.rawBody) // This is taking rawString as Buffer
-
       const rawString = req.rawBody.toString('utf8') // Convert Buffer to UTF-8 string
       const body = parse(rawString)
 
@@ -35,9 +30,6 @@ export default function vegasSoftwareHashValidationMiddleware (hashType) {
       const isValidHash = validateVegasHashByType(body, hashType)
 
       if (!isValidHash) {
-        console.error(`Hash validation failed for ${hashType} request`)
-        console.error('Request body:', req.body)
-
         return res.status(400).json({
           error: true,
           code: 5011,
@@ -46,11 +38,8 @@ export default function vegasSoftwareHashValidationMiddleware (hashType) {
         })
       }
 
-      console.log(`Hash validation successful for ${hashType} request`)
       next()
     } catch (error) {
-      console.error('Error in Vegas Software hash validation middleware:', error)
-
       return res.status(500).json({
         error: true,
         code: 5000,
@@ -68,11 +57,8 @@ export default function vegasSoftwareHashValidationMiddleware (hashType) {
 export function genericVegasSoftwareHashValidationMiddleware () {
   return async (req, res, next) => {
     try {
-      console.log('Validating Vegas Software hash (generic)')
-
       // Check if hash_key is present in request body
       if (!req.body || !req.body.hash_key) {
-        console.error('Missing hash_key in request')
         return res.status(400).json({
           error: true,
           code: 5011,
@@ -86,9 +72,6 @@ export function genericVegasSoftwareHashValidationMiddleware () {
       const isValidHash = validateVegasHash(req.body)
 
       if (!isValidHash) {
-        console.error('Hash validation failed (generic)')
-        console.error('Request body:', req.body)
-
         return res.status(400).json({
           error: true,
           code: 5011,
@@ -97,11 +80,8 @@ export function genericVegasSoftwareHashValidationMiddleware () {
         })
       }
 
-      console.log('Hash validation successful (generic)')
       next()
     } catch (error) {
-      console.error('Error in generic Vegas Software hash validation middleware:', error)
-
       return res.status(500).json({
         error: true,
         code: 5000,

@@ -1,6 +1,6 @@
 import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
-import { Op } from 'sequelize'
+import { Op, literal } from 'sequelize'
 import _ from 'lodash'
 
 const schema = {
@@ -102,11 +102,10 @@ export default class GetCasinoGamesService extends ServiceBase {
         ],
         limit: limit ? Number(limit) : undefined,
         offset: offset ? Number(offset) : undefined,
-        order: [
-          sortBy
-            ? ['gameName', sortBy]
-            : ['sortOrder', 'ASC']
-        ]
+        // SortOrder: use NULLS LAST to ensure games without sortOrder appear at the end
+        order: sortBy
+          ? [['gameName', sortBy]]
+          : [literal('"CasinoGame"."sort_order" ASC NULLS LAST'), ['id', 'ASC']]
       })
 
       if (!casinoGameDetails.rows.length) {
