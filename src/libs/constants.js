@@ -52,7 +52,8 @@ export const SOCKET_ROOMS = {
 }
 // SOCKET RELATED
 
-export const SALT_ROUNDS = 15
+// Perf: reduced from 15 to 10 — at 15 rounds bcrypt.compare takes ~3.5s, at 10 it takes ~100ms
+export const SALT_ROUNDS = 10
 export const MAX_CHAT_CHARACTERS = 200
 
 export const TRANSACTION_TYPES = {

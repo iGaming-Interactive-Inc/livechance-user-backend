@@ -1,4 +1,6 @@
 import bcrypt from 'bcrypt'
+// Perf: import crypto directly — server seed generation is inlined to avoid 3x Redis getTTL roundtrips
+import crypto from 'crypto'
 import jwt from 'jsonwebtoken'
 import { Op } from 'sequelize'
 import speakeasy from 'speakeasy'
@@ -6,8 +8,8 @@ import ajv from '../../libs/ajv'
 import config from '../../configs/app.config'
 import ServiceBase from '../../libs/serviceBase'
 import { setData } from '../../helpers/redis.helpers'
-import { generateServerSeedHash } from '../../helpers/encryption.helpers'
-import { getUserTokenCacheKey } from '../../utils/user.utils'
+// Perf: import getServerSeedCacheKey directly — no longer calling generateServerSeedHash helper
+import { getUserTokenCacheKey, getServerSeedCacheKey } from '../../utils/user.utils'
 import { BONUS_STATUS, BONUS_TYPES, DEFAULT_GAME_ID } from '../../libs/constants'
 import { generateToken04 } from '../../utils/zegoToken.utils'
 import BonusEmitter from '../../socket-resources/emitters/bonus.emitter'
@@ -75,8 +77,9 @@ export default class LoginService extends ServiceBase {
 
     const userId = user.id
 
-    if (!user.signInCount) {
-      const userBonus = await UserBonusModel.findOne({
+    // Perf: run welcome bonus check in parallel with user update instead of sequentially
+    const welcomeBonusPromise = !user.signInCount
+      ? UserBonusModel.findOne({
         where: { userId, status: BONUS_STATUS.ACTIVE, bonusType: BONUS_TYPES.REGISTRATION },
         include: [
           {
@@ -87,8 +90,8 @@ export default class LoginService extends ServiceBase {
         ],
         transaction: sequelizeTransaction
       })
-      welcomeBonus = userBonus?.toJSON() || null
-    }
+      : Promise.resolve(null)
+
     user.signInCount += 1
 
     user.signInIp =
@@ -96,8 +99,6 @@ export default class LoginService extends ServiceBase {
       this.context.req.connection.remoteAddress
 
     user.lastLogin = Date.now()
-
-    await user.save({ transaction: sequelizeTransaction })
 
     if (user.twoFactorEnabled === true) {
       if (!userObj.userToken) return this.addError('LoginTokenRequireErrorType', 'Required Token')
@@ -111,7 +112,8 @@ export default class LoginService extends ServiceBase {
       }
     }
 
-    const accessToken = await jwt.sign(
+    // Perf: jwt.sign is sync when no callback is provided — avoid unnecessary async overhead
+    const accessToken = jwt.sign(
       { id: user.id, email: user.email },
       config.get('jwt.loginTokenSecret'),
       { expiresIn: config.get('jwt.loginTokenExpiry') }
@@ -119,44 +121,57 @@ export default class LoginService extends ServiceBase {
 
     const message = user.twoFactorEnabled ? 'Login Successful with 2fa' : 'User logged in'
 
-    await LoginLogModel.create(
-      {
-        userId: user.dataValues.id,
-        userName: user.userName,
-        loginTime: user.dataValues.lastLogin,
-        loginIp: user.dataValues.signInIp,
-        vipLevel: user.dataValues.vipLevel,
-        deviceType: this.context.req.headers['sec-ch-ua-platform']?.replaceAll('"', '')?.replaceAll("'", ''),
-        device: this.context.req.headers['sec-ch-ua']?.split(';')?.[0]?.replaceAll('"', '')?.replaceAll("'", '')
-      },
-      {
-        transaction: sequelizeTransaction
-      }
-    )
-
-    // set token in redis
+    // Perf: get token expiry once and reuse — avoids 3x Redis getTTL roundtrips in generateServerSeedHash
+    const tokenExpiry = config.get('jwt.loginTokenExpiry')
     const cacheTokenKey = getUserTokenCacheKey(user.id)
-    setData(cacheTokenKey, accessToken, config.get('jwt.loginTokenExpiry'))
 
-    // get server seed hash - run all 3 in parallel instead of sequentially
-    const [
-      { serverSeedHash: rouletteGameServerSeedHash },
-      { serverSeedHash: blackJackGameServerSeedHash },
-      { serverSeedHash: diceGameServerSeedHash }
-    ] = await Promise.all([
-      generateServerSeedHash(user.id, DEFAULT_GAME_ID.ROULETTE),
-      generateServerSeedHash(user.id, DEFAULT_GAME_ID.BLACKJACK),
-      generateServerSeedHash(user.id, DEFAULT_GAME_ID.DICE)
-    ])
+    // Perf: generate server seeds inline — avoids 3x getTTL Redis calls since we already know the expiry
+    const serverSeeds = [DEFAULT_GAME_ID.ROULETTE, DEFAULT_GAME_ID.BLACKJACK, DEFAULT_GAME_ID.DICE].map(gameId => {
+      const serverSeed = crypto.randomBytes(16).toString('hex')
+      const serverSeedHash = crypto.createHash('sha256').update(serverSeed).digest('hex')
+      return { gameId, serverSeed, serverSeedHash }
+    })
 
     const APP_ID = config.get('zegocloud.appId')
     const ZEGO_SECRET_KEY = config.get('zegocloud.secretKey')
-    const payload = ''
-    const zegocloudToken = generateToken04(APP_ID, userId, ZEGO_SECRET_KEY, 3600, payload)
+    const zegocloudToken = generateToken04(APP_ID, userId, ZEGO_SECRET_KEY, 3600, '')
+
+    // Perf: run all DB writes + Redis writes in parallel instead of sequentially
+    const [userBonus] = await Promise.all([
+      // Resolve welcome bonus promise started earlier
+      welcomeBonusPromise,
+      // Save user sign-in count, IP, last login
+      user.save({ transaction: sequelizeTransaction }),
+      // Create login log entry
+      LoginLogModel.create(
+        {
+          userId: user.dataValues.id,
+          userName: user.userName,
+          loginTime: user.dataValues.lastLogin,
+          loginIp: user.dataValues.signInIp,
+          vipLevel: user.dataValues.vipLevel,
+          deviceType: this.context.req.headers['sec-ch-ua-platform']?.replaceAll('"', '')?.replaceAll("'", ''),
+          device: this.context.req.headers['sec-ch-ua']?.split(';')?.[0]?.replaceAll('"', '')?.replaceAll("'", '')
+        },
+        { transaction: sequelizeTransaction }
+      ),
+      // Set auth token in Redis
+      setData(cacheTokenKey, accessToken, tokenExpiry),
+      // Set all 3 server seeds in Redis in parallel
+      ...serverSeeds.map(({ gameId, serverSeed }) =>
+        setData(getServerSeedCacheKey(user.id, gameId), serverSeed, tokenExpiry)
+      )
+    ])
+
+    welcomeBonus = userBonus?.toJSON() || null
 
     return {
       accessToken,
-      serverSeedHash: { rouletteGameServerSeedHash, blackJackGameServerSeedHash, diceGameServerSeedHash },
+      serverSeedHash: {
+        rouletteGameServerSeedHash: serverSeeds[0].serverSeedHash,
+        blackJackGameServerSeedHash: serverSeeds[1].serverSeedHash,
+        diceGameServerSeedHash: serverSeeds[2].serverSeedHash
+      },
       message,
       user: user.toJSON(),
       zegocloudToken,
