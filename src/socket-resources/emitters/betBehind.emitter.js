@@ -35,6 +35,17 @@ export default class BetBehindEmitter {
     }
   }
 
+  static emitRoundRefunded (meetingId, data) {
+    try {
+      const room = '/MeetingId:' + meetingId
+      const payload = Flatted.parse(Flatted.stringify(data))
+      socketEmitter.of(SOCKET_NAMESPACES.BET_BEHIND).to(room).emit(SOCKET_EMITTERS.BET_BEHIND_ROUND_REFUNDED, { data: payload })
+    } catch (error) {
+      Logger.info('Error In BetBehindEmitter', { message: 'Error emitting roundRefunded' })
+      Logger.info('Actual Error', { exception: error })
+    }
+  }
+
   static emitViewerJoined (meetingId, data) {
     try {
       const room = '/MeetingId:' + meetingId

@@ -18,6 +18,9 @@ import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
  * Called fire-and-forget from tequityTransaction.service.js afterCommit hook.
  * Creates its own transaction since the parent transaction is already committed.
  *
+ * Uses an atomic conditional update (WHERE status = 'pending') to prevent
+ * double-credit if a disconnect refund runs concurrently.
+ *
  * @export
  * @class ProcessStreamerWinService
  * @extends {ServiceBase}
@@ -34,34 +37,34 @@ export default class ProcessStreamerWinService extends ServiceBase {
 
     const { streamerId, meetingId, winAmount, providerRoundId, provider } = this.args
 
-    // Find the pending round (no transaction needed for read)
-    const round = await BetBehindRoundModel.findOne({
-      where: {
-        streamerId,
-        providerRoundId,
-        provider,
-        status: 'pending'
-      }
-    })
-
-    if (!round) {
-      Logger.info('BetBehind: No pending round found for win callback', { providerRoundId, provider })
-      return { skipped: true }
-    }
-
-    // Compute multiplier
-    const streamerBet = parseFloat(round.streamerBetAmount)
     const streamerWin = parseFloat(winAmount)
-    const multiplier = streamerBet > 0 ? divide(streamerWin, streamerBet) : 0
 
     // Run all wallet mutations inside a fresh transaction
     const results = await sequelize.transaction(async (t) => {
-      // Update round with results
-      await round.update({
-        streamerWinAmount: streamerWin,
-        multiplier,
-        status: 'resolved'
-      }, { transaction: t })
+      // Atomic claim: only succeeds if round is still pending.
+      // Prevents double-credit if a disconnect refund already set status='failed'.
+      const [affectedCount] = await BetBehindRoundModel.update(
+        { streamerWinAmount: streamerWin, status: 'resolved' },
+        { where: { streamerId, providerRoundId, provider, status: 'pending' }, transaction: t }
+      )
+
+      if (affectedCount === 0) {
+        Logger.info('BetBehind: Round already resolved/failed, skipping win', { providerRoundId, provider })
+        return null
+      }
+
+      // Fetch the round we just claimed to get its id and bet amount
+      const round = await BetBehindRoundModel.findOne({
+        where: { streamerId, providerRoundId, provider },
+        transaction: t
+      })
+
+      // Compute multiplier
+      const streamerBet = parseFloat(round.streamerBetAmount)
+      const multiplier = streamerBet > 0 ? divide(streamerWin, streamerBet) : 0
+
+      // Store the multiplier
+      await round.update({ multiplier }, { transaction: t })
 
       // Fetch all pending bets for this round
       const pendingBets = await BetBehindBetModel.findAll({
@@ -110,18 +113,21 @@ export default class ProcessStreamerWinService extends ServiceBase {
         }
       }
 
-      return betResults
+      return { roundId: round.id, multiplier, streamerBet, betResults }
     })
+
+    // Transaction returned null = round was already handled
+    if (!results) return { skipped: true }
 
     // Broadcast round resolved to all viewers (after commit)
     BetBehindEmitter.emitRoundResolved(meetingId, {
-      roundId: round.id,
-      multiplier,
-      streamerBetAmount: streamerBet,
+      roundId: results.roundId,
+      multiplier: results.multiplier,
+      streamerBetAmount: results.streamerBet,
       streamerWinAmount: streamerWin,
-      results
+      results: results.betResults
     })
 
-    return { roundId: round.id, multiplier, resolvedBets: results.length }
+    return { roundId: results.roundId, multiplier: results.multiplier, resolvedBets: results.betResults.length }
   }
 }
