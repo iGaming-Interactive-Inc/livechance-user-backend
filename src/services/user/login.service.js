@@ -10,7 +10,8 @@ import ServiceBase from '../../libs/serviceBase'
 import { setData } from '../../helpers/redis.helpers'
 // Perf: import getServerSeedCacheKey directly — no longer calling generateServerSeedHash helper
 import { getUserTokenCacheKey, getServerSeedCacheKey } from '../../utils/user.utils'
-import { BONUS_STATUS, BONUS_TYPES, DEFAULT_GAME_ID } from '../../libs/constants'
+// Perf: import SALT_ROUNDS to re-hash old high-cost passwords on successful login
+import { BONUS_STATUS, BONUS_TYPES, DEFAULT_GAME_ID, SALT_ROUNDS } from '../../libs/constants'
 import { generateToken04 } from '../../utils/zegoToken.utils'
 import BonusEmitter from '../../socket-resources/emitters/bonus.emitter'
 
@@ -75,6 +76,17 @@ export default class LoginService extends ServiceBase {
 
     if (!(await bcrypt.compare(userObj.password, user.encryptedPassword))) return this.addError('InvalidCredentialsErrorType', 'Wrong Password')
 
+    // Perf: re-hash password at lower cost if it was hashed with higher rounds (e.g. 15 → 10)
+    // bcrypt.compare() uses the cost embedded in the hash, so old 15-round hashes take ~3.5s
+    // After re-hashing at 10 rounds, subsequent logins for this user will take ~100ms
+    const currentRounds = bcrypt.getRounds(user.encryptedPassword)
+    let rehashPromise = Promise.resolve()
+    if (currentRounds > SALT_ROUNDS) {
+      rehashPromise = bcrypt.hash(userObj.password, SALT_ROUNDS).then(newHash => {
+        user.encryptedPassword = newHash
+      })
+    }
+
     const userId = user.id
 
     // Perf: run welcome bonus check in parallel with user update instead of sequentially
@@ -137,6 +149,8 @@ export default class LoginService extends ServiceBase {
     const zegocloudToken = generateToken04(APP_ID, userId, ZEGO_SECRET_KEY, 3600, '')
 
     // Perf: run all DB writes + Redis writes in parallel instead of sequentially
+    // rehashPromise must resolve before user.save() to persist the new password hash
+    await rehashPromise
     const [userBonus] = await Promise.all([
       // Resolve welcome bonus promise started earlier
       welcomeBonusPromise,
