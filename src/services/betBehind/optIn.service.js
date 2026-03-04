@@ -9,7 +9,7 @@ const schema = {
     meetingId: { type: 'string' },
     betAmount: { type: 'number', minimum: 0.01 },
     currencyId: { type: ['string', 'number'] },
-    maxRounds: { type: ['integer', 'null'], minimum: 1 }
+    maxRounds: { type: ['integer', 'null'] }
   },
   required: ['streamerId', 'meetingId', 'betAmount']
 }
