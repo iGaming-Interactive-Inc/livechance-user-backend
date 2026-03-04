@@ -99,4 +99,17 @@ export default class BetBehindEmitter {
       Logger.info('Actual Error', { exception: error })
     }
   }
+
+  static emitAutoOptedOut (meetingId, userId) {
+    try {
+      const room = SOCKET_ROOMS.BET_BEHIND_USER + ':' + userId
+      socketEmitter.of(SOCKET_NAMESPACES.BET_BEHIND).to(room).emit(
+        SOCKET_EMITTERS.BET_BEHIND_AUTO_OPTED_OUT,
+        { data: { userId, meetingId, reason: 'round_limit_reached' } }
+      )
+    } catch (error) {
+      Logger.info('Error In BetBehindEmitter', { message: 'Error emitting autoOptedOut' })
+      Logger.info('Actual Error', { exception: error })
+    }
+  }
 }
