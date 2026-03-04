@@ -8,7 +8,8 @@ const schema = {
     streamerId: { type: ['string', 'number'] },
     meetingId: { type: 'string' },
     betAmount: { type: 'number', minimum: 0.01 },
-    currencyId: { type: ['string', 'number'] }
+    currencyId: { type: ['string', 'number'] },
+    maxRounds: { type: ['integer', 'null'], minimum: 1 }
   },
   required: ['streamerId', 'meetingId', 'betAmount']
 }
@@ -39,7 +40,7 @@ export default class BetBehindOptInService extends ServiceBase {
       sequelizeTransaction
     } = this.context
 
-    const { streamerId, meetingId, betAmount, currencyId } = this.args
+    const { streamerId, meetingId, betAmount, currencyId, maxRounds } = this.args
 
     // Validate streamer has active casino game
     const liveStream = await LiveStreamModel.findOne({
@@ -79,7 +80,9 @@ export default class BetBehindOptInService extends ServiceBase {
       await session.update({
         isActive: true,
         betAmount,
-        currencyId: currencyId || viewerWallet.currencyId
+        currencyId: currencyId || viewerWallet.currencyId,
+        maxRounds: maxRounds !== undefined ? maxRounds : null,
+        roundsPlayed: 0
       }, { transaction: sequelizeTransaction })
     } else {
       session = await BetBehindSessionModel.create({
@@ -88,7 +91,9 @@ export default class BetBehindOptInService extends ServiceBase {
         meetingId,
         betAmount,
         isActive: true,
-        currencyId: currencyId || viewerWallet.currencyId
+        currencyId: currencyId || viewerWallet.currencyId,
+        maxRounds: maxRounds || null,
+        roundsPlayed: 0
       }, { transaction: sequelizeTransaction })
     }
 

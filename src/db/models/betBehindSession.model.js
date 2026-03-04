@@ -36,6 +36,18 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.BIGINT,
       allowNull: true,
       field: 'currency_id'
+    },
+    maxRounds: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+      field: 'max_rounds'
+    },
+    roundsPlayed: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      field: 'rounds_played'
     }
   }, {
     sequelize,

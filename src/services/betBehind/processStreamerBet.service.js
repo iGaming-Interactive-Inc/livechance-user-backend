@@ -91,6 +91,7 @@ export default class ProcessStreamerBetService extends ServiceBase {
       }
 
       let betCount = 0
+      const autoOptedOutUserIds = []
 
       for (const session of activeSessions) {
         // Lock the viewer's wallet for atomic debit
@@ -131,9 +132,18 @@ export default class ProcessStreamerBetService extends ServiceBase {
         WalletEmitter.emitUserWalletBalance({ ...viewerWallet.toJSON(), amount: newBalance }, session.userId)
 
         betCount++
+
+        // Increment rounds played and auto-opt-out if limit reached
+        const newRoundsPlayed = (session.roundsPlayed || 0) + 1
+        await session.update({ roundsPlayed: newRoundsPlayed }, { transaction: t })
+
+        if (session.maxRounds !== null && newRoundsPlayed >= session.maxRounds) {
+          await session.update({ isActive: false }, { transaction: t })
+          autoOptedOutUserIds.push(session.userId)
+        }
       }
 
-      return { roundId: round.id, betCount, gameCode, provider }
+      return { roundId: round.id, betCount, gameCode, provider, autoOptedOutUserIds }
     })
 
     // Broadcast round started to all viewers in the stream (after commit)
@@ -144,6 +154,20 @@ export default class ProcessStreamerBetService extends ServiceBase {
       streamerBetAmount: betAmount,
       viewerCount: result.betCount
     })
+
+    // Notify auto-opted-out viewers and update viewer count
+    if (result.autoOptedOutUserIds?.length > 0) {
+      for (const userId of result.autoOptedOutUserIds) {
+        BetBehindEmitter.emitAutoOptedOut(meetingId, userId)
+      }
+
+      const activeCount = await BetBehindSessionModel.count({
+        where: { streamerId, meetingId, isActive: true }
+      })
+      BetBehindEmitter.emitViewerLeft(meetingId, {
+        activeViewerCount: activeCount
+      })
+    }
 
     return result
   }
