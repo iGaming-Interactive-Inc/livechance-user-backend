@@ -8,6 +8,7 @@ import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getMode } from '../../utils/game.utils'
 import axios from 'axios'
 import { providerType } from '../../libs/constants.js'
+import ProcessStreamerWinService from '../betBehind/processStreamerWin.service'
 // import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 
 const schema = {
@@ -78,7 +79,8 @@ export default class VegasCreditCallbackService extends ServiceBase {
         Currency: CurrencyModel,
         CasinoGame: CasinoGameModel,
         CasinoTransaction: CasinoTransactionModel,
-        GameProvider: GameProviderModel
+        GameProvider: GameProviderModel,
+        LiveStreamMetadata: LiveStreamModel
       },
       sequelizeTransaction
     } = this.context
@@ -278,7 +280,23 @@ export default class VegasCreditCallbackService extends ServiceBase {
             .catch(err => console.error('iBankroll publish error (credit):', err.message));
         }
         if (sequelizeTransaction?.afterCommit) {
-          sequelizeTransaction.afterCommit(publishToIbankroll)
+          sequelizeTransaction.afterCommit(async () => {
+            publishToIbankroll()
+
+            // Bet-Behind: if streamer is live with Vegas casino game, resolve viewer bets
+            const liveStream = await LiveStreamModel.findOne({
+              where: { userId: user.id, isLiveStreamActive: true, activeCasinoProvider: 'vegas' }
+            })
+            if (liveStream) {
+              ProcessStreamerWinService.execute({
+                streamerId: user.id,
+                meetingId: liveStream.meetingId,
+                winAmount: creditAmount,
+                providerRoundId: game_round_id,
+                provider: 'vegas'
+              }, this.context).catch(err => console.error('BetBehind Vegas win processing error:', err))
+            }
+          })
         } else {
           publishToIbankroll()
         }

@@ -2,6 +2,7 @@ import ServiceBase from '../../libs/serviceBase'
 import ajv from '../../libs/ajv'
 import BetBehindEmitter from '../../socket-resources/emitters/betBehind.emitter'
 import TequityGameLaunchService from '../tequityOriginals/tequityGameLaunch.service'
+import VegasGameLaunchService from '../vegasSoftware/vegasGameLaunch.service'
 
 const schema = {
   type: 'object',
@@ -61,10 +62,21 @@ export default class BetBehindSelectCasinoGameService extends ServiceBase {
       activeGameId: null
     }, { transaction: sequelizeTransaction })
 
-    // Get game launch URL via existing TequityGameLaunchService
+    // Get game launch URL via provider-specific launch service
     let launchData = null
     if (provider === 'tequity') {
       const { result, successful, errors } = await TequityGameLaunchService.execute({
+        gameCode,
+        currency: currency || 'sc'
+      }, this.context)
+
+      if (successful) {
+        launchData = result
+      } else {
+        return this.addError('GameLaunchFailedErrorType', `Failed to launch game: ${JSON.stringify(errors)}`)
+      }
+    } else if (provider === 'vegas') {
+      const { result, successful, errors } = await VegasGameLaunchService.execute({
         gameCode,
         currency: currency || 'sc'
       }, this.context)

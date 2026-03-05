@@ -8,6 +8,7 @@ import { getMode } from '../../utils/game.utils'
 import config from '../../configs/app.config'
 import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 import { providerType } from '../../libs/constants.js'
+import ProcessStreamerBetService from '../betBehind/processStreamerBet.service'
 
 const schema = {
   type: 'object',
@@ -68,7 +69,8 @@ export default class VegasDebitCallbackService extends ServiceBase {
         Currency: CurrencyModel,
         CasinoGame: CasinoGameModel,
         CasinoTransaction: CasinoTransactionModel,
-        GameProvider: GameProviderModel
+        GameProvider: GameProviderModel,
+        LiveStreamMetadata: LiveStreamModel
       },
       sequelizeTransaction
     } = this.context
@@ -365,7 +367,26 @@ export default class VegasDebitCallbackService extends ServiceBase {
 
       // Publish to iBankroll only after DB commit, using DB transaction UUID
       if (sequelizeTransaction?.afterCommit) {
-        sequelizeTransaction.afterCommit(publishToIbankroll)
+        sequelizeTransaction.afterCommit(async () => {
+          publishToIbankroll()
+
+          // Bet-Behind: if streamer is live with Vegas casino game, process viewer bets
+          if (game_round_id) {
+            const liveStream = await LiveStreamModel.findOne({
+              where: { userId: user.id, isLiveStreamActive: true, activeCasinoProvider: 'vegas' }
+            })
+            if (liveStream) {
+              ProcessStreamerBetService.execute({
+                streamerId: user.id,
+                meetingId: liveStream.meetingId,
+                betAmount: debitAmount,
+                providerRoundId: game_round_id,
+                provider: 'vegas',
+                gameCode: game_id.toString()
+              }, this.context).catch(err => console.error('BetBehind Vegas bet processing error:', err))
+            }
+          }
+        })
       } else {
         publishToIbankroll()
       }
