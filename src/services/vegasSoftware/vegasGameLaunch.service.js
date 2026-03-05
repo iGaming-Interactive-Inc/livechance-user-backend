@@ -156,7 +156,7 @@ export default class VegasGameLaunchService extends ServiceBase {
       token,
       siteId: config.get('vegasSoftware.siteId'),
       platform: device || 'desktop',
-      amountType: funMode ? 'demo' : 'real',
+      amountType: funMode ? 'demo' : (currency === 'gc' ? 'goldcoins' : 'sweepcoins'),
       language: lang || 'en',
       lobbyUrl: site.lobby,
       depositUrl: site.deposit
