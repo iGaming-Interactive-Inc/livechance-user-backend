@@ -292,7 +292,7 @@ export default class VegasCreditCallbackService extends ServiceBase {
               // Sum ALL credits for this round (buy bonuses have multiple credits before round_end)
               const totalWinResult = await CasinoTransactionModel.findOne({
                 attributes: [[sequelize.fn('SUM', sequelize.col('amount')), 'totalWin']],
-                where: { roundId: game_round_id, actionType: 'CREDIT', userId: user.id },
+                where: { roundId: game_round_id, actionType: 'CREDIT', actioneeId: user.id },
                 raw: true
               })
               const totalRoundWin = parseFloat(totalWinResult?.totalWin || 0)
