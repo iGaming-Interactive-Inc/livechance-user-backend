@@ -9,6 +9,7 @@ import { getMode } from '../../utils/game.utils'
 import axios from 'axios'
 import { providerType } from '../../libs/constants.js'
 import ProcessStreamerWinService from '../betBehind/processStreamerWin.service'
+import { sequelize } from '../../db/models'
 // import HandleMultiSourceWageringService from '../wagering/handleMultiSourceWagering.service'
 
 const schema = {
@@ -288,10 +289,18 @@ export default class VegasCreditCallbackService extends ServiceBase {
               where: { userId: user.id, isLiveStreamActive: true, activeCasinoProvider: 'vegas' }
             })
             if (liveStream) {
+              // Sum ALL credits for this round (buy bonuses have multiple credits before round_end)
+              const totalWinResult = await CasinoTransactionModel.findOne({
+                attributes: [[sequelize.fn('SUM', sequelize.col('amount')), 'totalWin']],
+                where: { roundId: game_round_id, actionType: 'CREDIT', userId: user.id },
+                raw: true
+              })
+              const totalRoundWin = parseFloat(totalWinResult?.totalWin || 0)
+
               ProcessStreamerWinService.execute({
                 streamerId: user.id,
                 meetingId: liveStream.meetingId,
-                winAmount: creditAmount,
+                winAmount: totalRoundWin,
                 providerRoundId: game_round_id,
                 provider: 'vegas'
               }, this.context).catch(err => console.error('BetBehind Vegas win processing error:', err))
