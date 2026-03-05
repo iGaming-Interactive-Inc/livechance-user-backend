@@ -23,6 +23,7 @@ const constraints = ajv.compile(schema)
  *  - Roulette
  *  - Crash
  *  - Atomic Roulette
+ *  - Bet Behind (viewer bets placed via streamer bet-behind system)
  *
  * Casino logic:
  *  A roundId may contain:
@@ -50,7 +51,10 @@ export default class GetMyBetsService extends ServiceBase {
         BlackJackGameBet: BlackJackGameBetModel,
         AtomicRouletteBet: AtomicRouletteBetModel,
         CasinoTransaction: CasinoTransactionModel,
-        CasinoGame: CasinoGameModel
+        CasinoGame: CasinoGameModel,
+        BetBehindBet: BetBehindBetModel,
+        BetBehindRound: BetBehindRoundModel,
+        BetBehindSession: BetBehindSessionModel
       },
       auth: { id: userId }
     } = this.context
@@ -90,7 +94,7 @@ export default class GetMyBetsService extends ServiceBase {
     // ---------------------------------------------------------------------
     // Fetch all Non-Casino game bets - run all in parallel
     // ---------------------------------------------------------------------
-    const [blackJackBets, diceBets, rouletteBets, crashBets, atomicRoulette, casinoTx] = await Promise.all([
+    const [blackJackBets, diceBets, rouletteBets, crashBets, atomicRoulette, casinoTx, betBehindBets] = await Promise.all([
       fetchStandardBets(BlackJackGameBetModel, 'BlackJackGameBet'),
       fetchStandardBets(DiceGameBetModel, 'DiceGameBet'),
       fetchStandardBets(RouletteGameBetModel, 'RouletteGameBet'),
@@ -122,6 +126,19 @@ export default class GetMyBetsService extends ServiceBase {
           { model: UserModel, as: 'user', attributes: ['userName'] },
           { model: CasinoGameModel, as: 'game', attributes: ['id', ['title', 'name']] }
         ]
+      }),
+      // Bet Behind - viewer bets placed via streamer bet-behind system
+      BetBehindBetModel.findAll({
+        where: { userId },
+        attributes: ['id', 'userId', 'betAmount', 'winAmount', 'status', 'createdAt'],
+        include: [
+          { model: UserModel, as: 'user', attributes: ['userName'] },
+          { model: BetBehindRoundModel, as: 'round', attributes: ['gameCode'] },
+          { model: BetBehindSessionModel, as: 'session', attributes: ['currencyId'] }
+        ],
+        limit,
+        offset,
+        order: [['createdAt', 'DESC']]
       })
     ])
 
@@ -166,6 +183,37 @@ export default class GetMyBetsService extends ServiceBase {
     })
 
     // ---------------------------------------------------------------------
+    // 4. Normalize bet-behind bets and resolve game names from gameCode
+    // ---------------------------------------------------------------------
+    const betBehindGameCodes = [...new Set(betBehindBets.map(b => b.round?.gameCode).filter(Boolean))]
+    let gameCodeMap = {}
+    if (betBehindGameCodes.length > 0) {
+      const casinoGames = await CasinoGameModel.findAll({
+        where: { gameCode: { [Op.in]: betBehindGameCodes } },
+        attributes: ['id', 'gameCode', 'title']
+      })
+      casinoGames.forEach(g => { gameCodeMap[g.gameCode] = { id: g.id, name: g.title } })
+    }
+
+    const statusToResult = { won: 'WIN', lost: 'LOSS', pending: 'PENDING', refunded: 'REFUNDED' }
+
+    const betBehindResults = betBehindBets.map(bet => {
+      const gameInfo = gameCodeMap[bet.round?.gameCode] || { id: null, name: 'Bet Behind' }
+      return {
+        id: bet.id,
+        userId,
+        createdAt: bet.createdAt,
+        betAmount: parseFloat(bet.betAmount),
+        winningAmount: bet.status === 'won' ? parseFloat(bet.winAmount || 0) : 0,
+        result: statusToResult[bet.status] || bet.status,
+        currencyId: bet.session?.currencyId,
+        game: gameInfo,
+        user: bet.user,
+        isBetBehind: true
+      }
+    })
+
+    // ---------------------------------------------------------------------
     // Merge all results
     // ---------------------------------------------------------------------
     const all = [
@@ -174,7 +222,8 @@ export default class GetMyBetsService extends ServiceBase {
       ...rouletteBets,
       ...crashBets,
       ...atomicRoulette,
-      ...casinoResults
+      ...casinoResults,
+      ...betBehindResults
     ]
 
     // Sort final combined list
