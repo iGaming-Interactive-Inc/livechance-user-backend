@@ -5,6 +5,7 @@ import ajv from '../../libs/ajv'
 import ServiceBase from '../../libs/serviceBase'
 import WalletEmitter from '../../socket-resources/emitters/wallet.emitter'
 import { getMode } from '../../utils/game.utils'
+import refundPendingRound from '../betBehind/refundPendingRound'
 
 const schema = {
   type: 'object',
@@ -41,7 +42,8 @@ export default class VegasRefundCallbackService extends ServiceBase {
         Wallet: WalletModel,
         Currency: CurrencyModel,
         CasinoGame: CasinoGameModel,
-        CasinoTransaction: CasinoTransactionModel
+        CasinoTransaction: CasinoTransactionModel,
+        BetBehindRound: BetBehindRoundModel
       },
       sequelizeTransaction
     } = this.context
@@ -227,6 +229,18 @@ export default class VegasRefundCallbackService extends ServiceBase {
                       }
 
                       WalletEmitter.emitUserWalletBalance(userWallet?.toJSON(), userWallet.ownerId)
+
+                      // Bet-Behind: refund viewers if this round had bet-behind bets
+                      if (game_round_id) {
+                        const betBehindRound = await BetBehindRoundModel.findOne({
+                          where: { providerRoundId: game_round_id, provider: 'vegas', status: 'pending' }
+                        })
+                        if (betBehindRound) {
+                          refundPendingRound(betBehindRound.id).catch(err =>
+                            console.error('BetBehind Vegas refund error:', err)
+                          )
+                        }
+                      }
 
                       console.log('Refund transaction successful for user:', user.id)
                       console.log('Amount refunded:', refundAmount, 'New balance:', newBalance)
