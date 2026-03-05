@@ -118,7 +118,7 @@ export default class VegasGameLaunchService extends ServiceBase {
       // Generate JWT token for session management
       token = await jwt.sign(
         {
-          userId: user.id,
+          id: user.id,
           gameCode,
           currency,
           timestamp: Date.now()
