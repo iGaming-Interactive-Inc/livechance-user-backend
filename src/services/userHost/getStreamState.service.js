@@ -28,6 +28,7 @@ export default class GetStreamStateService extends ServiceBase {
       attributes: [
         'id', 'meetingId', 'name', 'description', 'hostName',
         'streamImageUrl', 'ratingId', 'likeCount', 'activeGameId',
+        'activeCasinoGameCode', 'activeCasinoProvider',
         'costToEnter', 'startTime', 'moreDetails'
       ],
       useMaster: true,
@@ -66,6 +67,8 @@ export default class GetStreamStateService extends ServiceBase {
         rating: liveStream.rating,
         likeCount: liveStream.likeCount,
         activeGameId: liveStream.activeGameId,
+        activeCasinoGameCode: liveStream.activeCasinoGameCode || null,
+        activeCasinoProvider: liveStream.activeCasinoProvider || null,
         costToEnter: liveStream.costToEnter,
         startTime: liveStream.startTime,
         isCreatorMode: liveStream.moreDetails?.isCreatorMode || false
