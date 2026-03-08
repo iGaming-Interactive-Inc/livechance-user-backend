@@ -36,6 +36,7 @@ export default class GetStreamByUsernameService extends ServiceBase {
           attributes: [
             'id', 'userId', 'meetingId', 'name', 'description', 'hostName',
             'streamImageUrl', 'ratingId', 'likeCount', 'activeGameId',
+            'activeCasinoGameCode', 'activeCasinoProvider',
             'costToEnter', 'startTime', 'moreDetails'
           ],
           include: [
@@ -73,6 +74,8 @@ export default class GetStreamByUsernameService extends ServiceBase {
             rating: liveStream.rating,
             likeCount: liveStream.likeCount,
             activeGameId: liveStream.activeGameId,
+            activeCasinoGameCode: liveStream.activeCasinoGameCode || null,
+            activeCasinoProvider: liveStream.activeCasinoProvider || null,
             costToEnter: liveStream.costToEnter,
             startTime: liveStream.startTime,
             isCreatorMode: liveStream.moreDetails?.isCreatorMode || false
