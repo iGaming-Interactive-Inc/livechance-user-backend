@@ -174,7 +174,7 @@ export default class GetMyBetsService extends ServiceBase {
         userId,
         createdAt: r.sampleTx.createdAt,
         betAmount: r.debit,
-        winningAmount,
+        winningAmount: r.credit,
         result: winningAmount > 0 ? 'WIN' : 'LOSS',
         currencyId: r.sampleTx.currencyId,
         game: r.sampleTx.game,
