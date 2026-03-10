@@ -28,7 +28,9 @@ export default class GetRecentPlayedGameService extends ServiceBase {
         CasinoTransaction: CasinoTransactionModel,
         CasinoGame: CasinoGameModel,
         Transaction: TransactionModel,
-        Game: GameModel
+        Game: GameModel,
+        // Include GameProvider model to return provider info for Vegas/Tequity game differentiation
+        GameProvider: GameProviderModel
       },
       auth: { id: userId }
     } = this.context
@@ -38,13 +40,20 @@ export default class GetRecentPlayedGameService extends ServiceBase {
       const recentPlayedCasinoGames = await CasinoTransactionModel.findAndCountAll({
         where: { actioneeId: userId },
         attributes: ['gameId', 'createdAt'],
-        group: ['gameId', 'game.id', 'CasinoTransaction.created_at'],
-        // where: { id },
+        // Include provider association so frontend can distinguish Vegas vs Tequity games
+        group: ['gameId', 'game.id', 'game->provider.id', 'CasinoTransaction.created_at'],
         include: [
           {
             model: CasinoGameModel,
-            as: 'game'
-            // attributes: ['type'],        
+            as: 'game',
+            // Nested include to fetch the GameProvider associated with each CasinoGame
+            include: [
+              {
+                model: GameProviderModel,
+                as: 'provider',
+                attributes: ['id', 'name', 'logo']
+              }
+            ]
           }
         ],
         limit
@@ -75,8 +84,14 @@ export default class GetRecentPlayedGameService extends ServiceBase {
             image: record.game.image,
             title: record.game.title,
             status: record.game.status,
+            // Include hasDemo flag for Vegas games demo mode support
+            hasDemo: record.game.hasDemo,
             date: record.createdAt,
-            type: 'casino'
+            type: 'casino',
+            // Include provider info so frontend can differentiate Vegas vs Tequity games
+            provider: record.game.provider
+              ? { id: record.game.provider.id, name: record.game.provider.name, logo: record.game.provider.logo }
+              : null
           })),
         ...recentPlayedCustomGames.rows
           .filter(record => record.game)
