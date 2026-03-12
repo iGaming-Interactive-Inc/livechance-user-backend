@@ -13,7 +13,7 @@ export default (sequelize, DataTypes) => {
     },
     userId: {
       type: DataTypes.BIGINT,
-      allowNull: false,
+      allowNull: true,
       field: 'user_id'
     },
     name: {

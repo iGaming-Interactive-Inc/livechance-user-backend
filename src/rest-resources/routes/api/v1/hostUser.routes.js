@@ -339,4 +339,31 @@ userHostRoutes
     responseValidationMiddleware()
   )
 
+userHostRoutes
+  .route('/guest-publish-stream')
+  .post(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    UserHostController.guestPublishStream,
+    responseValidationMiddleware()
+  )
+
+userHostRoutes
+  .route('/guest-select-game')
+  .post(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    UserHostController.guestSelectGame,
+    responseValidationMiddleware()
+  )
+
+userHostRoutes
+  .route('/guest-end-stream')
+  .post(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    UserHostController.guestEndStream,
+    responseValidationMiddleware()
+  )
+
 export default userHostRoutes

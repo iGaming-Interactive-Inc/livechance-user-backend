@@ -22,6 +22,9 @@ import DeselectGameService from '../../services/userHost/deselectGame.service'
 import GetStreamByUsernameService from '../../services/userHost/getStreamByUsername.service'
 import GetStreamStateService from '../../services/userHost/getStreamState.service'
 import GetGuestZegoCloudTokenService from '../../services/userHost/getGuestZegoCloudToken.service'
+import GuestPublishLiveStreamService from '../../services/userHost/guestPublishLiveStream.service'
+import GuestSelectGameService from '../../services/userHost/guestSelectGame.service'
+import GuestEndLiveStreamService from '../../services/userHost/guestEndLiveStream.service'
 
 export default class UserHostController {
   static async endLiveStream (req, res, next) {
@@ -225,6 +228,33 @@ export default class UserHostController {
   static async getGuestZegoToken (req, res, next) {
     try {
       const { result, successful, errors } = await GetGuestZegoCloudTokenService.execute(req.query, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async guestPublishStream (req, res, next) {
+    try {
+      const { result, successful, errors } = await GuestPublishLiveStreamService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async guestSelectGame (req, res, next) {
+    try {
+      const { result, successful, errors } = await GuestSelectGameService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async guestEndStream (req, res, next) {
+    try {
+      const { result, successful, errors } = await GuestEndLiveStreamService.execute(req.body, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)
