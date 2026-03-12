@@ -25,6 +25,7 @@ import GetGuestZegoCloudTokenService from '../../services/userHost/getGuestZegoC
 import GuestPublishLiveStreamService from '../../services/userHost/guestPublishLiveStream.service'
 import GuestSelectGameService from '../../services/userHost/guestSelectGame.service'
 import GuestEndLiveStreamService from '../../services/userHost/guestEndLiveStream.service'
+import GuestUpdateLiveStreamDetailsService from '../../services/userHost/guestUpdateLiveStreamDetails.service'
 
 export default class UserHostController {
   static async endLiveStream (req, res, next) {
@@ -255,6 +256,15 @@ export default class UserHostController {
   static async guestEndStream (req, res, next) {
     try {
       const { result, successful, errors } = await GuestEndLiveStreamService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async guestUpdateLiveStreamDetails (req, res, next) {
+    try {
+      const { result, successful, errors } = await GuestUpdateLiveStreamDetailsService.execute(req.body, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)

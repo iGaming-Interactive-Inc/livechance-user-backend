@@ -366,4 +366,13 @@ userHostRoutes
     responseValidationMiddleware()
   )
 
+userHostRoutes
+  .route('/guest-update-live-stream-details')
+  .put(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    UserHostController.guestUpdateLiveStreamDetails,
+    responseValidationMiddleware()
+  )
+
 export default userHostRoutes
