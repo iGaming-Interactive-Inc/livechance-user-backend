@@ -313,6 +313,15 @@ userHostRoutes
   )
 
 userHostRoutes
+  .route('/get-guest-zego-token')
+  .get(
+    contextMiddleware(),
+    requestValidationMiddleware(),
+    UserHostController.getGuestZegoToken,
+    responseValidationMiddleware()
+  )
+
+userHostRoutes
   .route('/stream-by-username/:username')
   .get(
     contextMiddleware(),
