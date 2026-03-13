@@ -26,6 +26,7 @@ import GuestPublishLiveStreamService from '../../services/userHost/guestPublishL
 import GuestSelectGameService from '../../services/userHost/guestSelectGame.service'
 import GuestEndLiveStreamService from '../../services/userHost/guestEndLiveStream.service'
 import GuestUpdateLiveStreamDetailsService from '../../services/userHost/guestUpdateLiveStreamDetails.service'
+import GuestStreamHeartbeatService from '../../services/userHost/guestStreamHeartbeat.service'
 
 export default class UserHostController {
   static async endLiveStream (req, res, next) {
@@ -265,6 +266,15 @@ export default class UserHostController {
   static async guestUpdateLiveStreamDetails (req, res, next) {
     try {
       const { result, successful, errors } = await GuestUpdateLiveStreamDetailsService.execute(req.body, req.context)
+      sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
+    } catch (error) {
+      next(error)
+    }
+  }
+
+  static async guestStreamHeartbeat (req, res, next) {
+    try {
+      const { result, successful, errors } = await GuestStreamHeartbeatService.execute(req.body, req.context)
       sendResponse({ req, res, next }, { result, successful, serviceErrors: errors })
     } catch (error) {
       next(error)

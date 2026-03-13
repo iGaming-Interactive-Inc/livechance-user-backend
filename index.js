@@ -8,6 +8,7 @@ import socketServer from './src/socket-resources'
 import db from './src/db/models'
 import { getCachedData, removeData } from './src/helpers/redis.helpers'
 import refundPendingRound from './src/services/betBehind/refundPendingRound'
+import AtomicRouletteEmitter from './src/socket-resources/emitters/atomicRoulette.emitter'
 
 const httpServer = createServer(app)
 socketServer.attach(httpServer)
@@ -47,6 +48,51 @@ setInterval(async () => {
     }
   } catch (error) {
     Logger.error('BetBehind: Stale round sweep error', { error: error.message })
+  }
+}, SWEEP_INTERVAL)
+
+// Stale guest stream sweep: end guest streams whose heartbeat Redis key has expired.
+setInterval(async () => {
+  try {
+    const { LiveStreamMetadata } = db
+    const staleStreams = await LiveStreamMetadata.findAll({
+      where: {
+        isLiveStreamActive: true,
+        userId: null
+      }
+    })
+
+    for (const stream of staleStreams) {
+      try {
+        const heartbeat = await getCachedData(`guest-stream:alive:${stream.meetingId}`)
+        if (heartbeat) continue
+
+        await stream.update({
+          isLiveStreamActive: false,
+          activeGameId: null,
+          endTime: new Date(),
+          moreDetails: {
+            ...(stream.moreDetails || {}),
+            streamEndedBy: 'system-sweep'
+          }
+        })
+
+        AtomicRouletteEmitter.emitAtomicRouletteStreamEnded({
+          meetingId: stream.meetingId,
+          message: 'Guest stream ended (stale sweep)'
+        })
+
+        Logger.info('Stale guest stream ended by sweep', {
+          meetingId: stream.meetingId, startTime: stream.startTime
+        })
+      } catch (err) {
+        Logger.error('Stale guest stream sweep: failed to end stream', {
+          meetingId: stream.meetingId, error: err.message
+        })
+      }
+    }
+  } catch (error) {
+    Logger.error('Stale guest stream sweep error', { error: error.message })
   }
 }, SWEEP_INTERVAL)
 

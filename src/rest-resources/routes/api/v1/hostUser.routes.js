@@ -375,4 +375,13 @@ userHostRoutes
     responseValidationMiddleware()
   )
 
+userHostRoutes
+  .route('/guest-stream-heartbeat')
+  .put(
+    contextMiddleware(true),
+    requestValidationMiddleware(),
+    UserHostController.guestStreamHeartbeat,
+    responseValidationMiddleware()
+  )
+
 export default userHostRoutes
